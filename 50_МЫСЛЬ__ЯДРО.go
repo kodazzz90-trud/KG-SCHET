@@ -97,6 +97,7 @@ type Params struct {
 	TextGain  float64 // сила воздействия знака на Зеркало
 	TextScale float64 // перевод ритма модели в период в шагах: τ = TextScale/ω
 	PairTheta float64 // несовпадение пары, при котором она инвертирует (КГ32) [Г]
+	Closure   float64 // замыкание Навы на себя: доля перекоса целого, снимаемая за шаг (0 — нет)
 }
 
 func defaultParams() Params {
@@ -104,7 +105,7 @@ func defaultParams() Params {
 		KappaCoh: 0.02, KappaMis: 0.002, ABase: 0.0005, Beta: 0.002, Lim: 0.25, Noise: 0.01,
 		Sigma: 0.02, QMax: 8, Delta: 0.2, ChildH: 0.3, MaxKids: 3,
 		UpWeight: 0.3, Siblings: 4, MaxUnits: 200000, InitUnits: 8,
-		TextGain: 0.3, TextScale: 30, PairTheta: 100,
+		TextGain: 0.3, TextScale: 30, PairTheta: 100, Closure: 1,
 	}
 }
 
@@ -342,7 +343,48 @@ func step(st *State, rng *rand.Rand, stats *Window, sense *Sense) {
 		stats.Inversions++
 	}
 	pairs(st, n, ws, rng, stats)
+	if prm.Closure > 0 {
+		closeNava(st, stats)
+	}
 	st.Step++
+}
+
+// closeNava — Нава замкнута на себя (автор; A38 п. 4; A04; A19; `50_МЫСЛЬ__11`).
+//
+// A38, тройной резонанс: «суммарное смещение по П/З = ноль… все напряжения
+// взаимно уравновешены… конфигурационное пространство замкнуто на себя».
+// A19 и `02` шаг 5: Поле отзывается на суммарное смещение, не на отдельное.
+//
+// Условие на целое: суммарный перекос П−З всех единиц (с весом удержания)
+// снимается. Каждая единица сдвигается на одну и ту же величину — расклад
+// внутри целого остаётся свободным, к прежнему режиму никто не тянется.
+// [Г] Снимается доля Closure перекоса за шаг; сдвиг — в логитах П и З поровну.
+func closeNava(st *State, w *Window) {
+	var d, h float64
+	for i := range st.Units {
+		u := &st.Units[i]
+		if u.Dead {
+			continue
+		}
+		x := softmax(u.U)
+		d += u.H * (x[P] - x[Z])
+		h += u.H
+	}
+	if h == 0 {
+		return
+	}
+	d /= h
+	w.Skew += d
+	w.SkewN++
+	s := st.Params.Closure * d / 2
+	for i := range st.Units {
+		u := &st.Units[i]
+		if u.Dead {
+			continue
+		}
+		u.U[P] -= s
+		u.U[Z] += s
+	}
 }
 
 // pairs — составной сабит (КГ32, ЗАДАЧА В; `50_МЫСЛЬ__04`, шаг 3; `50_МЫСЛЬ__10`).
@@ -462,7 +504,9 @@ func collapse(st *State, i int) bool {
 // Window — показатели за окно наблюдения.
 type Window struct {
 	Births, Inversions, Blocked, Deaths int
-	Closed, Open                        int // пары: замкнулись (родилось Зеркало) / разошлись
+	Closed, Open                        int     // пары: замкнулись (родилось Зеркало) / разошлись
+	Skew                                float64 // суммарный перекос П−З целого
+	SkewN                               int
 	Coh                                 float64
 	CohN                                int
 	Rec, RecA                           float64 // узнавание: Σ a·c и Σ a по следам
@@ -621,8 +665,12 @@ func report(st *State, w *Window, start time.Time) {
 	if w.RecA > 0 {
 		rec = w.Rec / w.RecA
 	}
-	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | пары: замкнулось %d, разошлось %d | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d (низкие Г/Пр/П/З %d/%d/%d/%d) | удержание %.6f (нач %.0f) | %s\n",
-		st.Step, st.Inv, n, w.Births, w.Inversions, w.Deaths, w.Blocked, w.Closed, w.Open, w.Pulses, rec, maxD, space, matter, mirror,
+	skew := 0.0
+	if w.SkewN > 0 {
+		skew = w.Skew / float64(w.SkewN)
+	}
+	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | пары: замкнулось %d, разошлось %d | перекос П−З %+.3f | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d (низкие Г/Пр/П/З %d/%d/%d/%d) | удержание %.6f (нач %.0f) | %s\n",
+		st.Step, st.Inv, n, w.Births, w.Inversions, w.Deaths, w.Blocked, w.Closed, w.Open, skew, w.Pulses, rec, maxD, space, matter, mirror,
 		coh, mg, sg, minFrac, nearLim, low[G], low[PR], low[P], low[Z], hSum, st.H0, time.Since(start).Round(time.Second))
 }
 
@@ -670,6 +718,7 @@ func main() {
 	shuffle := flag.Bool("shuffle", false, "проверка: перемешать знаки текста")
 	tg := flag.Float64("tg", -1, "опыт: TextGain")
 	pt := flag.Float64("pt", -1, "опыт: PairTheta — порог инверсии пары")
+	cl := flag.Float64("cl", -1, "замыкание Навы на себя: доля перекоса за шаг (0 — выключить)")
 	ts := flag.Float64("ts", -1, "опыт: TextScale")
 	noise := flag.Float64("noise", -1, "опыт: Noise (шум на П и З)")
 	flag.Parse()
@@ -715,6 +764,9 @@ func main() {
 	}
 	if *pt > 0 {
 		st.Params.PairTheta = *pt
+	}
+	if *cl >= 0 {
+		st.Params.Closure = *cl
 	}
 	if *tg >= 0 {
 		st.Params.TextGain = *tg
