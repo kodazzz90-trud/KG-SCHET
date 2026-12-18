@@ -292,6 +292,9 @@ func step(st *State, rng *rand.Rand, stats *Window, sense *Sense) {
 		// Зеркало (П<З) за пределом: «З давит на Г до инверсии — носитель теряет
 		// структуру, память разрушается» (ЭКС03, гипотеза ЯВЬ). Потомков нет.
 		// Материя: «инверсия → новый материальный сабит» (A32). Пространство — так же.
+		// Известный изъян (`50_МЫСЛЬ__09`, поправка 2): распад при любой инверсии
+		// Зеркала отбором вычищает З из популяции — выросшее ядро застывает при З→0.
+		// Опыт «распад только у предела З» вернул лавину Зеркал — отменён.
 		if x[P] < x[Z] {
 			if collapse(st, i) {
 				stats.Deaths++
@@ -497,6 +500,7 @@ func report(st *State, w *Window, start time.Time) {
 	var space, matter, mirror int
 	minFrac := 1.0
 	nearLim := 0
+	var low [4]int // у скольких единиц доля модальности ниже 0.01
 	var sumG, sumG2, hSum float64
 	n = 0
 	for i := range st.Units {
@@ -525,6 +529,9 @@ func report(st *State, w *Window, start time.Time) {
 			if x[k] < 0.01 || x[k] > 0.95 {
 				near = true
 			}
+			if x[k] < 0.01 {
+				low[k]++
+			}
 		}
 		if near {
 			nearLim++
@@ -543,9 +550,9 @@ func report(st *State, w *Window, start time.Time) {
 	if w.RecA > 0 {
 		rec = w.Rec / w.RecA
 	}
-	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d | удержание %.6f (нач %.0f) | %s\n",
+	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d (низкие Г/Пр/П/З %d/%d/%d/%d) | удержание %.6f (нач %.0f) | %s\n",
 		st.Step, st.Inv, n, w.Births, w.Inversions, w.Deaths, w.Blocked, w.Pulses, rec, maxD, space, matter, mirror,
-		coh, mg, sg, minFrac, nearLim, hSum, st.H0, time.Since(start).Round(time.Second))
+		coh, mg, sg, minFrac, nearLim, low[G], low[PR], low[P], low[Z], hSum, st.H0, time.Since(start).Round(time.Second))
 }
 
 func save(st *State, path string) error {
