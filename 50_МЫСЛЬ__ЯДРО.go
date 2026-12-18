@@ -528,7 +528,9 @@ func removeInt(s []int, v int) []int {
 // [Г] квант NavaQ; разброс логитов — как у первых корней.
 func fromNava(st *State, rng *rand.Rand, w *Window) {
 	prm := &st.Params
-	for st.Pool >= prm.NavaQ && st.Alive < prm.MaxUnits {
+	// Допуск 1e-9 — не теория: удержание возвращается дробями, и сумма их
+	// из-за округления чисел может выйти чуть меньше целого (A19 — сумма неизменна).
+	for st.Pool >= prm.NavaQ-1e-9 && st.Alive < prm.MaxUnits {
 		u := Unit{H: prm.NavaQ, Parent: -1, Born: st.Step}
 		for k := 0; k < 4; k++ {
 			u.U[k] = rng.NormFloat64() * 0.5
@@ -768,6 +770,7 @@ func main() {
 	cl := flag.Float64("cl", -1, "замыкание Навы на себя: доля перекоса за шаг (0 — выключить)")
 	ts := flag.Float64("ts", -1, "опыт: TextScale")
 	noise := flag.Float64("noise", -1, "опыт: Noise (шум на П и З)")
+	initN := flag.Int("init", 0, "сколько удержаний в начале нового ядра (КГ: одно — `11_НАВЬ_КГ__10`, шаг 0–3)")
 	flag.Parse()
 
 	var st *State
@@ -778,7 +781,11 @@ func main() {
 		}
 	}
 	if st == nil {
-		st = newState(*seed, defaultParams())
+		prm := defaultParams()
+		if *initN > 0 {
+			prm.InitUnits = *initN
+		}
+		st = newState(*seed, prm)
 		fmt.Printf("родилось: %d корневых единиц\n", len(st.Units))
 	}
 	if *maxUnits > 0 {
