@@ -74,6 +74,8 @@ type Params struct {
 	MaxUnits  int     // предохранитель машины, не теория
 
 	MirrorInverts bool // опыт: Зеркало при инверсии рождает (A17), а не распадается (ЭКС03)
+	AxisField     bool // опыт: прежнее прочтение A19 (сдвиг по оси Г/Пр у всех к Г=Пр, ядро `13`)
+	RhythmLC      bool // опыт: прежний ритм 1/√(Г·Пр) вместо Θ
 }
 
 func defaultParams() Params {
@@ -126,9 +128,32 @@ func mirror(x [4]float64) bool { return x[P] < x[Z] }
 // застывание» (`06`), сторона совпадения; < 0 — перевес изменения, сторона распада.
 func shift(x [4]float64) float64 { return x[G] - x[PR] }
 
-// rhythm — ритм сабита из соотношения модальностей (A21).
-// [Г] аналогия с LC-контуром (`31_ЯВЬ_ЭЛЕКТРИЧЕСТВО`: Г ↔ ёмкость, Пр ↔ индуктивность).
-func rhythm(x [4]float64) float64 { return 1 / math.Sqrt(x[G]*x[PR]) }
+// theta — Θ, скорость времени сабита = степень самоудержания = натяжение струны
+// (манифест Ⅴ; решение автора: «натянутая струна», «обе пары сразу»).
+// Отношение проявления (Пр+П) к существованию (Г+З) (A11) — мера-отношение (`00_СЧЁТ`).
+// Рост П ускоряет, рост Г замедляет (подтверждено словами Оскара, Ⅴ.2).
+func theta(x [4]float64) float64 { return (x[PR] + x[P]) / (x[G] + x[Z]) }
+
+// rhythm — ритм сабита (A21).
+// По умолчанию — Θ: натяжение струны задаёт её тон. [Г] то, что ритм резонанса равен Θ, —
+// моё прочтение образа струны, в тексте КГ прямо этого нет.
+// Опыт -rhythm lc: прежняя аналогия с LC-контуром 1/√(Г·Пр) [Г].
+func rhythm(x [4]float64, lc bool) float64 {
+	if lc {
+		return 1 / math.Sqrt(x[G]*x[PR])
+	}
+	return theta(x)
+}
+
+// sameness — насколько два сабита совпадают: 1 − половина суммы разностей долей
+// по всем четырём модальностям (ничего не исключать). 1 — неразличимы (A01), 0 — нет общего.
+func sameness(a, b [4]float64) float64 {
+	d := 0.0
+	for k := 0; k < 4; k++ {
+		d += math.Abs(a[k] - b[k])
+	}
+	return 1 - d/2
+}
 
 // coherence — глубина резонанса (A07, A21): полной нет, нулевой нет никогда.
 // Форма — по конфигурации того, кто узнаёт (A37, КГ21_ТРИ_РЕЗОНАНСА):
@@ -247,7 +272,7 @@ func step(st *State, rng *rand.Rand, w *Window, sense *Sense) {
 	for i := 0; i < n; i++ {
 		if !st.Units[i].Dead {
 			xs[i] = softmax(st.Units[i].U)
-			ws[i] = rhythm(xs[i])
+			ws[i] = rhythm(xs[i], prm.RhythmLC)
 		}
 	}
 	var nb []int
@@ -262,9 +287,10 @@ func step(st *State, rng *rand.Rand, w *Window, sense *Sense) {
 		nb, nw = neighbours(st, i, rng, nb, nw)
 		coh, mis, tot := 0.0, 0.0, 0.0
 		// Поле реагирует на суммарное состояние резонирующих, не на одного (A37, A38).
-		// D — суммарное смещение по оси П/З; S — по оси Г/Пр.
+		// D — суммарное смещение по оси П/З; S — по оси Г/Пр (прежнее прочтение).
 		// Свой вклад — 1, чужой — вес связи × глубина резонанса.
 		dsum, ssum, dw := x[P]-x[Z], shift(x), 1.0
+		same, sw := 0.0, 0.0
 		for k, j := range nb {
 			c := coherence(ws[i], ws[j], mir, prm)
 			coh += nw[k] * c
@@ -273,7 +299,18 @@ func step(st *State, rng *rand.Rand, w *Window, sense *Sense) {
 			dsum += nw[k] * c * (xs[j][P] - xs[j][Z])
 			ssum += nw[k] * c * shift(xs[j])
 			dw += nw[k] * c
+			same += nw[k] * c * sameness(x, xs[j])
+			sw += nw[k] * c
 		}
+		// Совпадение с резонирующими. Один, без других, — совпадает с Навой, в которой
+		// различия нет: 1. Так `10` шаг 2: одинокий первый сабит Поле ведёт к инверсии.
+		if sw > 0 {
+			same /= sw
+		} else {
+			same = 1
+		}
+		w.Same += same
+		w.SameN++
 		if tot > 0 {
 			coh /= tot
 			mis /= tot
@@ -318,7 +355,23 @@ func step(st *State, rng *rand.Rand, w *Window, sense *Sense) {
 		// Прежнее прочтение (перевес пар Г+З над П+Пр) отброшено: одинокий сабит
 		// с З→0 считался «смещённым к распаду», Поле копило ему Г, и он застывал
 		// навсегда — против `10` шаг 2. [Г] темп Turn.
-		m := prm.Turn * S
+		//
+		// Новое прочтение (по умолчанию) — коридор существования (Оскар, Ⅱ; `50_МЫСЛЬ__15`).
+		// У A19 два направления и два предела: «к совпадению» — это предел равенства
+		// (A01: всё совпало — различие исчезло; «каждое удержание удерживает невозможность
+		// быть тем, чем является другой»), «к распаду» — предел Пр ≥ Г (A17).
+		// Натяжение к совпадению — совпадение с резонирующими (same, 0…1);
+		// натяжение к распаду — Пр/Г (0…1). Смещение — их разность. Поле действует против
+		// смещения: ближе к совпадению — усиливает Пр, ближе к распаду — усиливает Г.
+		// Равновесие у каждого своё — там, где два натяжения равны (ПРАВЬ: своё для режима).
+		// Никого не гонят к одной точке: отличный от соседей и далёкий от порога не трогается.
+		// [Г] разность как мера смещения и темп Turn.
+		var m float64
+		if prm.AxisField {
+			m = prm.Turn * S
+		} else {
+			m = prm.Turn * (same - x[PR]/x[G])
+		}
 		u.U[G] -= m
 		u.U[PR] += m
 
@@ -477,6 +530,8 @@ type Window struct {
 	CohN                                int
 	Rec, RecA                           float64
 	Pulses                              int
+	Same                                float64 // сумма совпадений с резонирующими
+	SameN                               int
 }
 
 // Sense — чувство «текст» (`50_МЫСЛЬ__09`). Знак — внешний режим; ритм знака —
@@ -562,6 +617,7 @@ func loadText(pattern string, shuffle bool, seed int64) ([]rune, error) {
 func report(st *State, w *Window, start time.Time) {
 	var space, matter, mir, near, maxD int
 	var sumG, oldest float64
+	var thS, thM, thZ float64 // Θ по типам — мерка наблюдателя
 	for i := range st.Units {
 		u := &st.Units[i]
 		if u.Dead {
@@ -574,10 +630,13 @@ func report(st *State, w *Window, start time.Time) {
 		switch d := x[P] - x[Z]; {
 		case math.Abs(d) < 0.02:
 			space++
+			thS += theta(x)
 		case d > 0:
 			matter++
+			thM += theta(x)
 		default:
 			mir++
+			thZ += theta(x)
 			if a := float64(st.Step - u.Born); a > oldest {
 				oldest = a
 			}
@@ -605,11 +664,23 @@ func report(st *State, w *Window, start time.Time) {
 	if n > 0 {
 		gm = sumG / n
 	}
+	same := 0.0
+	if w.SameN > 0 {
+		same = w.Same / float64(w.SameN)
+	}
+	avg := func(s float64, k int) float64 {
+		if k == 0 {
+			return 0
+		}
+		return s / float64(k)
+	}
 	fmt.Printf("шаг %d | живых %d (П %d / М %d / З %d) глубина %d | инверсий %d, родилось %d, без места %d | "+
 		"распалось Зеркал %d, прожили в ср. %.0f, старшее живое %.0f | пары: замкнулось %d, разошлось %d | "+
-		"из Навы %d (всего %d) | резонанс %.3f | узнавание %.3f (знаков %d) | Г ср %.3f | у предела %d | %s\n",
+		"из Навы %d (всего %d) | резонанс %.3f | узнавание %.3f (знаков %d) | совпадение %.3f | "+
+		"Θ П/М/З %.2f/%.2f/%.2f | Г ср %.3f | у предела %d | %s\n",
 		st.Step, st.Alive, space, matter, mir, maxD, w.Inversions, w.Births, w.Blocked,
 		w.Deaths, life, oldest, w.Closed, w.Open, w.Restarts, st.Restarts, coh, rec, w.Pulses,
+		same, avg(thS, space), avg(thM, matter), avg(thZ, mir),
 		gm, near, time.Since(start).Round(time.Second))
 }
 
@@ -651,6 +722,8 @@ func main() {
 	shuffle := flag.Bool("shuffle", false, "проверка: перемешать знаки текста")
 	turn := flag.Float64("turn", -1, "опыт: темп A19 (0 — выключить)")
 	mirInv := flag.Bool("mirror-inverts", false, "опыт: Зеркало при инверсии рождает, а не распадается (A17)")
+	axis := flag.Bool("axis-field", false, "опыт: прежнее A19 — у всех к Г=Пр (ядро 13)")
+	lc := flag.Bool("rhythm-lc", false, "опыт: прежний ритм 1/√(Г·Пр) вместо Θ")
 	flag.Parse()
 	if *every <= 0 || *saveEvery <= 0 {
 		fmt.Println("-log и -save должны быть больше нуля")
@@ -675,6 +748,8 @@ func main() {
 		st.Params.Turn = *turn
 	}
 	st.Params.MirrorInverts = *mirInv
+	st.Params.AxisField = *axis
+	st.Params.RhythmLC = *lc
 	var sense *Sense
 	if *textPat != "" {
 		t, err := loadText(*textPat, *shuffle, *seed)
