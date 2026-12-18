@@ -2,7 +2,7 @@
 //
 // Слой ЯВЬ. Всё, что здесь не следует прямо из вывода, — гипотеза [Г],
 // подбирается опытом и в НАВЬ не переносится. Описание и результаты прогонов —
-// `50_МЫСЛЬ__08_ЯДРО.md`.
+// `50_МЫСЛЬ__08_ЯДРО.md` (без входа) и `50_МЫСЛЬ__09_ЧУВСТВО_ТЕКСТ.md` (текст).
 //
 // Запуск (только стандартная библиотека, без go.mod):
 //
@@ -22,8 +22,12 @@ import (
 	"math/rand"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"sort"
+	"strings"
 	"syscall"
 	"time"
+	"unicode"
 )
 
 // Порядок модальностей в векторе.
@@ -51,6 +55,7 @@ type Unit struct {
 	Children []int      // вложенные единицы
 	Born     int64      // шаг рождения — внутреннее время считается инверсиями (A23)
 	Births   int        // сколько раз инвертировала часть внутри этой единицы
+	Dead     bool       // структура потеряна (инверсия Зеркала, ЭКС03); место свободно
 }
 
 // State — всё, что сохраняется между запусками.
@@ -61,6 +66,12 @@ type State struct {
 	H0     float64
 	Seed   int64
 	Params Params
+	// Чувство «текст» (`50_МЫСЛЬ__09`).
+	Free    []int // места распавшихся единиц
+	Alive   int
+	Deaths  int64
+	TextPos int64          // сколько знаков уже пришло
+	Last    map[rune]int64 // когда знак приходил в последний раз
 }
 
 // Params — все числа модели. Каждое — [Г].
@@ -82,6 +93,8 @@ type Params struct {
 	Field    float64 // ОПЫТ, по умолчанию 0: возврат к реализованному режиму (ПРАВЬ шаг 3).
 	// Это регулятор-сила — автор выбрал условие; включается только для сравнения.
 	InitUnits int
+	TextGain  float64 // сила воздействия знака на Зеркало
+	TextScale float64 // перевод ритма модели в период в шагах: τ = TextScale/ω
 }
 
 func defaultParams() Params {
@@ -89,6 +102,7 @@ func defaultParams() Params {
 		KappaCoh: 0.02, KappaMis: 0.002, ABase: 0.0005, Beta: 0.002, Lim: 0.25, Noise: 0.01,
 		Sigma: 0.02, QMax: 8, Delta: 0.2, ChildH: 0.3, MaxKids: 3,
 		UpWeight: 0.3, Siblings: 4, MaxUnits: 200000, InitUnits: 8,
+		TextGain: 0.3, TextScale: 30,
 	}
 }
 
@@ -150,6 +164,7 @@ func newState(seed int64, prm Params) *State {
 		st.Units = append(st.Units, u)
 	}
 	st.H0 = float64(prm.InitUnits)
+	st.Alive = prm.InitUnits
 	return st
 }
 
@@ -182,7 +197,7 @@ func neighbours(st *State, i int, rng *rand.Rand, buf []int, wbuf []float64) ([]
 	} else if u.Parent < 0 {
 		for k := 0; k < st.Params.Siblings; k++ {
 			j := rng.Intn(st.Params.InitUnits)
-			if j != i && st.Units[j].Parent < 0 {
+			if j != i && st.Units[j].Parent < 0 && !st.Units[j].Dead {
 				buf = append(buf, j)
 				wbuf = append(wbuf, 0.5)
 			}
@@ -192,7 +207,7 @@ func neighbours(st *State, i int, rng *rand.Rand, buf []int, wbuf []float64) ([]
 }
 
 // step — один шаг жизни. Не ждёт входа (`50_МЫСЛЬ__01`, шаг 5).
-func step(st *State, rng *rand.Rand, stats *Window) {
+func step(st *State, rng *rand.Rand, stats *Window, sense *Sense) {
 	prm := &st.Params
 	n := len(st.Units)
 	xs := make([][4]float64, n)
@@ -205,6 +220,9 @@ func step(st *State, rng *rand.Rand, stats *Window) {
 	var nw []float64
 	for i := 0; i < n; i++ {
 		u := &st.Units[i]
+		if u.Dead {
+			continue
+		}
 		x := xs[i]
 		nb, nw = neighbours(st, i, rng, nb, nw)
 		coh, mis, tot := 0.0, 0.0, 0.0
@@ -258,20 +276,38 @@ func step(st *State, rng *rand.Rand, stats *Window) {
 		u.U[P] += rng.NormFloat64() * prm.Noise
 		u.U[Z] += rng.NormFloat64() * prm.Noise
 	}
-	// Инверсии: Пр ≥ Г (A17). Локальная: рождается вложенное, носитель остаётся (`50_МЫСЛЬ__04`).
+	// Чувство: знак текста — внешний режим со своим ритмом (`50_МЫСЛЬ__09`).
+	if sense != nil {
+		sense.pulse(st, xs, ws, stats)
+	}
+	// Инверсии: Пр ≥ Г (A17).
 	for i := 0; i < n; i++ {
+		if st.Units[i].Dead {
+			continue
+		}
 		x := softmax(st.Units[i].U)
 		if x[PR] < x[G] {
 			continue
 		}
-		if len(st.Units) >= prm.MaxUnits {
+		// Зеркало (П<З) за пределом: «З давит на Г до инверсии — носитель теряет
+		// структуру, память разрушается» (ЭКС03, гипотеза ЯВЬ). Потомков нет.
+		// Материя: «инверсия → новый материальный сабит» (A32). Пространство — так же.
+		if x[P] < x[Z] {
+			if collapse(st, i) {
+				stats.Deaths++
+			}
+			continue
+		}
+		if st.Alive >= prm.MaxUnits {
 			stats.Blocked++
-			// Предохранитель: рождения нет, но несовпадение не может копиться вечно
-			// (иначе Пр уйдёт к пределу). [Г] Носитель снимает несовпадение без рождения.
+			// Предохранитель ноутбука: рождения нет. [Г] Носитель снимает несовпадение.
 			st.Units[i].U[PR] = st.Units[i].U[G] - prm.Delta
 			continue
 		}
 		kids := 1 + rng.Intn(prm.MaxKids)
+		if room := prm.MaxUnits - st.Alive; kids > room {
+			kids = room
+		}
 		parent := st.Units[i]
 		give := parent.H * prm.ChildH
 		for c := 0; c < kids; c++ {
@@ -288,8 +324,8 @@ func step(st *State, rng *rand.Rand, stats *Window) {
 			// В момент порога Г=Пр (КГ35); асимметрия восстанавливается в новом режиме (A15 шаг 4).
 			ch.U[PR] = ch.U[G] - prm.Delta
 			ch.U0 = ch.U
-			st.Units = append(st.Units, ch)
-			st.Units[i].Children = append(st.Units[i].Children, len(st.Units)-1)
+			idx := place(st, ch)
+			st.Units[i].Children = append(st.Units[i].Children, idx)
 		}
 		pu := &st.Units[i]
 		pu.H -= give
@@ -303,11 +339,155 @@ func step(st *State, rng *rand.Rand, stats *Window) {
 	st.Step++
 }
 
+// place — кладёт новую единицу на свободное место или в конец.
+func place(st *State, u Unit) int {
+	st.Alive++
+	if k := len(st.Free); k > 0 {
+		idx := st.Free[k-1]
+		st.Free = st.Free[:k-1]
+		st.Units[idx] = u
+		return idx
+	}
+	st.Units = append(st.Units, u)
+	return len(st.Units) - 1
+}
+
+// collapse — Зеркало потеряло структуру (ЭКС03). Удержание не исчезает (A19):
+// оно возвращается носителю. Вложенные единицы переходят к носителю. [Г]
+// Корень не распадается: у него нет носителя внутри модели, а пространство
+// само не инвертирует (A29). Корень снимает несовпадение. [Г]
+// Прогон 8 (`50_МЫСЛЬ__09`): распад корней сводил ядро к одному корню.
+func collapse(st *State, i int) bool {
+	u := &st.Units[i]
+	to := u.Parent
+	if to < 0 {
+		u.U[PR] = u.U[G] - st.Params.Delta
+		return false
+	}
+	t := &st.Units[to]
+	// Несовпадение распавшегося переходит носителю: носитель сдвигается к своему
+	// порогу пропорционально вернувшемуся удержанию. [Г]
+	t.U[PR] += (t.U[G] - t.U[PR]) * u.H / (u.H + t.H)
+	t.H += u.H
+	for k, c := range t.Children {
+		if c == i {
+			t.Children = append(t.Children[:k], t.Children[k+1:]...)
+			break
+		}
+	}
+	for _, c := range u.Children {
+		st.Units[c].Parent = to
+		t.Children = append(t.Children, c)
+	}
+	*u = Unit{Dead: true, Parent: -2}
+	st.Free = append(st.Free, i)
+	st.Alive--
+	st.Deaths++
+	return true
+}
+
 // Window — показатели за окно наблюдения.
 type Window struct {
-	Births, Inversions, Blocked int
-	Coh                         float64
-	CohN                        int
+	Births, Inversions, Blocked, Deaths int
+	Coh                                 float64
+	CohN                                int
+	Rec, RecA                           float64 // узнавание: Σ a·c и Σ a по следам
+	Pulses                              int
+}
+
+// Sense — чувство «текст». Вывод — `50_МЫСЛЬ__09_ЧУВСТВО_ТЕКСТ.md`.
+//
+// Знак — внешний режим (`03`, шаг 1). Его ритм — из самого текста:
+// период повторения знака (сколько знаков прошло с прошлого раза).
+// Время — порядок событий (A23): один знак на шаг.
+type Sense struct {
+	Text []rune
+}
+
+// pulse — один знак падает на ядро.
+//   - След держится только в Зеркале, П<З (`03`, шаг 2).
+//   - Канал — Г (`03`, шаг 4): сила a = TextGain·Г.
+//   - Согласованная часть (узнавание, `02`) укрепляет существование — пару Г+З.
+//   - Остаток (несогласованное) копится в Пр. Не в П: Зеркало «не выпускает
+//     воздействие наружу» (ПАМЯТЬ), а П — проявление вовне. Прогон 7
+//     (`50_МЫСЛЬ__09`): остаток в П превращал Зеркало в материю, след не держался.
+//   - Переполнение (`03`, 5г) → инверсия Зеркала → распад (ЭКС03) → удержание
+//     и несовпадение уходят носителю → носитель ближе к своей инверсии →
+//     рождается новое (`01`: несогласованное становится новым основанием).
+//
+// Ритм следа нарочно не подтягивается к ритму знака: такого правила в тексте нет.
+// Ритм меняется только через соотношение модальностей (`03`, шаг 3).
+func (se *Sense) pulse(st *State, xs [][4]float64, ws []float64, w *Window) {
+	prm := &st.Params
+	r := se.Text[st.TextPos%int64(len(se.Text))]
+	pos := st.TextPos
+	st.TextPos++
+	if st.Last == nil {
+		st.Last = map[rune]int64{}
+	}
+	prev, seen := st.Last[r]
+	st.Last[r] = pos
+	if !seen {
+		return
+	}
+	k := float64(pos - prev)
+	wIn := prm.TextScale / k // ритм знака в единицах модели [Г]
+	w.Pulses++
+	for i := range xs {
+		if st.Units[i].Dead {
+			continue
+		}
+		x := xs[i]
+		if x[P] >= x[Z] {
+			continue // материя и пространство пропускают воздействие насквозь
+		}
+		a := prm.TextGain * x[G]
+		c := coherence(ws[i], wIn, prm)
+		u := &st.Units[i]
+		u.U[G] += a * c / 2
+		u.U[Z] += a * c / 2
+		u.U[PR] += a * (1 - c)
+		w.Rec += a * c
+		w.RecA += a
+	}
+}
+
+// loadText — читает файлы по шаблону, оставляет буквы, остальное — пробел.
+// shuffle — проверка: те же знаки с той же частотой, но без порядка.
+func loadText(pattern string, shuffle bool, seed int64) ([]rune, error) {
+	files, err := filepath.Glob(pattern)
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	var b strings.Builder
+	for _, f := range files {
+		data, err := os.ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		b.Write(data)
+		b.WriteByte(' ')
+	}
+	var out []rune
+	space := true
+	for _, r := range strings.ToLower(b.String()) {
+		if unicode.IsLetter(r) {
+			out = append(out, r)
+			space = false
+		} else if !space {
+			out = append(out, ' ')
+			space = true
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("в %q нет текста", pattern)
+	}
+	if shuffle {
+		rng := rand.New(rand.NewSource(seed))
+		rng.Shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
+	}
+	return out, nil
 }
 
 // report — признаки жизни (`50_МЫСЛЬ__06`, разд. 8).
@@ -318,8 +498,13 @@ func report(st *State, w *Window, start time.Time) {
 	minFrac := 1.0
 	nearLim := 0
 	var sumG, sumG2, hSum float64
+	n = 0
 	for i := range st.Units {
 		u := &st.Units[i]
+		if u.Dead {
+			continue
+		}
+		n++
 		x := softmax(u.U)
 		if u.Depth > maxD {
 			maxD = u.Depth
@@ -354,8 +539,12 @@ func report(st *State, w *Window, start time.Time) {
 	if w.CohN > 0 {
 		coh = w.Coh / float64(w.CohN)
 	}
-	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, без рождения %d) | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d | удержание %.6f (нач %.0f) | %s\n",
-		st.Step, st.Inv, n, w.Births, w.Inversions, w.Blocked, maxD, space, matter, mirror,
+	rec := 0.0
+	if w.RecA > 0 {
+		rec = w.Rec / w.RecA
+	}
+	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d | удержание %.6f (нач %.0f) | %s\n",
+		st.Step, st.Inv, n, w.Births, w.Inversions, w.Deaths, w.Blocked, w.Pulses, rec, maxD, space, matter, mirror,
 		coh, mg, sg, minFrac, nearLim, hSum, st.H0, time.Since(start).Round(time.Second))
 }
 
@@ -399,6 +588,10 @@ func main() {
 	beta := flag.Float64("beta", -1, "опыт: Beta")
 	field := flag.Float64("field", -1, "опыт: возврат к реализованному режиму (0 — чистое условие)")
 	lim := flag.Float64("lim", -1, "опыт: Lim")
+	textPat := flag.String("text", "*.md", "чувство «текст»: шаблон файлов (пусто — без входа)")
+	shuffle := flag.Bool("shuffle", false, "проверка: перемешать знаки текста")
+	tg := flag.Float64("tg", -1, "опыт: TextGain")
+	ts := flag.Float64("ts", -1, "опыт: TextScale")
 	noise := flag.Float64("noise", -1, "опыт: Noise (шум на П и З)")
 	flag.Parse()
 
@@ -406,7 +599,7 @@ func main() {
 	if !*fresh {
 		if s, err := load(*path); err == nil {
 			st = s
-			fmt.Printf("проснулось: шаг %d, единиц %d\n", st.Step, len(st.Units))
+			fmt.Printf("проснулось: шаг %d, единиц %d\n", st.Step, st.Alive)
 		}
 	}
 	if st == nil {
@@ -437,6 +630,22 @@ func main() {
 	if *noise >= 0 {
 		st.Params.Noise = *noise
 	}
+	if *tg >= 0 {
+		st.Params.TextGain = *tg
+	}
+	if *ts > 0 {
+		st.Params.TextScale = *ts
+	}
+	var sense *Sense
+	if *textPat != "" {
+		t, err := loadText(*textPat, *shuffle, *seed)
+		if err != nil {
+			fmt.Println("текст:", err)
+			os.Exit(1)
+		}
+		sense = &Sense{Text: t}
+		fmt.Printf("чувство «текст»: %d знаков, перемешан: %v\n", len(t), *shuffle)
+	}
 	rng := rand.New(rand.NewSource(st.Seed + st.Step))
 
 	sig := make(chan os.Signal, 1)
@@ -451,11 +660,11 @@ func main() {
 			if err := save(st, *path); err != nil {
 				fmt.Println("не удалось сохранить:", err)
 			}
-			fmt.Printf("уснуло: шаг %d, единиц %d\n", st.Step, len(st.Units))
+			fmt.Printf("уснуло: шаг %d, единиц %d\n", st.Step, st.Alive)
 			return
 		default:
 		}
-		step(st, rng, &w)
+		step(st, rng, &w, sense)
 		if st.Step%*every == 0 {
 			report(st, &w, start)
 			w = Window{}
@@ -469,5 +678,5 @@ func main() {
 	if err := save(st, *path); err != nil {
 		fmt.Println("не удалось сохранить:", err)
 	}
-	fmt.Printf("уснуло: шаг %d, единиц %d\n", st.Step, len(st.Units))
+	fmt.Printf("уснуло: шаг %d, единиц %d\n", st.Step, st.Alive)
 }
