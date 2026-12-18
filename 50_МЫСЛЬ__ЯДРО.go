@@ -105,7 +105,7 @@ func defaultParams() Params {
 		KappaCoh: 0.02, KappaMis: 0.002, ABase: 0.0005, Beta: 0.002, Lim: 0.25, Noise: 0.01,
 		Sigma: 0.02, QMax: 8, Delta: 0.2, ChildH: 0.3, MaxKids: 3,
 		UpWeight: 0.3, Siblings: 4, MaxUnits: 200000, InitUnits: 8,
-		TextGain: 0.3, TextScale: 30, PairTheta: 100, Closure: 1,
+		TextGain: 0.3, TextScale: 30, PairTheta: 100, Closure: 0, // замыкание через сдвиг — опыт не удался (`50_МЫСЛЬ__11`)
 	}
 }
 
