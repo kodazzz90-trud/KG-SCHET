@@ -1,17 +1,22 @@
-// 50_МЫСЛЬ__ЯДРО.go — живое ядро, этап 3 плана (`50_МЫСЛЬ__00_ПЛАН.md`).
+// 50_МЫСЛЬ__ЯДРО.go — живое ядро, написано заново после `50_МЫСЛЬ__12`.
 //
-// Слой ЯВЬ. Всё, что здесь не следует прямо из вывода, — гипотеза [Г],
-// подбирается опытом и в НАВЬ не переносится. Описание и результаты прогонов —
-// `50_МЫСЛЬ__08_ЯДРО.md` (без входа) и `50_МЫСЛЬ__09_ЧУВСТВО_ТЕКСТ.md` (текст).
+// Слой ЯВЬ. Каждое правило — со ссылкой на текст КГ. Всё, чего в тексте нет, помечено [Г]
+// (моё допущение, в КГ этого нет). Числа [Г] задают темп, а не то, куда идёт система.
 //
-// Запуск (только стандартная библиотека, без go.mod):
+// Что взято из прочтения КГ (`50_МЫСЛЬ__12`, раздел «Поправка после чтения»):
+//  1. Начало — одна Нава (`11_НАВЬ_КГ__10`, шаг 0–3). Удержание — не число у единицы
+//     (A19: «не движение удержания как объекта»), поэтому числа H больше нет.
+//     Нава даёт первый сабит, когда в ней всё: живых нет.
+//  2. Порог один — Пр ≥ Г (A17), отношение, не число. Пути к нему (A32, A19) целы:
+//     сдвиг к совпадению усиливает Пр, сдвиг к распаду усиливает Г (A19);
+//     нагрузка пары делится долями (A32) — без моего порога Lim и без перекачки.
+//  3. Пределы удерживаются взаимно в резонансе (A38): путь к пределу оси П/З
+//     определяется суммарным смещением резонирующих, а не одной единицей (A37).
+//  4. Форма резонанса — по конфигурации сабита (A37, КГ21): Зеркало узнаёт только 1:n.
+//     ⚠️ КГ21 опирается на отменённое «Г+З=const» (Задача К) — опыт, не вывод.
 //
-//	go run 50_МЫСЛЬ__ЯДРО.go                      — жить без конца, состояние в ядро.state
-//	go run 50_МЫСЛЬ__ЯДРО.go -steps 200000       — ограниченный прогон
-//	go build -o yadro 50_МЫСЛЬ__ЯДРО.go && ./yadro
-//
-// Остановка — Ctrl+C: состояние сохраняется, следующий запуск продолжает
-// с того же места (перезапуск — сон, не смерть).
+// Запуск: go run 50_МЫСЛЬ__ЯДРО.go -steps 100000 -log 10000
+// Ctrl+C — сон: состояние сохраняется, следующий запуск продолжает с того же шага.
 package main
 
 import (
@@ -30,93 +35,77 @@ import (
 	"unicode"
 )
 
-// Порядок модальностей в векторе.
+// Модальности (A08): ось 1 — Г/Пр, ось 2 — П/З.
 const (
-	G  = 0 // Глубина
-	PR = 1 // Пред-распад
-	P  = 2 // Плотность
-	Z  = 3 // Замкнутость
+	G  = 0 // глубина
+	PR = 1 // пред-распад
+	P  = 2 // плотность
+	Z  = 3 // замкнутость
 )
 
-// Unit — сабит модели: режим колебания четырёх нераздельных модальностей.
-//
-// Модальности хранятся как логиты U; сами модальности — доли softmax(U).
-// Это и есть регулятор-условие (`50_МЫСЛЬ__05`, разд. 5):
-//   - доли в сумме всегда 1 — «одна проекция усиливается, другая ослабевает,
-//     сумма остаётся той же» (A19);
-//   - ни одна доля не достигает 0 или 1 — оба предела недостижимы (A10);
-//   - отдельной регулирующей силы нет.
+// Unit — сабит: режим колебания модальностей (A15).
+// U — логиты; доли модальностей — softmax(U). Доли в сумме 1: модальности — способы
+// распределения одного удержания (`06`), изменение одной меняет остальные.
 type Unit struct {
-	U        [4]float64 // логиты модальностей
-	U0       [4]float64 // реализованный режим — конфигурация при рождении (ПРАВЬ)
-	H        float64    // доля общего удержания; сумма по всем единицам сохраняется (A19)
-	Depth    int        // уровень иерархии (A16)
-	Parent   int        // носитель; -1 у корней
-	Children []int      // вложенные единицы
-	Born     int64      // шаг рождения — внутреннее время считается инверсиями (A23)
-	Births   int        // сколько раз инвертировала часть внутри этой единицы
-	Dead     bool       // структура потеряна (инверсия Зеркала, ЭКС03); место свободно
-	PairM    float64    // несовпадение, накопленное в паре с носителем (КГ32 шаг 2)
+	U        [4]float64
+	Depth    int
+	Parent   int // носитель; -1 — корень (носитель — сама Нава)
+	Children []int
+	Born     int64
+	Dead     bool
+	PairM    float64 // накопленное несовпадение пары «единица — носитель» (КГ32)
 }
 
-// State — всё, что сохраняется между запусками.
-type State struct {
-	Units  []Unit
-	Step   int64
-	Inv    int64 // всего инверсий = внутреннее время модели (A23)
-	H0     float64
-	Seed   int64
-	Params Params
-	// Чувство «текст» (`50_МЫСЛЬ__09`).
-	Free   []int // места распавшихся единиц
-	Alive  int
-	Deaths int64
-	// Нава замкнута на себя (автор; `50_МЫСЛЬ__11`): удержание ходит по кругу.
-	// Pool — удержание, вернувшееся в целое и ещё не ставшее новым.
-	// Всегда: сумма H живых единиц + Pool = H0 (A19).
-	Pool    float64
-	Roots   []int          // единицы, чей носитель — само целое
-	TextPos int64          // сколько знаков уже пришло
-	Last    map[rune]int64 // когда знак приходил в последний раз
-}
-
-// Params — все числа модели. Каждое — [Г].
 type Params struct {
-	KappaCoh float64 // сила согласованного: укрепляет Г
-	KappaMis float64 // сила несогласованного: копится в Пр
-	ABase    float64 // базовое накопление несовпадения (A01, A15 шаг 1)
-	Beta     float64 // давление оси П/З на ось Г/Пр (A32, механизм КГ37)
-	Lim      float64 // доля, выше которой член пары «у предела» (A32) [Г]
-	Noise    float64 // неоднородность: разные части режима различны (A01)
-	Sigma    float64 // ширина резонанса около простой дроби (A07, A21)
-	QMax     int     // наибольший знаменатель простой дроби
-	Delta    float64 // асимметрия, восстановленная после инверсии (A15 шаг 4)
-	ChildH   float64 // доля удержания носителя, уходящая потомкам
-	MaxKids  int     // наибольшее число потомков одной инверсии (`10` шаг 5)
-	UpWeight float64 // влияние потомка на носителя относительно обратного (A16: слабо, не нулём)
-	Siblings int     // сколько соседей по уровню учитывать за шаг
-	MaxUnits int     // предохранитель ноутбука — не часть системы (A13: предела нет)
-	Field    float64 // ОПЫТ, по умолчанию 0: возврат к реализованному режиму (ПРАВЬ шаг 3).
-	// Это регулятор-сила — автор выбрал условие; включается только для сравнения.
-	InitUnits int
-	TextGain  float64 // сила воздействия знака на Зеркало
-	TextScale float64 // перевод ритма модели в период в шагах: τ = TextScale/ω
-	PairTheta float64 // несовпадение пары, при котором она инвертирует (КГ32) [Г]
-	Closure   float64 // опыт `11`: снятие перекоса целого сдвигом (0 — нет)
-	NavaQ     float64 // квант удержания, с которым из целого рождается новый корень [Г]
+	Kappa     float64 // [Г] темп: согласованное → пара Г+З (A11)
+	KappaMis  float64 // [Г] темп: несогласованное → пара Пр+П (A11)
+	ABase     float64 // [Г] темп: базовое накопление несовпадения (A01, A15)
+	Turn      float64 // [Г] темп перераспределения по A19 внутри оси Г/Пр
+	Noise     float64 // [Г] неоднородность на П и З (A01)
+	Sigma     float64 // [Г] допуск совпадения кратности
+	QMax      int     // [Г] наибольший знаменатель кратности
+	Delta     float64 // [Г] асимметрия нового режима: Г−Пр после инверсии (A15 шаг 4)
+	MaxKids   int     // [Г] сколько потомков от одной инверсии (`10` шаг 5: множество)
+	Siblings  int     // [Г] сколько соседей по уровню за шаг
+	UpWeight  float64 // [Г] вес влияния глубокого на раннего (A16: слабо, не нулём)
+	TextGain  float64 // [Г] сила знака
+	TextScale float64 // [Г] перевод периода знака в ритм модели
+	PairTheta float64 // [Г] порог инверсии пары (КГ32)
+	MaxUnits  int     // предохранитель машины, не теория
+
+	MirrorInverts bool // опыт: Зеркало при инверсии рождает (A17), а не распадается (ЭКС03)
 }
 
 func defaultParams() Params {
 	return Params{
-		KappaCoh: 0.02, KappaMis: 0.002, ABase: 0.0005, Beta: 0.002, Lim: 0.25, Noise: 0.01,
-		Sigma: 0.02, QMax: 8, Delta: 0.2, ChildH: 0.3, MaxKids: 3,
-		UpWeight: 0.3, Siblings: 4, MaxUnits: 200000, InitUnits: 8,
-		TextGain: 0.3, TextScale: 30, PairTheta: 100, Closure: 0, NavaQ: 1,
+		Kappa: 0.02, KappaMis: 0.002, ABase: 0.0005, Turn: 0.002,
+		Noise: 0.01, Sigma: 0.02, QMax: 8, Delta: 0.2, MaxKids: 3, Siblings: 4,
+		UpWeight: 0.3, TextGain: 0.3, TextScale: 30, PairTheta: 100, MaxUnits: 200000,
 	}
 }
 
+type State struct {
+	Units    []Unit
+	Free     []int
+	Roots    []int
+	Alive    int
+	Step     int64
+	Seed     int64
+	Params   Params
+	Inv      int64 // инверсий всего
+	Deaths   int64
+	Restarts int64 // сколько раз Нава давала первый сабит
+	TextPos  int64
+	Last     map[rune]int64
+}
+
 func softmax(u [4]float64) [4]float64 {
-	m := math.Max(math.Max(u[0], u[1]), math.Max(u[2], u[3]))
+	m := u[0]
+	for k := 1; k < 4; k++ {
+		if u[k] > m {
+			m = u[k]
+		}
+	}
 	var e [4]float64
 	s := 0.0
 	for k := 0; k < 4; k++ {
@@ -129,102 +118,137 @@ func softmax(u [4]float64) [4]float64 {
 	return e
 }
 
-// rhythm — ритм единицы определяется соотношением модальностей (A21).
-// [Г] По аналогии с LC-контуром (`31_ЯВЬ_ЭЛЕКТРИЧЕСТВО`: Г ↔ ёмкость, Пр ↔ индуктивность):
-// ω = 1/√(Г·Пр).
-func rhythm(x [4]float64) float64 {
-	return 1 / math.Sqrt(x[G]*x[PR])
-}
+// mirror — Зеркало: З превышает П (A28).
+func mirror(x [4]float64) bool { return x[P] < x[Z] }
 
-// coherence — глубина резонанса двух ритмов (A07, A21).
-// Полной нет никогда, нулевой нет никогда. Чем проще кратность — тем глубже.
-// [Г] Ближайшая дробь p/q при p,q ≤ QMax; вес 2/(p+q); спад exp(−ошибка/σ).
-func coherence(w1, w2 float64, prm *Params) float64 {
+// shift — смещение по оси 1 «Сохранение ↔ Изменение» (A08) от её равновесия Г=Пр
+// (КГ35: в точке порога Г=Пр=0,5). > 0 — перевес сохранения: «избыток глубины —
+// застывание» (`06`), сторона совпадения; < 0 — перевес изменения, сторона распада.
+func shift(x [4]float64) float64 { return x[G] - x[PR] }
+
+// rhythm — ритм сабита из соотношения модальностей (A21).
+// [Г] аналогия с LC-контуром (`31_ЯВЬ_ЭЛЕКТРИЧЕСТВО`: Г ↔ ёмкость, Пр ↔ индуктивность).
+func rhythm(x [4]float64) float64 { return 1 / math.Sqrt(x[G]*x[PR]) }
+
+// coherence — глубина резонанса (A07, A21): полной нет, нулевой нет никогда.
+// Форма — по конфигурации того, кто узнаёт (A37, КГ21_ТРИ_РЕЗОНАНСА):
+//   - Зеркало: только 1:n (КГ21_КВАНТОВЫЙ_РЯД, ⚠️ см. шапку);
+//   - Материя и Пространство: любая дробь p/q, чем проще — тем глубже.
+//     [Г] Пространство («любая кратность, без фильтра») здесь не отделено от Материи.
+//
+// [Г] вес 2/(p+q), спад exp(−ошибка/σ).
+func coherence(w1, w2 float64, mir bool, prm *Params) float64 {
 	r := w1 / w2
 	if r < 1 {
 		r = 1 / r
 	}
 	best := 0.0
-	for q := 1; q <= prm.QMax; q++ {
-		pp := math.Round(r * float64(q))
-		if pp < 1 {
-			continue
+	if mir {
+		n := math.Round(r)
+		if n >= 1 && n <= float64(prm.QMax) {
+			best = math.Exp(-math.Abs(r-n)/prm.Sigma) * 2 / (1 + n)
 		}
-		err := math.Abs(r - pp/float64(q))
-		c := math.Exp(-err/prm.Sigma) * 2 / (pp + float64(q))
-		if c > best {
-			best = c
+	} else {
+		for q := 1; q <= prm.QMax; q++ {
+			p := math.Round(r * float64(q))
+			if p < 1 {
+				continue
+			}
+			c := math.Exp(-math.Abs(r-p/float64(q))/prm.Sigma) * 2 / (p + float64(q))
+			if c > best {
+				best = c
+			}
 		}
 	}
-	// Нижняя граница: «любые ритмы имеют некоторое соотношение» (A21).
 	return 1e-3 + (1-2e-3)*best
 }
 
-func newState(seed int64, prm Params) *State {
-	rng := rand.New(rand.NewSource(seed))
-	st := &State{Seed: seed, Params: prm}
-	for i := 0; i < prm.InitUnits; i++ {
-		u := Unit{H: 1, Parent: -1}
-		for k := 0; k < 4; k++ {
-			u.U[k] = rng.NormFloat64() * 0.5
-		}
-		u.U[G] += 0.5 // корни устойчивы: Г>Пр (A28)
-		u.U0 = u.U
-		st.Units = append(st.Units, u)
-		st.Roots = append(st.Roots, i)
+// firstSabit — Нава даёт первый сабит (`10` шаг 0–3).
+// Он — Пространство: П=З, Г>Пр, «основание для вложенных сабитов» (A28, A29);
+// след истока, где суммарное смещение по П/З — ноль (A38 п. 4).
+// [Г] разброс логитов 0.5; Г на 0.5 выше.
+func firstSabit(st *State, rng *rand.Rand) {
+	u := Unit{Parent: -1, Born: st.Step}
+	for k := 0; k < 4; k++ {
+		u.U[k] = rng.NormFloat64() * 0.5
 	}
-	st.H0 = float64(prm.InitUnits)
-	st.Alive = prm.InitUnits
+	u.U[G] += 0.5
+	pz := (u.U[P] + u.U[Z]) / 2
+	u.U[P], u.U[Z] = pz, pz
+	if u.U[PR] > u.U[G]-st.Params.Delta {
+		u.U[PR] = u.U[G] - st.Params.Delta
+	}
+	st.Roots = append(st.Roots, place(st, u))
+	st.Restarts++
+}
+
+func newState(seed int64, prm Params) *State {
+	st := &State{Seed: seed, Params: prm}
+	firstSabit(st, rand.New(rand.NewSource(seed)))
 	return st
 }
 
-// neighbours — с кем единица резонирует за шаг: носитель, потомки, соседи по уровню.
-// Резонанс «каждый с каждым» на ноутбуке невозможен (`00_ПЛАН`); ограничение — [Г].
-// Вес: носитель → потомок 1; потомок → носитель UpWeight (A16).
-func neighbours(st *State, i int, rng *rand.Rand, buf []int, wbuf []float64) ([]int, []float64) {
-	buf, wbuf = buf[:0], wbuf[:0]
+func place(st *State, u Unit) int {
+	st.Alive++
+	if k := len(st.Free); k > 0 {
+		i := st.Free[k-1]
+		st.Free = st.Free[:k-1]
+		st.Units[i] = u
+		return i
+	}
+	st.Units = append(st.Units, u)
+	return len(st.Units) - 1
+}
+
+func removeInt(s []int, v int) []int {
+	for k, c := range s {
+		if c == v {
+			return append(s[:k], s[k+1:]...)
+		}
+	}
+	return s
+}
+
+// neighbours — с кем сабит резонирует за шаг: носитель, вложенные, соседи по уровню.
+// Вес: раннее на глубокое — 1, глубокое на раннее — UpWeight (A16).
+// [Г] «каждый с каждым» машине не по силам — соседей по уровню берём выборкой.
+func neighbours(st *State, i int, rng *rand.Rand, buf []int, wb []float64) ([]int, []float64) {
+	buf, wb = buf[:0], wb[:0]
 	u := &st.Units[i]
 	if u.Parent >= 0 {
 		buf = append(buf, u.Parent)
-		wbuf = append(wbuf, 1)
+		wb = append(wb, 1)
 	}
 	for _, c := range u.Children {
 		buf = append(buf, c)
-		wbuf = append(wbuf, st.Params.UpWeight)
+		wb = append(wb, st.Params.UpWeight)
 	}
-	var sib []int
+	sib := st.Roots
 	if u.Parent >= 0 {
 		sib = st.Units[u.Parent].Children
 	}
 	if len(sib) > 1 {
 		for k := 0; k < st.Params.Siblings; k++ {
-			j := sib[rng.Intn(len(sib))]
-			if j != i {
+			if j := sib[rng.Intn(len(sib))]; j != i {
 				buf = append(buf, j)
-				wbuf = append(wbuf, 0.5)
-			}
-		}
-	} else if u.Parent < 0 && len(st.Roots) > 1 {
-		for k := 0; k < st.Params.Siblings; k++ {
-			j := st.Roots[rng.Intn(len(st.Roots))]
-			if j != i {
-				buf = append(buf, j)
-				wbuf = append(wbuf, 0.5)
+				wb = append(wb, 0.5)
 			}
 		}
 	}
-	return buf, wbuf
+	return buf, wb
 }
 
 // step — один шаг жизни. Не ждёт входа (`50_МЫСЛЬ__01`, шаг 5).
-func step(st *State, rng *rand.Rand, stats *Window, sense *Sense) {
+func step(st *State, rng *rand.Rand, w *Window, sense *Sense) {
 	prm := &st.Params
 	n := len(st.Units)
 	xs := make([][4]float64, n)
 	ws := make([]float64, n)
-	for i := range st.Units {
-		xs[i] = softmax(st.Units[i].U)
-		ws[i] = rhythm(xs[i])
+	for i := 0; i < n; i++ {
+		if !st.Units[i].Dead {
+			xs[i] = softmax(st.Units[i].U)
+			ws[i] = rhythm(xs[i])
+		}
 	}
 	var nb []int
 	var nw []float64
@@ -234,63 +258,80 @@ func step(st *State, rng *rand.Rand, stats *Window, sense *Sense) {
 			continue
 		}
 		x := xs[i]
+		mir := mirror(x)
 		nb, nw = neighbours(st, i, rng, nb, nw)
 		coh, mis, tot := 0.0, 0.0, 0.0
+		// Поле реагирует на суммарное состояние резонирующих, не на одного (A37, A38).
+		// D — суммарное смещение по оси П/З; S — по оси Г/Пр.
+		// Свой вклад — 1, чужой — вес связи × глубина резонанса.
+		dsum, ssum, dw := x[P]-x[Z], shift(x), 1.0
 		for k, j := range nb {
-			c := coherence(ws[i], ws[j], prm)
+			c := coherence(ws[i], ws[j], mir, prm)
 			coh += nw[k] * c
 			mis += nw[k] * (1 - c)
 			tot += nw[k]
+			dsum += nw[k] * c * (xs[j][P] - xs[j][Z])
+			ssum += nw[k] * c * shift(xs[j])
+			dw += nw[k] * c
 		}
 		if tot > 0 {
 			coh /= tot
 			mis /= tot
-			stats.Coh += coh
-			stats.CohN++
+			w.Coh += coh
+			w.CohN++
 		}
-		// Нагрузка ложится на функциональные пары A11 (A32): Г+З держат
-		// существование различия, Пр+П — его проявление. [Г] Согласованное
-		// укрепляет существование — пару Г+З; несогласованное и базовое
-		// накопление (A01, A15) — пару Пр+П; поровну внутри пары.
-		// Прогоны 2–4 (`50_МЫСЛЬ__08`): питание одного Г и одного Пр
-		// вытесняло ось П/З к пределу у всех единиц.
-		hold := prm.KappaCoh * coh
-		show := prm.KappaMis*mis + prm.ABase/float64(1+u.Depth) // глубже — медленнее (A20) [Г]
-		u.U[G] += hold / 2
-		u.U[Z] += hold / 2
-		u.U[PR] += show / 2
-		u.U[P] += show / 2
-		// Перераспределение внутри пары по A32 (ось 2 — условие, ось 1 — переход):
-		// материя (П>З) — нагрузка П переходит на Пр; зеркало (З>П) — З
-		// перекрывает долю Г. [Г] темп Beta·превышение.
-		// Только у предела: «если один член пары достигает предела» (A32).
-		// [Г] предел — доля выше Lim; переносится превышение.
-		if e := x[P] - prm.Lim; e > 0 && x[P] > x[Z] {
-			m := prm.Beta * e
-			u.U[P] -= m
-			u.U[PR] += m
+		D, S := dsum/dw, ssum/dw
+
+		// Нагрузка на функциональные пары A11: Г+З держат существование различия,
+		// Пр+П — его проявление. [Г] Согласованное укрепляет существование,
+		// несогласованное и базовое накопление (A01, A15; глубже — медленнее, A20) —
+		// проявление.
+		//
+		// A32 — как делится нагрузка внутри пары. Материя: «при П→max нагрузка пары
+		// не исчезает, а переходит на Пр». Зеркало: «Г несёт меньшую долю функции,
+		// так как З её перекрывает изнутри пары». Это деление входящей нагрузки,
+		// не перекачка накопленного. Чем сильнее перевес оси П/З — тем больше доля.
+		// A38: перевес — суммарный у резонирующих (D); Зеркало среди Материи
+		// к пределу не идёт. Пространство (D≈0) — поровну.
+		// [Г] доля 1/2 + |D|/2 (D — разность долей, |D| < 1).
+		hold := prm.Kappa * coh
+		show := prm.KappaMis*mis + prm.ABase/float64(1+u.Depth)
+		toPR, toZ := 0.5, 0.5
+		if D > 0 {
+			toPR += D / 2
+		} else {
+			toZ -= D / 2
 		}
-		if e := x[Z] - prm.Lim; e > 0 && x[Z] > x[P] {
-			m := prm.Beta * e
-			u.U[G] -= m
-			u.U[Z] += m
-		}
-		// ОПЫТ: возврат к реализованному режиму, слабее на глубине (ПРАВЬ, A20). [Г] форма 1/(1+d).
-		if prm.Field > 0 {
-			f := prm.Field / float64(1+u.Depth)
-			for k := 0; k < 4; k++ {
-				u.U[k] -= f * (u.U[k] - u.U0[k])
-			}
-		}
+		u.U[G] += hold * (1 - toZ)
+		u.U[Z] += hold * toZ
+		u.U[PR] += show * toPR
+		u.U[P] += show * (1 - toPR)
+
+		// A19: перераспределение «всегда направлено против текущего смещения
+		// от равновесия»: к совпадению — усиливает Пр, к распаду — усиливает Г.
+		// «Одна проекция усиливается — другая ослабевает» — перенос внутри оси Г/Пр.
+		// `10` шаг 2 прямо: «Поле Парадокса… при смещении к совпадению — усиливает
+		// пред-распад. Несовпадение накапливается неизбежно. При достаточном накоплении —
+		// пред-распад превышает глубину». Пока Г>Пр, Поле ведёт к инверсии (A17:
+		// «неизбежно»); застывшему (избыток Г) — сильнее всего.
+		// Смещение — суммарное у резонирующих (S выше; A37, A38).
+		// Прежнее прочтение (перевес пар Г+З над П+Пр) отброшено: одинокий сабит
+		// с З→0 считался «смещённым к распаду», Поле копило ему Г, и он застывал
+		// навсегда — против `10` шаг 2. [Г] темп Turn.
+		m := prm.Turn * S
+		u.U[G] -= m
+		u.U[PR] += m
+
 		// Неоднородность (A01).
 		u.U[P] += rng.NormFloat64() * prm.Noise
 		u.U[Z] += rng.NormFloat64() * prm.Noise
 	}
-	// Чувство: знак текста — внешний режим со своим ритмом (`50_МЫСЛЬ__09`).
+
 	if sense != nil {
-		sense.pulse(st, xs, ws, stats)
+		sense.pulse(st, xs, ws, w)
 	}
-	// Инверсии: Пр ≥ Г (A17).
+
+	// Порог один: Пр ≥ Г (A17).
 	for i := 0; i < n; i++ {
 		if st.Units[i].Dead {
 			continue
@@ -299,197 +340,67 @@ func step(st *State, rng *rand.Rand, stats *Window, sense *Sense) {
 		if x[PR] < x[G] {
 			continue
 		}
-		// Зеркало (П<З) за пределом: «З давит на Г до инверсии — носитель теряет
-		// структуру, память разрушается» (ЭКС03, гипотеза ЯВЬ). Потомков нет.
-		// Материя: «инверсия → новый материальный сабит» (A32). Пространство — так же.
-		// Известный изъян (`50_МЫСЛЬ__09`, поправка 2): распад при любой инверсии
-		// Зеркала отбором вычищает З из популяции — выросшее ядро застывает при З→0.
-		// Опыт «распад только у предела З» вернул лавину Зеркал — отменён.
-		if x[P] < x[Z] {
-			if collapse(st, i) {
-				stats.Deaths++
-			}
+		if mirror(x) && !prm.MirrorInverts {
+			// Зеркало за пределом теряет структуру (ЭКС03) — уходит в Наву (`11`).
+			// ОТКРЫТО: A17 — «инверсия не является распадом»; ЭКС03 — гипотеза ЯВЬ.
+			// Опыт -mirror-inverts: Зеркало инвертирует, как все.
+			collapse(st, i, x, w)
 			continue
 		}
-		if st.Alive >= prm.MaxUnits {
-			stats.Blocked++
-			// Предохранитель ноутбука: рождения нет. [Г] Носитель снимает несовпадение.
-			st.Units[i].U[PR] = st.Units[i].U[G] - prm.Delta
-			continue
-		}
-		kids := 1 + rng.Intn(prm.MaxKids)
-		if room := prm.MaxUnits - st.Alive; kids > room {
-			kids = room
-		}
-		parent := st.Units[i]
-		give := parent.H * prm.ChildH
-		for c := 0; c < kids; c++ {
-			ch := Unit{
-				H:      give / float64(kids),
-				Depth:  parent.Depth + 1,
-				Parent: i,
-				Born:   st.Step,
-			}
-			// Наследует конфигурацию носителя (A16), но отлична от неё и от братьев (A01).
-			for k := 0; k < 4; k++ {
-				ch.U[k] = parent.U[k] + rng.NormFloat64()*0.1
-			}
-			// В момент порога Г=Пр (КГ35); асимметрия восстанавливается в новом режиме (A15 шаг 4).
-			ch.U[PR] = ch.U[G] - prm.Delta
-			ch.U0 = ch.U
-			idx := place(st, ch)
-			st.Units[i].Children = append(st.Units[i].Children, idx)
-		}
-		pu := &st.Units[i]
-		pu.H -= give
-		// Несовпадение части стало основанием потомков — у носителя снова Г>Пр.
-		pu.U[PR] = pu.U[G] - prm.Delta
-		pu.Births++
-		st.Inv++
-		stats.Births += kids
-		stats.Inversions++
+		invert(st, i, rng, w)
 	}
-	pairs(st, n, ws, rng, stats)
-	fromNava(st, rng, stats)
-	if prm.Closure > 0 {
-		closeNava(st, stats)
+	pairs(st, n, ws, rng, w)
+	// Нава замкнута на себя (`11`); всё вернулось — Нава даёт первый сабит (`10`).
+	if st.Alive == 0 {
+		firstSabit(st, rng)
+		w.Restarts++
 	}
 	st.Step++
 }
 
-// closeNava — Нава замкнута на себя (автор; A38 п. 4; A04; A19; `50_МЫСЛЬ__11`).
-//
-// A38, тройной резонанс: «суммарное смещение по П/З = ноль… все напряжения
-// взаимно уравновешены… конфигурационное пространство замкнуто на себя».
-// A19 и `02` шаг 5: Поле отзывается на суммарное смещение, не на отдельное.
-//
-// Условие на целое: суммарный перекос П−З всех единиц (с весом удержания)
-// снимается. Каждая единица сдвигается на одну и ту же величину — расклад
-// внутри целого остаётся свободным, к прежнему режиму никто не тянется.
-// [Г] Снимается доля Closure перекоса за шаг; сдвиг — в логитах П и З поровну.
-func closeNava(st *State, w *Window) {
-	var d, h float64
-	for i := range st.Units {
-		u := &st.Units[i]
-		if u.Dead {
-			continue
-		}
-		x := softmax(u.U)
-		d += u.H * (x[P] - x[Z])
-		h += u.H
-	}
-	if h == 0 {
+// invert — инверсия Пространства или Материи: не распад, а смена режима (A17).
+// Одна инверсия — множество потомков сразу (`10` шаг 5), каждый наследует конфигурацию
+// носителя (A16) и отличен от неё и от братьев (A01). В момент порога Г=Пр (КГ35),
+// в новом режиме асимметрия восстановлена: Г>Пр (A15 шаг 4).
+// [Г] разброс 0.1; у носителя после инверсии снова Г>Пр.
+func invert(st *State, i int, rng *rand.Rand, w *Window) {
+	prm := &st.Params
+	if st.Alive >= prm.MaxUnits {
+		w.Blocked++
+		st.Units[i].U[PR] = st.Units[i].U[G] - prm.Delta
 		return
 	}
-	d /= h
-	w.Skew += d
-	w.SkewN++
-	s := st.Params.Closure * d / 2
-	for i := range st.Units {
-		u := &st.Units[i]
-		if u.Dead {
-			continue
-		}
-		u.U[P] -= s
-		u.U[Z] += s
+	kids := 1 + rng.Intn(prm.MaxKids)
+	if room := prm.MaxUnits - st.Alive; kids > room {
+		kids = room
 	}
-}
-
-// pairs — составной сабит (КГ32, ЗАДАЧА В; `50_МЫСЛЬ__04`, шаг 3; `50_МЫСЛЬ__10`).
-//
-// Пара — единица и её носитель, два разных уровня. Носитель вложен глубже
-// (A16: в нём больше уровней) — роль Г; единица — различие, роль Пр (A12, КГ32 шаг 1).
-// Несовпадение их ритмов копится в паре (КГ32 шаг 2). Когда оно превысило порог,
-// пара инвертирует:
-//   - связь замкнулась в цикл 1:n (КГ21_КВАНТОВЫЙ_РЯД: «выживают только
-//     замкнутые циклы 1:n») — рождается третий, составной сабит. По самой
-//     замкнутости он П<З — Зеркало (КГ32 шаг 3, ЗАДАЧА В). Оба участника
-//     остаются собой;
-//   - не замкнулась — нового нет, «два элементарных сабита во временном
-//     взаимодействии» (ЗАДАЧА В). Несовпадение пары снимается.
-//
-// [Г] порог PairTheta; «замкнулась» — отношение ритмов в пределах Sigma от целого n.
-func pairs(st *State, n int, ws []float64, rng *rand.Rand, stats *Window) {
-	prm := &st.Params
-	for i := 0; i < n; i++ {
-		b := &st.Units[i]
-		if b.Dead || b.Parent < 0 || b.Born == st.Step || b.Parent >= n {
-			continue
-		}
-		a := &st.Units[b.Parent]
-		if a.Dead || a.Born == st.Step {
-			continue
-		}
-		b.PairM += 1 - coherence(ws[i], ws[b.Parent], prm)
-		if b.PairM < prm.PairTheta {
-			continue
-		}
-		b.PairM = 0
-		r := ws[i] / ws[b.Parent]
-		if r < 1 {
-			r = 1 / r
-		}
-		if math.Abs(r-math.Round(r)) > prm.Sigma {
-			stats.Open++
-			continue
-		}
-		if st.Alive >= prm.MaxUnits {
-			stats.Blocked++
-			continue
-		}
-		// Наследует обоих (A16), отлична от них (A01). Замкнутость превышает
-		// плотность (П<З); у нового режима Г>Пр (A15 шаг 4).
-		var c Unit
+	parent := st.Units[i]
+	for c := 0; c < kids; c++ {
+		ch := Unit{Depth: parent.Depth + 1, Parent: i, Born: st.Step}
 		for k := 0; k < 4; k++ {
-			c.U[k] = (a.U[k]+b.U[k])/2 + rng.NormFloat64()*0.1
+			ch.U[k] = parent.U[k] + rng.NormFloat64()*0.1
 		}
-		lo, hi := math.Min(c.U[P], c.U[Z]), math.Max(c.U[P], c.U[Z])
-		c.U[P], c.U[Z] = lo, hi+prm.Delta
-		c.U[PR] = c.U[G] - prm.Delta
-		c.U0 = c.U
-		// Удержание — от обоих участников поровну. [Г]
-		ga, gb := a.H*prm.ChildH/2, b.H*prm.ChildH/2
-		a.H -= ga
-		b.H -= gb
-		c.H = ga + gb
-		pa := b.Parent
-		c.Parent = pa
-		c.Depth = b.Depth
-		c.Born = st.Step
-		idx := place(st, c) // после place указатели a, b недействительны
-		st.Units[pa].Children = append(st.Units[pa].Children, idx)
-		stats.Closed++
+		ch.U[PR] = ch.U[G] - prm.Delta
+		idx := place(st, ch)
+		st.Units[i].Children = append(st.Units[i].Children, idx)
 	}
+	st.Units[i].U[PR] = st.Units[i].U[G] - prm.Delta
+	st.Inv++
+	w.Births += kids
+	w.Inversions++
 }
 
-// place — кладёт новую единицу на свободное место или в конец.
-func place(st *State, u Unit) int {
-	st.Alive++
-	if k := len(st.Free); k > 0 {
-		idx := st.Free[k-1]
-		st.Free = st.Free[:k-1]
-		st.Units[idx] = u
-		return idx
-	}
-	st.Units = append(st.Units, u)
-	return len(st.Units) - 1
-}
-
-// collapse — Зеркало потеряло структуру (ЭКС03). Удержание не исчезает (A19).
-//
-// Прежде (`09`, `10`) удержание уходило носителю, а корень не распадался —
-// и корни-Зеркала застревали у предела, ядро умирало. Это был изъян устройства.
-//
-// Нава замкнута на себя (автор; `50_МЫСЛЬ__11`): удержание распавшегося уходит
-// не носителю, а в целое (Pool). Из целого рождается новое — `fromNava`.
-// Поэтому распадаться может и корень: его носитель — само целое.
-// Вложенные единицы переходят к носителю распавшейся; у корня — становятся корнями.
-func collapse(st *State, i int) bool {
+// collapse — сабит потерял структуру. Его различие возвращается в Наву (`11`).
+// Пред-распад схлопнувшихся вложенных передаётся вверх носителю (A29).
+// Вложенные переходят к носителю; у корня — становятся корнями.
+// [Г] вверх уходит доля UpWeight его Пр.
+func collapse(st *State, i int, x [4]float64, w *Window) {
 	u := &st.Units[i]
-	st.Pool += u.H
+	age := st.Step - u.Born
 	to := u.Parent
 	if to >= 0 {
 		t := &st.Units[to]
+		t.U[PR] += st.Params.UpWeight * x[PR]
 		t.Children = removeInt(t.Children, i)
 		for _, c := range u.Children {
 			st.Units[c].Parent = to
@@ -506,84 +417,78 @@ func collapse(st *State, i int) bool {
 	st.Free = append(st.Free, i)
 	st.Alive--
 	st.Deaths++
-	return true
+	w.Deaths++
+	w.MirAge += float64(age)
 }
 
-func removeInt(s []int, v int) []int {
-	for k, c := range s {
-		if c == v {
-			return append(s[:k], s[k+1:]...)
-		}
-	}
-	return s
-}
-
-// fromNava — из целого рождается новое (автор: Нава замкнута на себя;
-// A38 п. 4: тройной резонанс — «исток», «состояние из которого возникают все
-// три типа сабитов»).
-//
-// Пока в целом есть свободное удержание не меньше NavaQ, рождается новый корень.
-// Он — Пространство (П=З, Г>Пр): «основание для вложенных сабитов» (A28) и
-// след истока, где суммарное смещение по П/З — ноль (A38). Ритм — свой (A01).
-// [Г] квант NavaQ; разброс логитов — как у первых корней.
-func fromNava(st *State, rng *rand.Rand, w *Window) {
+// pairs — составной сабит (КГ32, ЗАДАЧА В; `50_МЫСЛЬ__10`).
+// Пара — сабит и его носитель, два уровня. Несовпадение ритмов копится в паре;
+// при пороге: если связь замкнулась в 1:n — рождается третий, Зеркало (П<З);
+// иначе нового нет. [Г] порог PairTheta; «замкнулась» — в пределах Sigma от целого n.
+func pairs(st *State, n int, ws []float64, rng *rand.Rand, w *Window) {
 	prm := &st.Params
-	// Допуск 1e-9 — не теория: удержание возвращается дробями, и сумма их
-	// из-за округления чисел может выйти чуть меньше целого (A19 — сумма неизменна).
-	for st.Pool >= prm.NavaQ-1e-9 && st.Alive < prm.MaxUnits {
-		u := Unit{H: prm.NavaQ, Parent: -1, Born: st.Step}
+	for i := 0; i < n; i++ {
+		b := &st.Units[i]
+		if b.Dead || b.Parent < 0 || b.Born == st.Step || b.Parent >= n {
+			continue
+		}
+		a := &st.Units[b.Parent]
+		if a.Dead || a.Born == st.Step {
+			continue
+		}
+		b.PairM += 1 - coherence(ws[i], ws[b.Parent], false, prm)
+		if b.PairM < prm.PairTheta {
+			continue
+		}
+		b.PairM = 0
+		r := ws[i] / ws[b.Parent]
+		if r < 1 {
+			r = 1 / r
+		}
+		if math.Abs(r-math.Round(r)) > prm.Sigma {
+			w.Open++
+			continue
+		}
+		if st.Alive >= prm.MaxUnits {
+			w.Blocked++
+			continue
+		}
+		var c Unit
 		for k := 0; k < 4; k++ {
-			u.U[k] = rng.NormFloat64() * 0.5
+			c.U[k] = (a.U[k]+b.U[k])/2 + rng.NormFloat64()*0.1
 		}
-		u.U[G] += 0.5
-		pz := (u.U[P] + u.U[Z]) / 2
-		u.U[P], u.U[Z] = pz, pz
-		if u.U[PR] > u.U[G]-prm.Delta {
-			u.U[PR] = u.U[G] - prm.Delta
-		}
-		u.U0 = u.U
-		st.Pool -= prm.NavaQ
-		idx := place(st, u)
-		st.Roots = append(st.Roots, idx)
-		w.FromNava++
+		lo, hi := math.Min(c.U[P], c.U[Z]), math.Max(c.U[P], c.U[Z])
+		c.U[P], c.U[Z] = lo, hi+prm.Delta
+		c.U[PR] = c.U[G] - prm.Delta
+		pa := b.Parent
+		c.Parent, c.Depth, c.Born = pa, b.Depth, st.Step
+		idx := place(st, c)
+		st.Units[pa].Children = append(st.Units[pa].Children, idx)
+		w.Closed++
 	}
 }
 
 // Window — показатели за окно наблюдения.
 type Window struct {
 	Births, Inversions, Blocked, Deaths int
-	Closed, Open                        int     // пары: замкнулись (родилось Зеркало) / разошлись
-	FromNava                            int     // родилось из целого
-	Skew                                float64 // суммарный перекос П−З целого
-	SkewN                               int
+	Closed, Open, Restarts              int
+	MirAge                              float64 // сумма возрастов распавшихся
 	Coh                                 float64
 	CohN                                int
-	Rec, RecA                           float64 // узнавание: Σ a·c и Σ a по следам
+	Rec, RecA                           float64
 	Pulses                              int
 }
 
-// Sense — чувство «текст». Вывод — `50_МЫСЛЬ__09_ЧУВСТВО_ТЕКСТ.md`.
-//
-// Знак — внешний режим (`03`, шаг 1). Его ритм — из самого текста:
-// период повторения знака (сколько знаков прошло с прошлого раза).
-// Время — порядок событий (A23): один знак на шаг.
-type Sense struct {
-	Text []rune
-}
+// Sense — чувство «текст» (`50_МЫСЛЬ__09`). Знак — внешний режим; ритм знака —
+// из самого текста: период его повторения. Один знак на шаг (A23).
+type Sense struct{ Text []rune }
 
-// pulse — один знак падает на ядро.
-//   - След держится только в Зеркале, П<З (`03`, шаг 2).
-//   - Канал — Г (`03`, шаг 4): сила a = TextGain·Г.
-//   - Согласованная часть (узнавание, `02`) укрепляет существование — пару Г+З.
-//   - Остаток (несогласованное) копится в Пр. Не в П: Зеркало «не выпускает
-//     воздействие наружу» (ПАМЯТЬ), а П — проявление вовне. Прогон 7
-//     (`50_МЫСЛЬ__09`): остаток в П превращал Зеркало в материю, след не держался.
-//   - Переполнение (`03`, 5г) → инверсия Зеркала → распад (ЭКС03) → удержание
-//     и несовпадение уходят носителю → носитель ближе к своей инверсии →
-//     рождается новое (`01`: несогласованное становится новым основанием).
-//
-// Ритм следа нарочно не подтягивается к ритму знака: такого правила в тексте нет.
-// Ритм меняется только через соотношение модальностей (`03`, шаг 3).
+// pulse — знак падает на ядро.
+//   - След держит только Зеркало (`03` шаг 2; ПАМЯТЬ, третий аспект).
+//   - Канал — Г (A28: «взаимодействие возможно через Г»): сила a = TextGain·Г.
+//   - Узнаёт Зеркало по-своему: только 1:n (A37, КГ21).
+//   - Согласованное (узнавание, `02`) укрепляет пару Г+З, остаток копится в Пр
+//     («не выпускает воздействие наружу», ПАМЯТЬ).
 func (se *Sense) pulse(st *State, xs [][4]float64, ws []float64, w *Window) {
 	prm := &st.Params
 	r := se.Text[st.TextPos%int64(len(se.Text))]
@@ -597,20 +502,15 @@ func (se *Sense) pulse(st *State, xs [][4]float64, ws []float64, w *Window) {
 	if !seen {
 		return
 	}
-	k := float64(pos - prev)
-	wIn := prm.TextScale / k // ритм знака в единицах модели [Г]
+	wIn := prm.TextScale / float64(pos-prev)
 	w.Pulses++
 	for i := range xs {
-		if st.Units[i].Dead {
+		u := &st.Units[i]
+		if u.Dead || !mirror(xs[i]) {
 			continue
 		}
-		x := xs[i]
-		if x[P] >= x[Z] {
-			continue // материя и пространство пропускают воздействие насквозь
-		}
-		a := prm.TextGain * x[G]
-		c := coherence(ws[i], wIn, prm)
-		u := &st.Units[i]
+		a := prm.TextGain * xs[i][G]
+		c := coherence(ws[i], wIn, true, prm)
 		u.U[G] += a * c / 2
 		u.U[Z] += a * c / 2
 		u.U[PR] += a * (1 - c)
@@ -619,8 +519,8 @@ func (se *Sense) pulse(st *State, xs [][4]float64, ws []float64, w *Window) {
 	}
 }
 
-// loadText — читает файлы по шаблону, оставляет буквы, остальное — пробел.
-// shuffle — проверка: те же знаки с той же частотой, но без порядка.
+// loadText — файлы по шаблону; буквы, остальное — пробел.
+// shuffle — проверка: те же знаки с той же частотой, без порядка.
 func loadText(pattern string, shuffle bool, seed int64) ([]rune, error) {
 	files, err := filepath.Glob(pattern)
 	if err != nil {
@@ -657,22 +557,16 @@ func loadText(pattern string, shuffle bool, seed int64) ([]rune, error) {
 	return out, nil
 }
 
-// report — признаки жизни (`50_МЫСЛЬ__06`, разд. 8).
+// report — что ядро показывает. «У предела» здесь — только мерка наблюдателя
+// (доля < 0.01 или > 0.95), в жизни ядра она не участвует.
 func report(st *State, w *Window, start time.Time) {
-	n := len(st.Units)
-	maxD := 0
-	var space, matter, mirror int
-	minFrac := 1.0
-	nearLim := 0
-	var low [4]int // у скольких единиц доля модальности ниже 0.01
-	var sumG, sumG2, hSum float64
-	n = 0
+	var space, matter, mir, near, maxD int
+	var sumG, oldest float64
 	for i := range st.Units {
 		u := &st.Units[i]
 		if u.Dead {
 			continue
 		}
-		n++
 		x := softmax(u.U)
 		if u.Depth > maxD {
 			maxD = u.Depth
@@ -683,44 +577,40 @@ func report(st *State, w *Window, start time.Time) {
 		case d > 0:
 			matter++
 		default:
-			mirror++
+			mir++
+			if a := float64(st.Step - u.Born); a > oldest {
+				oldest = a
+			}
 		}
-		near := false
 		for k := 0; k < 4; k++ {
-			if x[k] < minFrac {
-				minFrac = x[k]
-			}
 			if x[k] < 0.01 || x[k] > 0.95 {
-				near = true
+				near++
+				break
 			}
-			if x[k] < 0.01 {
-				low[k]++
-			}
-		}
-		if near {
-			nearLim++
 		}
 		sumG += x[G]
-		sumG2 += x[G] * x[G]
-		hSum += u.H
 	}
-	mg := sumG / float64(n)
-	sg := math.Sqrt(math.Max(0, sumG2/float64(n)-mg*mg))
-	coh := 0.0
+	n := float64(st.Alive)
+	coh, rec, life := 0.0, 0.0, 0.0
 	if w.CohN > 0 {
 		coh = w.Coh / float64(w.CohN)
 	}
-	rec := 0.0
 	if w.RecA > 0 {
 		rec = w.Rec / w.RecA
 	}
-	skew := 0.0
-	if w.SkewN > 0 {
-		skew = w.Skew / float64(w.SkewN)
+	if w.Deaths > 0 {
+		life = w.MirAge / float64(w.Deaths)
 	}
-	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | пары: замкнулось %d, разошлось %d | перекос П−З %+.3f | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d (низкие Г/Пр/П/З %d/%d/%d/%d) | Нава: корней %d, родилось из целого %d, свободно %.3f | удержание %.6f (нач %.0f) | %s\n",
-		st.Step, st.Inv, n, w.Births, w.Inversions, w.Deaths, w.Blocked, w.Closed, w.Open, skew, w.Pulses, rec, maxD, space, matter, mirror,
-		coh, mg, sg, minFrac, nearLim, low[G], low[PR], low[P], low[Z], len(st.Roots), w.FromNava, st.Pool, hSum+st.Pool, st.H0, time.Since(start).Round(time.Second))
+	gm := 0.0
+	if n > 0 {
+		gm = sumG / n
+	}
+	fmt.Printf("шаг %d | живых %d (П %d / М %d / З %d) глубина %d | инверсий %d, родилось %d, без места %d | "+
+		"распалось Зеркал %d, прожили в ср. %.0f, старшее живое %.0f | пары: замкнулось %d, разошлось %d | "+
+		"из Навы %d (всего %d) | резонанс %.3f | узнавание %.3f (знаков %d) | Г ср %.3f | у предела %d | %s\n",
+		st.Step, st.Alive, space, matter, mir, maxD, w.Inversions, w.Births, w.Blocked,
+		w.Deaths, life, oldest, w.Closed, w.Open, w.Restarts, st.Restarts, coh, rec, w.Pulses,
+		gm, near, time.Since(start).Round(time.Second))
 }
 
 func save(st *State, path string) error {
@@ -751,94 +641,40 @@ func load(path string) (*State, error) {
 
 func main() {
 	steps := flag.Int64("steps", 0, "сколько шагов прожить (0 — без конца)")
-	every := flag.Int64("log", 1000, "печатать признаки жизни каждые N шагов")
-	saveEvery := flag.Int64("save", 10000, "сохранять состояние каждые N шагов")
-	path := flag.String("state", "ядро.state", "файл состояния")
-	seed := flag.Int64("seed", 1, "зерно случайности для нового ядра")
-	fresh := flag.Bool("new", false, "начать заново, не читая сохранённое")
-	maxUnits := flag.Int("max", 0, "предохранитель: наибольшее число единиц (0 — по умолчанию)")
-	kc := flag.Float64("kc", -1, "опыт: KappaCoh")
-	km := flag.Float64("km", -1, "опыт: KappaMis")
-	ab := flag.Float64("ab", -1, "опыт: ABase")
-	beta := flag.Float64("beta", -1, "опыт: Beta")
-	field := flag.Float64("field", -1, "опыт: возврат к реализованному режиму (0 — чистое условие)")
-	lim := flag.Float64("lim", -1, "опыт: Lim")
+	every := flag.Int64("log", 1000, "отчёт каждые N шагов")
+	saveEvery := flag.Int64("save", 10000, "сохранять каждые N шагов")
+	path := flag.String("state", "мысль.state", "файл состояния")
+	seed := flag.Int64("seed", 1, "зерно случайности нового ядра")
+	fresh := flag.Bool("new", false, "начать заново")
+	maxUnits := flag.Int("max", 0, "предохранитель: наибольшее число сабитов")
 	textPat := flag.String("text", "*.md", "чувство «текст»: шаблон файлов (пусто — без входа)")
 	shuffle := flag.Bool("shuffle", false, "проверка: перемешать знаки текста")
-	tg := flag.Float64("tg", -1, "опыт: TextGain")
-	pt := flag.Float64("pt", -1, "опыт: PairTheta — порог инверсии пары")
-	cl := flag.Float64("cl", -1, "замыкание Навы на себя: доля перекоса за шаг (0 — выключить)")
-	ts := flag.Float64("ts", -1, "опыт: TextScale")
-	noise := flag.Float64("noise", -1, "опыт: Noise (шум на П и З)")
-	initN := flag.Int("init", 0, "сколько удержаний в начале нового ядра (КГ: одно — `11_НАВЬ_КГ__10`, шаг 0–3)")
+	turn := flag.Float64("turn", -1, "опыт: темп A19 (0 — выключить)")
+	mirInv := flag.Bool("mirror-inverts", false, "опыт: Зеркало при инверсии рождает, а не распадается (A17)")
 	flag.Parse()
+	if *every <= 0 || *saveEvery <= 0 {
+		fmt.Println("-log и -save должны быть больше нуля")
+		os.Exit(1)
+	}
 
 	var st *State
 	if !*fresh {
 		if s, err := load(*path); err == nil {
 			st = s
-			fmt.Printf("проснулось: шаг %d, единиц %d\n", st.Step, st.Alive)
+			fmt.Printf("проснулось: шаг %d, живых %d\n", st.Step, st.Alive)
 		}
 	}
 	if st == nil {
-		prm := defaultParams()
-		if *initN > 0 {
-			prm.InitUnits = *initN
-		}
-		st = newState(*seed, prm)
-		fmt.Printf("родилось: %d корневых единиц\n", len(st.Units))
+		st = newState(*seed, defaultParams())
+		fmt.Println("из Навы — первый сабит")
 	}
 	if *maxUnits > 0 {
 		st.Params.MaxUnits = *maxUnits
 	}
-	if *kc >= 0 {
-		st.Params.KappaCoh = *kc
+	if *turn >= 0 {
+		st.Params.Turn = *turn
 	}
-	if *km >= 0 {
-		st.Params.KappaMis = *km
-	}
-	if *ab >= 0 {
-		st.Params.ABase = *ab
-	}
-	if *beta >= 0 {
-		st.Params.Beta = *beta
-	}
-	if *field >= 0 {
-		st.Params.Field = *field
-	}
-	if *lim >= 0 {
-		st.Params.Lim = *lim
-	}
-	if *noise >= 0 {
-		st.Params.Noise = *noise
-	}
-	// Состояние, сохранённое до появления пар, не знает порога — берём обычный.
-	// Состояние, сохранённое до замыкания Навы: кванта нет, список корней пуст.
-	if st.Params.NavaQ <= 0 {
-		st.Params.NavaQ = defaultParams().NavaQ
-	}
-	if st.Roots == nil {
-		for i := range st.Units {
-			if !st.Units[i].Dead && st.Units[i].Parent < 0 {
-				st.Roots = append(st.Roots, i)
-			}
-		}
-	}
-	if st.Params.PairTheta <= 0 {
-		st.Params.PairTheta = defaultParams().PairTheta
-	}
-	if *pt > 0 {
-		st.Params.PairTheta = *pt
-	}
-	if *cl >= 0 {
-		st.Params.Closure = *cl
-	}
-	if *tg >= 0 {
-		st.Params.TextGain = *tg
-	}
-	if *ts > 0 {
-		st.Params.TextScale = *ts
-	}
+	st.Params.MirrorInverts = *mirInv
 	var sense *Sense
 	if *textPat != "" {
 		t, err := loadText(*textPat, *shuffle, *seed)
@@ -850,7 +686,6 @@ func main() {
 		fmt.Printf("чувство «текст»: %d знаков, перемешан: %v\n", len(t), *shuffle)
 	}
 	rng := rand.New(rand.NewSource(st.Seed + st.Step))
-
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
 
@@ -863,7 +698,7 @@ func main() {
 			if err := save(st, *path); err != nil {
 				fmt.Println("не удалось сохранить:", err)
 			}
-			fmt.Printf("уснуло: шаг %d, единиц %d\n", st.Step, st.Alive)
+			fmt.Printf("уснуло: шаг %d, живых %d\n", st.Step, st.Alive)
 			return
 		default:
 		}
@@ -881,5 +716,5 @@ func main() {
 	if err := save(st, *path); err != nil {
 		fmt.Println("не удалось сохранить:", err)
 	}
-	fmt.Printf("уснуло: шаг %d, единиц %d\n", st.Step, st.Alive)
+	fmt.Printf("уснуло: шаг %d, живых %d\n", st.Step, st.Alive)
 }
