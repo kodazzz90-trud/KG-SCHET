@@ -56,6 +56,7 @@ type Unit struct {
 	Born     int64      // шаг рождения — внутреннее время считается инверсиями (A23)
 	Births   int        // сколько раз инвертировала часть внутри этой единицы
 	Dead     bool       // структура потеряна (инверсия Зеркала, ЭКС03); место свободно
+	PairM    float64    // несовпадение, накопленное в паре с носителем (КГ32 шаг 2)
 }
 
 // State — всё, что сохраняется между запусками.
@@ -95,6 +96,7 @@ type Params struct {
 	InitUnits int
 	TextGain  float64 // сила воздействия знака на Зеркало
 	TextScale float64 // перевод ритма модели в период в шагах: τ = TextScale/ω
+	PairTheta float64 // несовпадение пары, при котором она инвертирует (КГ32) [Г]
 }
 
 func defaultParams() Params {
@@ -102,7 +104,7 @@ func defaultParams() Params {
 		KappaCoh: 0.02, KappaMis: 0.002, ABase: 0.0005, Beta: 0.002, Lim: 0.25, Noise: 0.01,
 		Sigma: 0.02, QMax: 8, Delta: 0.2, ChildH: 0.3, MaxKids: 3,
 		UpWeight: 0.3, Siblings: 4, MaxUnits: 200000, InitUnits: 8,
-		TextGain: 0.3, TextScale: 30,
+		TextGain: 0.3, TextScale: 30, PairTheta: 100,
 	}
 }
 
@@ -339,7 +341,75 @@ func step(st *State, rng *rand.Rand, stats *Window, sense *Sense) {
 		stats.Births += kids
 		stats.Inversions++
 	}
+	pairs(st, n, ws, rng, stats)
 	st.Step++
+}
+
+// pairs — составной сабит (КГ32, ЗАДАЧА В; `50_МЫСЛЬ__04`, шаг 3; `50_МЫСЛЬ__10`).
+//
+// Пара — единица и её носитель, два разных уровня. Носитель вложен глубже
+// (A16: в нём больше уровней) — роль Г; единица — различие, роль Пр (A12, КГ32 шаг 1).
+// Несовпадение их ритмов копится в паре (КГ32 шаг 2). Когда оно превысило порог,
+// пара инвертирует:
+//   - связь замкнулась в цикл 1:n (КГ21_КВАНТОВЫЙ_РЯД: «выживают только
+//     замкнутые циклы 1:n») — рождается третий, составной сабит. По самой
+//     замкнутости он П<З — Зеркало (КГ32 шаг 3, ЗАДАЧА В). Оба участника
+//     остаются собой;
+//   - не замкнулась — нового нет, «два элементарных сабита во временном
+//     взаимодействии» (ЗАДАЧА В). Несовпадение пары снимается.
+//
+// [Г] порог PairTheta; «замкнулась» — отношение ритмов в пределах Sigma от целого n.
+func pairs(st *State, n int, ws []float64, rng *rand.Rand, stats *Window) {
+	prm := &st.Params
+	for i := 0; i < n; i++ {
+		b := &st.Units[i]
+		if b.Dead || b.Parent < 0 || b.Born == st.Step || b.Parent >= n {
+			continue
+		}
+		a := &st.Units[b.Parent]
+		if a.Dead || a.Born == st.Step {
+			continue
+		}
+		b.PairM += 1 - coherence(ws[i], ws[b.Parent], prm)
+		if b.PairM < prm.PairTheta {
+			continue
+		}
+		b.PairM = 0
+		r := ws[i] / ws[b.Parent]
+		if r < 1 {
+			r = 1 / r
+		}
+		if math.Abs(r-math.Round(r)) > prm.Sigma {
+			stats.Open++
+			continue
+		}
+		if st.Alive >= prm.MaxUnits {
+			stats.Blocked++
+			continue
+		}
+		// Наследует обоих (A16), отлична от них (A01). Замкнутость превышает
+		// плотность (П<З); у нового режима Г>Пр (A15 шаг 4).
+		var c Unit
+		for k := 0; k < 4; k++ {
+			c.U[k] = (a.U[k]+b.U[k])/2 + rng.NormFloat64()*0.1
+		}
+		lo, hi := math.Min(c.U[P], c.U[Z]), math.Max(c.U[P], c.U[Z])
+		c.U[P], c.U[Z] = lo, hi+prm.Delta
+		c.U[PR] = c.U[G] - prm.Delta
+		c.U0 = c.U
+		// Удержание — от обоих участников поровну. [Г]
+		ga, gb := a.H*prm.ChildH/2, b.H*prm.ChildH/2
+		a.H -= ga
+		b.H -= gb
+		c.H = ga + gb
+		pa := b.Parent
+		c.Parent = pa
+		c.Depth = b.Depth
+		c.Born = st.Step
+		idx := place(st, c) // после place указатели a, b недействительны
+		st.Units[pa].Children = append(st.Units[pa].Children, idx)
+		stats.Closed++
+	}
 }
 
 // place — кладёт новую единицу на свободное место или в конец.
@@ -392,6 +462,7 @@ func collapse(st *State, i int) bool {
 // Window — показатели за окно наблюдения.
 type Window struct {
 	Births, Inversions, Blocked, Deaths int
+	Closed, Open                        int // пары: замкнулись (родилось Зеркало) / разошлись
 	Coh                                 float64
 	CohN                                int
 	Rec, RecA                           float64 // узнавание: Σ a·c и Σ a по следам
@@ -550,8 +621,8 @@ func report(st *State, w *Window, start time.Time) {
 	if w.RecA > 0 {
 		rec = w.Rec / w.RecA
 	}
-	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d (низкие Г/Пр/П/З %d/%d/%d/%d) | удержание %.6f (нач %.0f) | %s\n",
-		st.Step, st.Inv, n, w.Births, w.Inversions, w.Deaths, w.Blocked, w.Pulses, rec, maxD, space, matter, mirror,
+	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | пары: замкнулось %d, разошлось %d | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d (низкие Г/Пр/П/З %d/%d/%d/%d) | удержание %.6f (нач %.0f) | %s\n",
+		st.Step, st.Inv, n, w.Births, w.Inversions, w.Deaths, w.Blocked, w.Closed, w.Open, w.Pulses, rec, maxD, space, matter, mirror,
 		coh, mg, sg, minFrac, nearLim, low[G], low[PR], low[P], low[Z], hSum, st.H0, time.Since(start).Round(time.Second))
 }
 
@@ -598,6 +669,7 @@ func main() {
 	textPat := flag.String("text", "*.md", "чувство «текст»: шаблон файлов (пусто — без входа)")
 	shuffle := flag.Bool("shuffle", false, "проверка: перемешать знаки текста")
 	tg := flag.Float64("tg", -1, "опыт: TextGain")
+	pt := flag.Float64("pt", -1, "опыт: PairTheta — порог инверсии пары")
 	ts := flag.Float64("ts", -1, "опыт: TextScale")
 	noise := flag.Float64("noise", -1, "опыт: Noise (шум на П и З)")
 	flag.Parse()
@@ -636,6 +708,13 @@ func main() {
 	}
 	if *noise >= 0 {
 		st.Params.Noise = *noise
+	}
+	// Состояние, сохранённое до появления пар, не знает порога — берём обычный.
+	if st.Params.PairTheta <= 0 {
+		st.Params.PairTheta = defaultParams().PairTheta
+	}
+	if *pt > 0 {
+		st.Params.PairTheta = *pt
 	}
 	if *tg >= 0 {
 		st.Params.TextGain = *tg
