@@ -68,9 +68,14 @@ type State struct {
 	Seed   int64
 	Params Params
 	// Чувство «текст» (`50_МЫСЛЬ__09`).
-	Free    []int // места распавшихся единиц
-	Alive   int
-	Deaths  int64
+	Free   []int // места распавшихся единиц
+	Alive  int
+	Deaths int64
+	// Нава замкнута на себя (автор; `50_МЫСЛЬ__11`): удержание ходит по кругу.
+	// Pool — удержание, вернувшееся в целое и ещё не ставшее новым.
+	// Всегда: сумма H живых единиц + Pool = H0 (A19).
+	Pool    float64
+	Roots   []int          // единицы, чей носитель — само целое
 	TextPos int64          // сколько знаков уже пришло
 	Last    map[rune]int64 // когда знак приходил в последний раз
 }
@@ -97,7 +102,8 @@ type Params struct {
 	TextGain  float64 // сила воздействия знака на Зеркало
 	TextScale float64 // перевод ритма модели в период в шагах: τ = TextScale/ω
 	PairTheta float64 // несовпадение пары, при котором она инвертирует (КГ32) [Г]
-	Closure   float64 // замыкание Навы на себя: доля перекоса целого, снимаемая за шаг (0 — нет)
+	Closure   float64 // опыт `11`: снятие перекоса целого сдвигом (0 — нет)
+	NavaQ     float64 // квант удержания, с которым из целого рождается новый корень [Г]
 }
 
 func defaultParams() Params {
@@ -105,7 +111,7 @@ func defaultParams() Params {
 		KappaCoh: 0.02, KappaMis: 0.002, ABase: 0.0005, Beta: 0.002, Lim: 0.25, Noise: 0.01,
 		Sigma: 0.02, QMax: 8, Delta: 0.2, ChildH: 0.3, MaxKids: 3,
 		UpWeight: 0.3, Siblings: 4, MaxUnits: 200000, InitUnits: 8,
-		TextGain: 0.3, TextScale: 30, PairTheta: 100, Closure: 0, // замыкание через сдвиг — опыт не удался (`50_МЫСЛЬ__11`)
+		TextGain: 0.3, TextScale: 30, PairTheta: 100, Closure: 0, NavaQ: 1,
 	}
 }
 
@@ -165,6 +171,7 @@ func newState(seed int64, prm Params) *State {
 		u.U[G] += 0.5 // корни устойчивы: Г>Пр (A28)
 		u.U0 = u.U
 		st.Units = append(st.Units, u)
+		st.Roots = append(st.Roots, i)
 	}
 	st.H0 = float64(prm.InitUnits)
 	st.Alive = prm.InitUnits
@@ -197,10 +204,10 @@ func neighbours(st *State, i int, rng *rand.Rand, buf []int, wbuf []float64) ([]
 				wbuf = append(wbuf, 0.5)
 			}
 		}
-	} else if u.Parent < 0 {
+	} else if u.Parent < 0 && len(st.Roots) > 1 {
 		for k := 0; k < st.Params.Siblings; k++ {
-			j := rng.Intn(st.Params.InitUnits)
-			if j != i && st.Units[j].Parent < 0 && !st.Units[j].Dead {
+			j := st.Roots[rng.Intn(len(st.Roots))]
+			if j != i {
 				buf = append(buf, j)
 				wbuf = append(wbuf, 0.5)
 			}
@@ -343,6 +350,7 @@ func step(st *State, rng *rand.Rand, stats *Window, sense *Sense) {
 		stats.Inversions++
 	}
 	pairs(st, n, ws, rng, stats)
+	fromNava(st, rng, stats)
 	if prm.Closure > 0 {
 		closeNava(st, stats)
 	}
@@ -467,32 +475,32 @@ func place(st *State, u Unit) int {
 	return len(st.Units) - 1
 }
 
-// collapse — Зеркало потеряло структуру (ЭКС03). Удержание не исчезает (A19):
-// оно возвращается носителю. Вложенные единицы переходят к носителю. [Г]
-// Корень не распадается: у него нет носителя внутри модели, а пространство
-// само не инвертирует (A29). Корень снимает несовпадение. [Г]
-// Прогон 8 (`50_МЫСЛЬ__09`): распад корней сводил ядро к одному корню.
+// collapse — Зеркало потеряло структуру (ЭКС03). Удержание не исчезает (A19).
+//
+// Прежде (`09`, `10`) удержание уходило носителю, а корень не распадался —
+// и корни-Зеркала застревали у предела, ядро умирало. Это был изъян устройства.
+//
+// Нава замкнута на себя (автор; `50_МЫСЛЬ__11`): удержание распавшегося уходит
+// не носителю, а в целое (Pool). Из целого рождается новое — `fromNava`.
+// Поэтому распадаться может и корень: его носитель — само целое.
+// Вложенные единицы переходят к носителю распавшейся; у корня — становятся корнями.
 func collapse(st *State, i int) bool {
 	u := &st.Units[i]
+	st.Pool += u.H
 	to := u.Parent
-	if to < 0 {
-		u.U[PR] = u.U[G] - st.Params.Delta
-		return false
-	}
-	t := &st.Units[to]
-	// Несовпадение распавшегося переходит носителю: носитель сдвигается к своему
-	// порогу пропорционально вернувшемуся удержанию. [Г]
-	t.U[PR] += (t.U[G] - t.U[PR]) * u.H / (u.H + t.H)
-	t.H += u.H
-	for k, c := range t.Children {
-		if c == i {
-			t.Children = append(t.Children[:k], t.Children[k+1:]...)
-			break
+	if to >= 0 {
+		t := &st.Units[to]
+		t.Children = removeInt(t.Children, i)
+		for _, c := range u.Children {
+			st.Units[c].Parent = to
+			t.Children = append(t.Children, c)
 		}
-	}
-	for _, c := range u.Children {
-		st.Units[c].Parent = to
-		t.Children = append(t.Children, c)
+	} else {
+		st.Roots = removeInt(st.Roots, i)
+		for _, c := range u.Children {
+			st.Units[c].Parent = -1
+			st.Roots = append(st.Roots, c)
+		}
 	}
 	*u = Unit{Dead: true, Parent: -2}
 	st.Free = append(st.Free, i)
@@ -501,10 +509,49 @@ func collapse(st *State, i int) bool {
 	return true
 }
 
+func removeInt(s []int, v int) []int {
+	for k, c := range s {
+		if c == v {
+			return append(s[:k], s[k+1:]...)
+		}
+	}
+	return s
+}
+
+// fromNava — из целого рождается новое (автор: Нава замкнута на себя;
+// A38 п. 4: тройной резонанс — «исток», «состояние из которого возникают все
+// три типа сабитов»).
+//
+// Пока в целом есть свободное удержание не меньше NavaQ, рождается новый корень.
+// Он — Пространство (П=З, Г>Пр): «основание для вложенных сабитов» (A28) и
+// след истока, где суммарное смещение по П/З — ноль (A38). Ритм — свой (A01).
+// [Г] квант NavaQ; разброс логитов — как у первых корней.
+func fromNava(st *State, rng *rand.Rand, w *Window) {
+	prm := &st.Params
+	for st.Pool >= prm.NavaQ && st.Alive < prm.MaxUnits {
+		u := Unit{H: prm.NavaQ, Parent: -1, Born: st.Step}
+		for k := 0; k < 4; k++ {
+			u.U[k] = rng.NormFloat64() * 0.5
+		}
+		u.U[G] += 0.5
+		pz := (u.U[P] + u.U[Z]) / 2
+		u.U[P], u.U[Z] = pz, pz
+		if u.U[PR] > u.U[G]-prm.Delta {
+			u.U[PR] = u.U[G] - prm.Delta
+		}
+		u.U0 = u.U
+		st.Pool -= prm.NavaQ
+		idx := place(st, u)
+		st.Roots = append(st.Roots, idx)
+		w.FromNava++
+	}
+}
+
 // Window — показатели за окно наблюдения.
 type Window struct {
 	Births, Inversions, Blocked, Deaths int
 	Closed, Open                        int     // пары: замкнулись (родилось Зеркало) / разошлись
+	FromNava                            int     // родилось из целого
 	Skew                                float64 // суммарный перекос П−З целого
 	SkewN                               int
 	Coh                                 float64
@@ -669,9 +716,9 @@ func report(st *State, w *Window, start time.Time) {
 	if w.SkewN > 0 {
 		skew = w.Skew / float64(w.SkewN)
 	}
-	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | пары: замкнулось %d, разошлось %d | перекос П−З %+.3f | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d (низкие Г/Пр/П/З %d/%d/%d/%d) | удержание %.6f (нач %.0f) | %s\n",
+	fmt.Printf("шаг %d | инверсий всего %d | единиц %d (+%d за окно, инверсий %d, распалось %d, без рождения %d) | пары: замкнулось %d, разошлось %d | перекос П−З %+.3f | знаков %d узнавание %.3f | глубина %d | П %d / М %d / З %d | резонанс %.3f | Г ср %.3f разброс %.3f | мин доля %.4f | у предела %d (низкие Г/Пр/П/З %d/%d/%d/%d) | Нава: корней %d, родилось из целого %d, свободно %.3f | удержание %.6f (нач %.0f) | %s\n",
 		st.Step, st.Inv, n, w.Births, w.Inversions, w.Deaths, w.Blocked, w.Closed, w.Open, skew, w.Pulses, rec, maxD, space, matter, mirror,
-		coh, mg, sg, minFrac, nearLim, low[G], low[PR], low[P], low[Z], hSum, st.H0, time.Since(start).Round(time.Second))
+		coh, mg, sg, minFrac, nearLim, low[G], low[PR], low[P], low[Z], len(st.Roots), w.FromNava, st.Pool, hSum+st.Pool, st.H0, time.Since(start).Round(time.Second))
 }
 
 func save(st *State, path string) error {
@@ -759,6 +806,17 @@ func main() {
 		st.Params.Noise = *noise
 	}
 	// Состояние, сохранённое до появления пар, не знает порога — берём обычный.
+	// Состояние, сохранённое до замыкания Навы: кванта нет, список корней пуст.
+	if st.Params.NavaQ <= 0 {
+		st.Params.NavaQ = defaultParams().NavaQ
+	}
+	if st.Roots == nil {
+		for i := range st.Units {
+			if !st.Units[i].Dead && st.Units[i].Parent < 0 {
+				st.Roots = append(st.Roots, i)
+			}
+		}
+	}
 	if st.Params.PairTheta <= 0 {
 		st.Params.PairTheta = defaultParams().PairTheta
 	}
