@@ -16,8 +16,9 @@
 //	Мера — Раз.              (автор, `20`; `00_СЧЁТ`, A01, A13)
 //	Шаг 6. Колебание.        (автор, `19`–`21`; A03, A05, A10, A14, `03`, `000.2`)
 //	Шаг 7. Инверсия звена — первый сабит. (автор; A12, A15, A17, A23, A28, A29, КГ35; `23`–`27`)
-//	Вход сабита: рекурсия НАТ + шаги звеньев над ним, любой шаг — Пр (автор, вариант 3; `28`).
-//	       Сохранение (автор, A19): каждое звено над сабитом теряет ровно свою долю по Разу.
+//	Круги на воде (автор, `28`): шаг каждого звена — камень; Пр расходится к соседям в обе
+//	       стороны, Раз за каждую границу (и за первую); камень теряет ровно отданное (A19);
+//	       внутри СЕЙЧАС — одновременно, в одном акте (`08`, A23). Сабит копит ещё и рекурсией НАТ.
 //
 // Дальше не идём, пока шаг не разобран с автором.
 //
@@ -87,7 +88,21 @@ var whole = num(1)
 type Nava struct {
 	levels []Difference
 	first  *Sabit       // первый сабит (шаг 7); nil — инверсий ещё не было
-	fade   []*big.Float // ослабление входа сабита: fade[m] = Раз в степени m (`28`); только запись
+	pow    []*big.Float // pow[d] = Раз в степени d — только запись, ради скорости
+	geo    []*big.Float // geo[c] = Раз + Раз² + … + Раз^c — сколько отдаёт камень на c звеньев
+	inflow []*big.Float // для отчёта: приток каждого звена в последнем акте, доля своего лика
+}
+
+// grow — продлевает pow и geo до длины цепи m. Это не правило ядра, только запись сумм.
+func (n *Nava) grow(m int) {
+	if len(n.pow) == 0 {
+		n.pow = []*big.Float{num(1)}
+		n.geo = []*big.Float{zero()}
+	}
+	for c := len(n.geo); c < m; c++ {
+		n.pow = append(n.pow, zero().Mul(n.pow[c-1], raz))
+		n.geo = append(n.geo, zero().Add(n.geo[c-1], n.pow[c]))
+	}
 }
 
 // ─────────────────────────── Шаг 2. Напряжение ───────────────────────────
@@ -376,36 +391,13 @@ func past(d Difference) bool { return d.face.Cmp(d.tension().center) >= 0 }
 // (шаг 6); звено, перешедшее порог, инвертирует (шаг 7); каждое проверяется (шаг 3);
 // затем различие различает себя — рождается новое звено (шаг 5).
 func (n *Nava) hold(act int) error {
-	// Вход сабита (`28`, решения автора): шаг каждого звена над сабитом — различие; любой
-	// шаг, вверх или вниз, приходит к сабиту как Пр (автор: вариант 3).
-	// in — сумма шагов звеньев над сабитом в этом акте, уже ослабленных расстоянием.
-	in := zero()
-	var share []*big.Float // доля, которую каждое звено над сабитом отдало в этом акте
-	var before []*big.Float
-	if n.first != nil {
-		share = make([]*big.Float, n.first.link)
-		before = make([]*big.Float, n.first.link)
-	}
+	m := len(n.levels)
+	was := make([]*big.Float, m)
+	step := make([]*big.Float, m)
 	for k := range n.levels {
-		was := n.levels[k]
-		if k < len(before) {
-			before[k] = was.face
-		}
+		was[k] = n.levels[k].face
 		var up bool
-		n.levels[k], up = swing(was)
-		if s := n.first; s != nil && k < s.link {
-			// Шаг звена в его собственной мере: доля, на которую сдвинулся лик (без знака —
-			// вариант 3: направление не важно, важно, что различие было).
-			step := zero().Quo(zero().Sub(n.levels[k].face, was.face), was.face)
-			step.Abs(step)
-			// Ослабление расстоянием (`28`, автор: «через вложенные меры, без нового числа»).
-			// [Г] Форма: каждое звено между этим и сабитом ослабляет вклад на один Раз;
-			// носитель (ближайшее звено) передаёт свой шаг целиком. Других чисел нет.
-			// fade[m] — Раз в степени m (m звеньев между), посчитан однажды — только ради скорости.
-			step.Mul(step, n.fade[s.link-1-k])
-			in.Add(in, step)
-			share[k] = step
-		}
+		n.levels[k], up = swing(n.levels[k])
 		if s := n.levels[k].sabit; s != nil {
 			if up {
 				s.ups++
@@ -413,6 +405,57 @@ func (n *Nava) hold(act int) error {
 				s.downs++
 			}
 		}
+		// Шаг звена — камень (автор, `28`): различие, без знака (вариант 3: направление не
+		// важно, важно, что различие было). Записан в мере самого звена.
+		step[k] = zero().Sub(n.levels[k].face, was[k])
+		step[k].Abs(step[k])
+	}
+
+	// ── Круги на воде (автор, `28`) ──
+	// Шагают все звенья одновременно — много камней одновременно. Внутри СЕЙЧАС времени нет
+	// (`08`, A23): круги доходят до всех в этом же акте. От каждого камня Пр расходится в обе
+	// стороны; за каждую границу — Раз, и за первую тоже (автор: «Да, верно»): сосед получает
+	// Раз·шаг, через одно звено — Раз·Раз·шаг, и так далее. Что получили все — то камень отдал
+	// (`000.5`, A19): ничего не прибавлено извне.
+	//
+	// Перевод между мерами (вложенные меры): целое звена j+1 — лик звена j. Величина x в мере
+	// звена j+1 равна x·лик_j в мере звена j. [Прочтение Клода: это перевод одной величины, без
+	// нового числа.] Отсюда то, что идёт вниз, в мере глубокого звена больше, а то, что идёт
+	// вверх, в мере раннего — меньше. Это не вписано отдельным правилом — так велят меры.
+	//
+	// fromAbove[j] — всё, что дошло до звена j сверху, в его мере;
+	// fromBelow[j] — всё, что дошло снизу, в его мере. Считаются цепочкой — тот же итог, что
+	// сумма по всем парам, только быстрее.
+	fromAbove := make([]*big.Float, m)
+	fromBelow := make([]*big.Float, m)
+	fromAbove[0] = zero() // над первым звеном — сама Нава; она не шагает, камня там нет
+	for j := 1; j < m; j++ {
+		t := zero().Add(fromAbove[j-1], step[j-1])
+		t.Mul(t, raz)
+		fromAbove[j] = t.Quo(t, n.levels[j-1].face)
+	}
+	fromBelow[m-1] = zero() // под последним звеном звеньев нет
+	for j := m - 2; j >= 0; j-- {
+		t := zero().Add(fromBelow[j+1], step[j+1])
+		t.Mul(t, raz)
+		fromBelow[j] = t.Mul(t, n.levels[j].face)
+	}
+	n.grow(m)
+	n.inflow = make([]*big.Float, m)
+	for k := range n.levels {
+		// Камень отдаёт Раз·шаг каждому соседу, Раз·Раз·шаг — через одно, и так до конца цепи
+		// в обе стороны; теряет ровно сумму этого, в своей мере.
+		gave := zero().Add(n.geo[k], n.geo[m-1-k])
+		gave.Mul(gave, step[k])
+		got := zero().Add(fromAbove[k], fromBelow[k])
+		n.levels[k].face = zero().Add(n.levels[k].face, zero().Sub(got, gave))
+		n.inflow[k] = zero().Quo(got, n.levels[k].face) // для отчёта: приток в доле своего лика
+		if s := n.levels[k].sabit; s != nil {
+			s.got.Add(s.got, got)
+		}
+	}
+
+	for k := range n.levels {
 		if past(n.levels[k]) {
 			if err := n.event(k, act); err != nil {
 				return err
@@ -421,7 +464,7 @@ func (n *Nava) hold(act int) error {
 		if err := n.levels[k].check(); err != nil {
 			return fmt.Errorf("уровень %d: %w", k, err)
 		}
-		if n.levels[k].face.Cmp(was.face) == 0 {
+		if n.levels[k].face.Cmp(was[k]) == 0 {
 			return fmt.Errorf("уровень %d равен себе в прошлом акте — покой (A01, A10)", k)
 		}
 		if k > 0 && n.levels[k].face.Cmp(n.levels[k-1].face) == 0 {
@@ -443,33 +486,10 @@ func (n *Nava) hold(act int) error {
 		d := n.levels[last]
 		was := d.face
 		own := zero().Mul(raz, d.face) // от рекурсии НАТ
-		// Вход от звеньев над сабитом (вариант 3, автор): шаг звена — доля его лика; к сабиту
-		// приходит та же доля от лика самого сабита ([Г]: доля переносится в меру сабита как есть).
-		got := zero().Mul(in, d.face)
-		// Сохранение (решение автора, A19): пред-распад, что достался сабиту, переходит к нему
-		// от звеньев над ним; каждое звено теряет ровно свою долю — столько, сколько отдало по
-		// закону Раза («каждый теряет только сколько ему положено»). Ничего не прибавлено извне.
-		//
-		// Доля звена k в мере сабита — share[k] · лик сабита. В меру звена k её переводят
-		// вложенные меры: целое звена j+1 — лик звена j, поэтому величина x в мере звена j+1
-		// равна x · лик_j в мере звена j. Отсюда потеря звена k = доля · лик_k · … · лик_{L−1}.
-		// [Прочтение Клода: это перевод одной и той же величины между мерами, без нового числа.]
-		scale := zero().Set(d.face) // множитель: лик сабита, затем ✕ лики звеньев вверх
-		for k := d.sabit.link - 1; k >= 0; k-- {
-			scale.Mul(scale, n.levels[k].face)
-			loss := zero().Mul(share[k], scale)
-			n.levels[k].face = zero().Sub(n.levels[k].face, loss)
-			if err := n.levels[k].check(); err != nil {
-				return fmt.Errorf("уровень %d после отдачи сабиту: %w", k, err)
-			}
-			if n.levels[k].face.Cmp(before[k]) == 0 {
-				return fmt.Errorf("уровень %d после отдачи равен себе в прошлом акте — покой (A01, A10)", k)
-			}
-		}
-		d.face = zero().Add(d.face, zero().Add(own, got))
+		// Круги до сабита уже дошли выше — вместе со всеми звеньями (автор, `28`).
+		d.face = zero().Add(d.face, own)
 		d.sabit.fed++
 		d.sabit.own.Add(d.sabit.own, own)
-		d.sabit.got.Add(d.sabit.got, got)
 		n.levels[last] = d
 		if past(d) {
 			if err := n.event(last, act); err != nil {
@@ -525,14 +545,6 @@ func (n *Nava) event(k, act int) error {
 	d.sabit = s
 	n.levels[k] = d
 	n.first = s
-	n.fade = make([]*big.Float, k)
-	for m := range n.fade {
-		if m == 0 {
-			n.fade[m] = num(1)
-		} else {
-			n.fade[m] = zero().Mul(n.fade[m-1], raz)
-		}
-	}
 	return nil
 }
 
@@ -640,6 +652,47 @@ func main() {
 	fmt.Printf("        Отношение соседних уровней одно на всю цепь: %v — это сам Раз (постоянен по решению автора);\n", same)
 	fmt.Println("        зазоры между уровнями при этом разные.")
 
+	// Круги (автор, `28`): получает ли кто-то больше или меньше соседа — или всё слилось в одно.
+	// Сравнение — приток звена в доле его собственного лика, в последнем акте.
+	if in := n.inflow; len(in) > 1 {
+		more, less, same := 0, 0, 0
+		lo, hi := 0, 0
+		for k := 1; k < len(in); k++ {
+			switch in[k].Cmp(in[k-1]) {
+			case 1:
+				more++
+			case -1:
+				less++
+			default:
+				same++
+			}
+			if in[k].Cmp(in[lo]) < 0 {
+				lo = k
+			}
+			if in[k].Cmp(in[hi]) > 0 {
+				hi = k
+			}
+		}
+		fmt.Printf("Круги. Приток в последнем акте (доля своего лика), звено к звену сверху вниз:\n")
+		fmt.Printf("        больше соседа сверху: %d, меньше: %d, равно: %d.\n", more, less, same)
+		fmt.Printf("        наименьший — звено %d: %s; наибольший — звено %d: %s.\n",
+			lo, in[lo].Text('g', 6), hi, in[hi].Text('g', 6))
+		show := func(k int) { fmt.Printf("        звено %d: %s\n", k, in[k].Text('g', 6)) }
+		for k := 0; k < len(in) && k < 4; k++ {
+			show(k)
+		}
+		if len(in) > 8 {
+			fmt.Println("        …")
+			show(len(in) / 2)
+			fmt.Println("        …")
+		}
+		for k := len(in) - 4; k < len(in); k++ {
+			if k >= 4 {
+				show(k)
+			}
+		}
+	}
+
 	// Шаг 7: первый сабит.
 	if s := n.first; s == nil {
 		fmt.Println("Шаг 7. Инверсии не было: ни одно звено не дошло до порога Г = Пр. Первого сабита нет.")
@@ -654,7 +707,7 @@ func main() {
 			s.kind, s.ups, s.downs)
 		fmt.Printf("        Накопление Пр от рекурсии НАТ: %d актов; лик сабита сейчас = %s своего целого.\n",
 			s.fed, d.face.Text('g', 12))
-		fmt.Printf("        Пр сабита: от рекурсии НАТ %s, от звеньев над ним (вход) %s.\n",
+		fmt.Printf("        Пр сабита: от рекурсии НАТ %s, от кругов (получено, до отдачи) %s.\n",
 			s.own.Text('g', 6), s.got.Text('g', 6))
 	}
 	if stop != nil {
