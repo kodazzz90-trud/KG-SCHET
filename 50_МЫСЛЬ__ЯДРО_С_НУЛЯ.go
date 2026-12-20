@@ -46,6 +46,7 @@ import (
 	"math/big"
 	"os"
 	"sort"
+	"strconv"
 )
 
 // ───────────────────────────── Запись чисел ─────────────────────────────
@@ -88,6 +89,7 @@ var whole = num(1)
 type Nava struct {
 	levels []Difference
 	first  *Sabit       // первый сабит (шаг 7); nil — инверсий ещё не было
+	sabits []*Sabit     // все сабиты по порядку инверсий (A23)
 	pow    []*big.Float // pow[d] = Раз в степени d — только запись, ради скорости
 	geo    []*big.Float // geo[c] = Раз + Раз² + … + Раз^c — сколько отдаёт камень на c звеньев
 	inflow []*big.Float // для отчёта: приток каждого звена в последнем акте, доля своего лика
@@ -174,6 +176,56 @@ func (t Tension) density() *big.Float {
 type Difference struct {
 	face  *big.Float // лик — выделенное, доля в мере своего целого («первый лик удержания», `01`)
 	sabit *Sabit     // не nil — на этом звене родился сабит (шаг 7)
+	// Ось П/З (шаг 8, `29` 8.3; автор: «обе оси должны быть всегда… во всех различиях»).
+	// Лик/центр — проекция звена на Г/Пр; П/З — вторая проекция того же звена (A11, A29).
+	// A18: связи осей текст не выводит — П/З не считается из лика, а берётся из кругов (`28`):
+	//   give — П: что звено выпустило наружу (его шаги-камни, отданные другим): «насколько
+	//          различие проявлено» (A08), «концентрация различий» (`06`);
+	//   keep — З: что звено держит из пришедшего (круги от всех): «не выпускает воздействие
+	//          наружу, держит внутри» (ПАМЯТЬ), «целостность» (A08).
+	// Обе — сумма за СЕЙЧАС звена (с его рождения или с его последней инверсии): «всё
+	// внутреннее существует одновременно» (`08`). В мере самого звена.
+	give *big.Float
+	keep *big.Float
+}
+
+// pz — П/З звена сейчас.
+func (d Difference) pz() (give, keep *big.Float) {
+	give, keep = d.give, d.keep
+	if give == nil {
+		give = zero()
+	}
+	if keep == nil {
+		keep = zero()
+	}
+	return
+}
+
+// kindOf — род по П/З в момент инверсии (решение автора, `29` 8.2): П > З — материя,
+// П < З — зеркало, П ≈ З — пространство (A28; A16: уровень — соотношение в момент инверсии).
+// [Г] «≈» — разница меньше Раза от суммы: Раз — наименьшее различимое (`20`, `26`).
+// При 0 : 0 (режима не было) — тоже «≈»; отчёт это называет.
+func kindOf(give, keep *big.Float) string {
+	diff := zero().Sub(give, keep)
+	tol := zero().Add(give, keep)
+	tol.Mul(tol, raz)
+	if zero().Abs(diff).Cmp(tol) <= 0 {
+		return "пространство"
+	}
+	if diff.Sign() > 0 {
+		return "материя"
+	}
+	return "зеркало"
+}
+
+// share — доля П в П + З (для отчёта); при 0 : 0 — −1.
+func share(give, keep *big.Float) float64 {
+	s := zero().Add(give, keep)
+	if s.Sign() == 0 {
+		return -1
+	}
+	f, _ := zero().Quo(give, s).Float64()
+	return f
 }
 
 // tension — напряжение уровня в его мере: граница — целое, центр — целое без лика.
@@ -315,10 +367,10 @@ func swing(d Difference) (Difference, bool) {
 	inv := zero().Sub(t.center, d.face) // зазор инверсии
 	if coin.Cmp(inv) < 0 {              // ближе к совпадению — перевешивает НАТ
 		step := zero().Mul(raz, coin)
-		return Difference{face: zero().Add(d.face, step), sabit: d.sabit}, true
+		return Difference{face: zero().Add(d.face, step), sabit: d.sabit, give: d.give, keep: d.keep}, true
 	}
 	step := zero().Mul(raz, inv) // ближе к инверсии — перевешивает Поле
-	return Difference{face: zero().Sub(d.face, step), sabit: d.sabit}, false
+	return Difference{face: zero().Sub(d.face, step), sabit: d.sabit, give: d.give, keep: d.keep}, false
 }
 
 // ───────────────────── Шаг 7. Инверсия звена — первый сабит ─────────────────────
@@ -348,15 +400,15 @@ func swing(d Difference) (Difference, bool) {
 //     режима: сколько шагов вверх (НАТ) и вниз (Поле). [Г] Как «замыкание» выглядит в коде
 //     полнее — не разобрано.
 //
-// Род первого сабита — пространство (A29: «До пространства — только перераспределение
-// модальностей внутри Навы. Пространство возникает через инверсию асимметрии»). Проверка
-// по `26`: колебание пространства в целом уравновешено — вверх и вниз поровну (П ≈ З).
+// Род сабита — по П/З звена в момент инверсии (шаг 8, автор, `29` 8.2–8.3; см. event).
+// A29 («до пространства — только перераспределение внутри Навы; пространство возникает через
+// инверсию») — для первого сабита теперь проверка, не правило.
 //
 // Время: первая инверсия — первое событие порядка инверсий (A23). Номер инверсии — порядок,
 // не число (`00_СЧЁТ`): «первая», «вторая».
 //
-// Дальше не идём: инверсия самого сабита и потомки — шаг 8, ещё не написан. Если в ядре
-// случится вторая инверсия, ядро останавливается и говорит, где она случилась.
+// Дальше не идём: инверсия самого сабита и потомки — шаг 8, ещё не разобраны. Если сабит
+// инвертирует сам, ядро останавливается и говорит, какого он рода.
 type Sabit struct {
 	order   int        // порядок инверсии, родившей сабит (A23): 1 — первая
 	kind    string     // род (A28)
@@ -368,6 +420,13 @@ type Sabit struct {
 	fed     int        // актов накопления пред-распада от рекурсии НАТ (`28`)
 	own     *big.Float // сумма Пр от рекурсии НАТ (в мере сабита), для отчёта
 	got     *big.Float // сумма Пр от звеньев над сабитом (вход, вариант 3), для отчёта
+	// Основание П/З (`29` 8.2, автор): режим П/З носителя в момент инверсии. Для отчёта —
+	// что звено отдало и приняло за свой СЕЙЧАС до порога.
+	baseGive, baseKeep *big.Float
+	// След оси П/З после рождения — смотреть, живёт ли сабит формой своего рода (`11`), а не
+	// вписывать её: актов, где отдал больше, чем принял (П), и меньше (З); смен знака.
+	actsP, actsZ, turns int
+	lastSign            int
 }
 
 // errNext — не ошибка кода, а край разобранного: дальше — шаг 8.
@@ -381,7 +440,7 @@ func invert(d Difference) (Difference, error) {
 	if d.face.Cmp(t.center) == 0 {
 		return d, fmt.Errorf("лик точно равен центру — равенство различия и основания (A01): запись не различила порог")
 	}
-	return Difference{face: zero().Sub(whole, d.face), sabit: d.sabit}, nil
+	return Difference{face: zero().Sub(whole, d.face), sabit: d.sabit, give: d.give, keep: d.keep}, nil
 }
 
 // past — лик звена переходит через порог: Пр ≥ Г.
@@ -450,8 +509,25 @@ func (n *Nava) hold(act int) error {
 		got := zero().Add(fromAbove[k], fromBelow[k])
 		n.levels[k].face = zero().Add(n.levels[k].face, zero().Sub(got, gave))
 		n.inflow[k] = zero().Quo(got, n.levels[k].face) // для отчёта: приток в доле своего лика
+		// Ось П/З (`29` 8.3): выпустил наружу — П, удержал из пришедшего — З. За СЕЙЧАС звена.
+		g, kp := n.levels[k].pz()
+		n.levels[k].give = zero().Add(g, gave)
+		n.levels[k].keep = zero().Add(kp, got)
 		if s := n.levels[k].sabit; s != nil {
 			s.got.Add(s.got, got)
+			sign := gave.Cmp(got)
+			switch sign {
+			case 1:
+				s.actsP++
+			case -1:
+				s.actsZ++
+			}
+			if sign != 0 && s.lastSign != 0 && sign != s.lastSign {
+				s.turns++
+			}
+			if sign != 0 {
+				s.lastSign = sign
+			}
 		}
 	}
 
@@ -519,19 +595,22 @@ func (n *Nava) hold(act int) error {
 }
 
 // event — звено k перешло порог. Первая инверсия — рождение первого сабита (шаг 7).
-// Любая следующая — уже шаг 8: ядро останавливается и называет, где она.
+//
+// Шаг 8 (автор, `29` 8.2–8.3): звено Навы, перешедшее порог, становится сабитом **своего рода** —
+// род по П/З звена в момент инверсии (kindOf). Ядро идёт дальше. Первый сабит больше не
+// объявлен пространством: A29 («первый — пространство») теперь проверка, а не правило.
+// Собственная инверсия сабита (потомки, `10` шаги 4–6; у зеркала — распад, ЭКС03) — не
+// разобрана: там ядро останавливается и говорит, какого рода сабит и с каким П/З.
 func (n *Nava) event(k, act int) error {
-	if n.first != nil {
-		where := "в звене выше сабита (в Наве, вне сабита; автор: результат, разобрать — `28`)"
-		switch {
-		case k == n.first.link:
-			where = "в самом сабите — его собственная инверсия"
-		case k > n.first.link:
-			where = "в звене внутри сабита (глубже него)"
-		}
-		return errNext{fmt.Sprintf("вторая инверсия на акте %d, звено %d — %s. Это шаг 8, не разобран.", act, k, where)}
+	if s := n.levels[k].sabit; s != nil {
+		g, kp := n.levels[k].pz()
+		return errNext{fmt.Sprintf("акт %d, звено %d: сабит (%s, порядок %d) инвертирует сам; его П/З сейчас — "+
+			"отдал %s, принял %s (доля П %.4f → %s). Потомки (шаг 8, `10` шаги 4–6) не разобраны.",
+			act, k, s.kind, s.order, g.Text('g', 6), kp.Text('g', 6), share(g, kp), kindOf(g, kp))}
 	}
 	at := n.levels[k].face.Text('g', 12)
+	baseGive, baseKeep := n.levels[k].pz()
+	kind := kindOf(baseGive, baseKeep)
 	d, err := invert(n.levels[k])
 	if err != nil {
 		return fmt.Errorf("уровень %d: %w", k, err)
@@ -541,10 +620,16 @@ func (n *Nava) event(k, act int) error {
 	// (`10`, шаг 4) — его пред-распад начинается заново, с Раза, как первое различие.
 	// Смена ролей (invert) остаётся охраной точного равенства на пороге (A01).
 	d.face = zero().Mul(raz, whole)
-	s := &Sabit{order: 1, kind: "пространство", born: act, link: k, atBirth: at, own: zero(), got: zero()}
+	s := &Sabit{order: len(n.sabits) + 1, kind: kind, born: act, link: k, atBirth: at, own: zero(), got: zero(),
+		baseGive: baseGive, baseKeep: baseKeep}
 	d.sabit = s
+	// Новый СЕЙЧАС (A23, `08`): П/З копятся заново — смотреть, живёт ли сабит около своего основания.
+	d.give, d.keep = zero(), zero()
 	n.levels[k] = d
-	n.first = s
+	if n.first == nil {
+		n.first = s
+	}
+	n.sabits = append(n.sabits, s)
 	return nil
 }
 
@@ -580,6 +665,19 @@ func selfCheck() error {
 // (`50_МЫСЛЬ__01`, шаг 5). Такт цикла — не время КГ: время — порядок инверсий (A23),
 // а инверсий нет. Здесь цикл ограничен, чтобы было видно, что происходит за такты.
 func main() {
+	// Копии с крупным Разом (письмо, «Как мы работаем», п. 6): KG_RAZ=0.01 — Раз; KG_TICKS — актов.
+	// Это не правило ядра, только способ за секунды увидеть путь настоящего Раза.
+	if v := os.Getenv("KG_RAZ"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil && f > 0 && f < 1 {
+			raz = num(f)
+		}
+	}
+	ticks := 2000
+	if v := os.Getenv("KG_TICKS"); v != "" {
+		if t, err := strconv.Atoi(v); err == nil && t > 0 {
+			ticks = t
+		}
+	}
 	if err := selfCheck(); err != nil {
 		fmt.Println("самопроверка шага 7 не прошла:", err)
 		os.Exit(1)
@@ -594,7 +692,6 @@ func main() {
 	fmt.Printf("Шаг 4. Первое различие: лик = Раз = %.4g целого; лик меньше основания (A12): %v.\n",
 		razF, d0.face.Cmp(d0.tension().center) < 0)
 
-	const ticks = 2000
 	start := zero().Set(n.levels[0].face)
 	lived := ticks
 	var stop error
@@ -710,9 +807,30 @@ func main() {
 		fmt.Printf("        Пр сабита: от рекурсии НАТ %s, от кругов (получено, до отдачи) %s.\n",
 			s.own.Text('g', 6), s.got.Text('g', 6))
 	}
+	// Шаг 8: все сабиты и их роды (род — по П/З в момент инверсии, `29` 8.2–8.3).
+	fmt.Printf("Шаг 8. Сабитов родилось: %d.\n", len(n.sabits))
+	for _, s := range n.sabits {
+		fmt.Printf("        порядок %d: акт %d, звено %d — %s. П/З на пороге: отдал %s, принял %s (доля П %.4f).\n",
+			s.order, s.born, s.link, s.kind, s.baseGive.Text('g', 6), s.baseKeep.Text('g', 6), share(s.baseGive, s.baseKeep))
+		d := n.levels[s.link]
+		g, kp := d.pz()
+		fmt.Printf("          после рождения: актов П > З %d, П < З %d, смен знака %d; за СЕЙЧАС отдал %s, принял %s "+
+			"(доля П %.4f, сейчас по П/З — %s); лик %s.\n",
+			s.actsP, s.actsZ, s.turns, g.Text('g', 6), kp.Text('g', 6), share(g, kp), kindOf(g, kp), d.face.Text('g', 6))
+	}
+	// Обе оси у всех звеньев (автор): П/З каждого звена сейчас.
+	cnt := map[string]int{}
+	for _, d := range n.levels {
+		if d.sabit == nil {
+			g, kp := d.pz()
+			cnt[kindOf(g, kp)]++
+		}
+	}
+	fmt.Printf("        Звенья Навы (не сабиты) по П/З сейчас: П > З — %d, П ≈ З — %d, П < З — %d.\n",
+		cnt["материя"], cnt["пространство"], cnt["зеркало"])
 	if stop != nil {
 		fmt.Println("        Остановка:", stop)
 	}
 
-	fmt.Println("Всё это вписано устройством — не находка.")
+	fmt.Println("Всё это вписано устройством, кроме того, что ядро показало само (родов и П/З я не задавал).")
 }
