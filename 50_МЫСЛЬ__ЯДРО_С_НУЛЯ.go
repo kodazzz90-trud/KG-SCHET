@@ -625,11 +625,10 @@ func (n *Nava) spread(step, kstep []*big.Float) (got, gave, kgot, kgave []*big.F
 	n.grow(m + 2)
 	got = make([]*big.Float, m)
 	gave = make([]*big.Float, m)
-	fk := num(float64(nk))
 	for k := 0; k < m; k++ {
 		gave[k] = zero().Add(n.geo[k], n.geo[m-1-k])
-		if nk > 0 { // потомки — на расстоянии (c − k) + 1 от звена k
-			gave[k].Add(gave[k], zero().Mul(fk, n.pow[c-k+1]))
+		if nk > 0 { // потомки — на расстоянии (c − k) + 1 от звена k; круг один — делится между ними (8.22)
+			gave[k].Add(gave[k], n.pow[c-k+1])
 		}
 		gave[k].Mul(gave[k], step[k])
 		got[k] = zero().Add(fromAbove[k], fromBelow[k])
@@ -637,16 +636,40 @@ func (n *Nava) spread(step, kstep []*big.Float) (got, gave, kgot, kgave []*big.F
 	if nk > 0 {
 		kgot = make([]*big.Float, nk)
 		kgave = make([]*big.Float, nk)
-		down := zero().Add(fromAbove[c], step[c]) // что идёт к потомкам от носителя и сверху, в мере носителя
-		// отдаёт потомок: носителю Раз, каждому брату Раз², звеньям над носителем Раз³, Раз⁴, … (Раз·geo[c])
-		per := zero().Add(raz, zero().Mul(n.pow[2], num(float64(nk-1))))
-		per.Add(per, zero().Mul(raz, n.geo[c]))
+		// Автор (8.22): «Если бы он приходил каждому целиком… каждый круг должен умножаться на количество потомков.
+		// Это же противоестественно… Сколько убыло, столько прибыло». Круг один: делится между потомками по их
+		// кускам (как Пр носителя, 8.19). Доля потомка i — кусок_i / сумма кусков; в его мере (÷ кусок_i) каждый
+		// получает одно и то же.
+		S := zero()
 		for i := 0; i < nk; i++ {
-			own := zero().Mul(kstep[i], raz)
-			own.Mul(own, n.kidSize[i])
-			t := zero().Add(down, zero().Sub(up, own)) // братья — всё, что пришло снизу, кроме своего
-			t.Mul(t, raz)
-			kgot[i] = t.Quo(t, n.kidSize[i])
+			S.Add(S, n.kidSize[i])
+		}
+		down := zero().Add(fromAbove[c], step[c]) // что идёт к потомкам от носителя и сверху, в мере носителя
+		down.Mul(down, raz)
+		down.Quo(down, S)
+		// Камень потомка i, пройдя носителя (Раз·шаг·кусок_i в мере носителя), ещё через Раз делится между
+		// братьями по их кускам: брату j — доля кусок_j / (S − кусок_i). В мере брата j: Раз·own_i / (S − кусок_i).
+		own := make([]*big.Float, nk)
+		T := zero()
+		for i := 0; i < nk; i++ {
+			own[i] = zero().Mul(kstep[i], raz)
+			own[i].Mul(own[i], n.kidSize[i])
+			if nk > 1 {
+				own[i].Quo(own[i], zero().Sub(S, n.kidSize[i]))
+				T.Add(T, own[i])
+			}
+		}
+		// отдаёт потомок: носителю Раз, братьям вместе Раз² (если они есть), звеньям над носителем Раз³, Раз⁴, …
+		per := zero().Add(raz, zero().Mul(raz, n.geo[c]))
+		if nk > 1 {
+			per.Add(per, n.pow[2])
+		}
+		for i := 0; i < nk; i++ {
+			kgot[i] = zero().Set(down)
+			if nk > 1 {
+				sib := zero().Sub(T, own[i]) // от всех братьев, кроме своего камня
+				kgot[i].Add(kgot[i], sib.Mul(sib, raz))
+			}
 			kgave[i] = zero().Mul(per, kstep[i])
 		}
 	}
@@ -791,6 +814,9 @@ func (n *Nava) hold(act int) error {
 			d.face = zero().Add(d.face, own)
 			d.sabit.fed++
 			d.sabit.own.Add(d.sabit.own, own)
+			if past(*d) {
+				continue // порог — ниже; проверка связности — для тех, кто не на пороге
+			}
 			if err := d.check(); err != nil {
 				return fmt.Errorf("потомок %d: %w", i, err)
 			}
