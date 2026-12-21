@@ -427,6 +427,84 @@ func swingPZ(p *big.Float) (*big.Float, bool) {
 	return zero().Sub(p, zero().Mul(raz, z)), false // ближе к распаду — уходит от него
 }
 
+// ─────────────── Форма рода: материя — уход и возврат (`29` 8.44–8.45) ───────────────
+//
+// Автор (8.44): «Да, строго по КГ38» — у материи после рождения своё качание П/З: уход и возврат через весь коридор,
+// а не дрожь шага 6 (дрожь шага 6 — колебание до вращения, `00_СЧЁТ` ш. 2; для звеньев НАТ остаётся). Автор (8.45): «Да».
+//   - Уход: П идёт от равенства (П = З), шаг — Раз от ΔП = П − З («нарастающее отклонение», `11` ш. 4; Раз от того,
+//     от чего отличился, `20`; материя отличается от равенства — фона носителя, `11` ш. 2 — на ΔП).
+//   - Возврат: Поле против смещения, шаг — тоже Раз от ΔП (`11` ш. 6: отклик Поля ∝ смещению, A19).
+//   - Разворот у края распада: после шага З стала бы ближе Раза к нулю — Поле возвращает (A10: предел недостижим).
+//   - Разворот у равенства: после шага ΔП стала бы меньше Раза — снова уход (`11` ш. 2: ΔП удержано).
+//   - Туда и обратно — одно событие возврата к тому же соотношению — один обход (`00_СЧЁТ` ш. 3, A06).
+//
+// [Г] Мера «ближе Раза — неотличим от края» — моё допущение (8.37, 8.40, 8.43), в КГ меры нет. [Прочтение Клода:]
+// «Раз от ΔП» — шаг самой ΔП (ΔП меняется на Раз·ΔП), поэтому доля П меняется на половину этого: П − З = 2П − целое.
+// Обмен в паре (П ↔ Пр) с этим качанием ещё не связан — следующий вопрос (8.44, напряжение о запаздывании).
+//
+// Возвращает новую долю П, направление (out — уход), был ли разворот, закончен ли обход, и выросла ли П.
+func swingMatter(p *big.Float, out bool) (np *big.Float, nout, turned, round, up bool) {
+	dp := zero().Sub(zero().Mul(num(2), p), whole) // ΔП = П − З
+	s := zero().Quo(zero().Mul(raz, dp), num(2))   // шаг доли П: ΔП меняется на Раз·ΔП
+	fwd := zero().Add(p, s)                        // уход
+	back := zero().Sub(p, s)                       // возврат
+	if out {
+		if zero().Sub(whole, fwd).Cmp(raz) < 0 { // З стала бы ближе Раза к нулю — Поле возвращает
+			return back, false, true, false, false
+		}
+		return fwd, true, false, false, true
+	}
+	if zero().Sub(zero().Mul(num(2), back), whole).Cmp(raz) < 0 { // ΔП стала бы меньше Раза — снова уход
+		return fwd, true, true, true, true
+	}
+	return back, false, false, false, false
+}
+
+// matter — сабит рода «материя» (его форма — уход и возврат).
+func matter(d Difference) bool { return d.sabit != nil && d.sabit.kind == "материя" }
+
+// swingP — качание П/З звена или потомка по его форме: материя — уход и возврат (8.45); остальные — пока шаг 6 (форма
+// зеркала и пространства ещё не вписаны). Материя, оказавшаяся не выше равенства, — вне своего коридора: не разобрано.
+func swingP(d *Difference, act int, who string) (bool, error) {
+	if !matter(*d) {
+		var up bool
+		d.p, up = swingPZ(d.p)
+		return up, nil
+	}
+	s := d.sabit
+	if d.p.Cmp(half) <= 0 {
+		return false, errNext{fmt.Sprintf("акт %d, %s: материя не выше равенства (доля П %s) — вышла из своего коридора; "+
+			"что тогда — не разобрано (`11` ш. 5: знак необратим), остановка.", act, who, d.p.Text('f', 8)), true}
+	}
+	var turned, round, up bool
+	d.p, s.out, turned, round, up = swingMatter(d.p, s.out)
+	if turned {
+		s.mTurns++
+	}
+	if round {
+		s.rounds++
+	}
+	return up, nil
+}
+
+// heldMatter — после полного акта (качание, круги): удержала ли материя свою форму (8.45, мера — Раз). Круги и Поле
+// могли довести её ближе Раза к краю распада — не удержала (распад; конец не вписан — шаг 3 порядка автора); или
+// за равенство — вышла из коридора.
+func heldMatter(d Difference, act int, who string) error {
+	if !matter(d) {
+		return nil
+	}
+	if d.p.Cmp(half) <= 0 {
+		return errNext{fmt.Sprintf("акт %d, %s: после кругов материя не выше равенства (доля П %s) — вышла из своего "+
+			"коридора; не разобрано, остановка.", act, who, d.p.Text('f', 8)), true}
+	}
+	if zero().Sub(whole, d.p).Cmp(raz) < 0 {
+		return errNext{fmt.Sprintf("акт %d, %s: материя не удержала — З ближе Раза к нулю (доля П %s), распад; "+
+			"конец не вписан (шаг 3 порядка автора), остановка.", act, who, d.p.Text('f', 8)), true}
+	}
+	return nil
+}
+
 // ───────────────────────── Шаг 6. Колебание ─────────────────────────
 //
 // Уровень от акта к акту не может остаться прежним (автор; A01; A10 «Устойчивость не
@@ -528,6 +606,9 @@ type Sabit struct {
 	// наибольшая доля П.
 	pUps, pDowns, pTurns int
 	pLast                int
+	// Форма материи (8.45): out — уход (от равенства), иначе возврат; разворотов; обходов (возвратов к тому же соотношению).
+	out            bool
+	mTurns, rounds int
 	pMin, pMax           float64
 	// Состояния П/З сабита за его СЕЙЧАС — от рождения до своей инверсии, после каждого полного акта
 	// (`29` 8.15, автор: «прочтение А»). По `08` внутри СЕЙЧАС они есть одновременно: это и есть
@@ -587,7 +668,10 @@ func (s *Sabit) notePZ(p *big.Float) {
 }
 
 // errNext — не ошибка кода, а край разобранного: дальше — шаг 8.
-type errNext struct{ msg string }
+type errNext struct {
+	msg string
+	mid bool // остановка посреди акта (форма рода, 8.45): механизмы после неё в этом акте не шли — не проверять
+}
 
 func (e errNext) Error() string { return e.msg }
 
@@ -835,6 +919,7 @@ const (
 	mField              // ответ Поля
 	mInversion          // инверсия звена — сабит
 	mDescendants        // инверсия сабита — потомки
+	mMatter             // форма материи — уход и возврат
 	mCount
 )
 
@@ -869,6 +954,10 @@ var registry = [mCount]mechanism{
 		"по режиму П/З", "A12, A15, A17, A23, A28, `10` шаги 3–4", "шаг 7; `28`; `29` 8.2–8.3", "", false},
 	mDescendants: {"инверсия сабита — потомки", "каждое состояние СЕЙЧАС носителя с новым Пр — потомок; кусок — новый Пр; " +
 		"куски вместе — весь Пр носителя", "A16, A17, A19, `08`, `10` шаги 4–6, `11` шаг 4", "`29` 8.15–8.21, 8.28", "", false},
+	mMatter: {"форма материи — уход и возврат", "у сабита-материи П/З качается не шагом 6, а уходом от равенства и возвратом Поля, " +
+		"шаг — Раз от ΔП; разворот — не ближе Раза к краю распада и к равенству; туда и обратно — обход",
+		"`11` шаги 2–4, 6; `00_СЧЁТ` шаг 3; A06, A10, A15, A19, `20`", "`29` 8.44–8.45",
+		"мера «ближе Раза — неотличим от края»; шаг доли П — половина Раза от ΔП (ΔП = 2П − целое)", true},
 }
 
 // ─────────────── Влияния потомков на родителя по КГ38 (`29` 8.31–8.32) ───────────────
@@ -1022,7 +1111,9 @@ func (n *Nava) live(act int) error {
 			n.feltActs[i]++
 		}
 	}
-	if _, stop := err.(errNext); n.checking && hadKids && (err == nil || stop) {
+	e, stop := err.(errNext)
+	mid := stop && e.mid // остановка формы рода посреди акта: влияния после неё не шли
+	if n.checking && hadKids && !mid && (err == nil || stop) {
 		for i, f := range influences {
 			if f.inCode && (!n.felt[i] || n.unfelt[i]) {
 				return fmt.Errorf("проверка по КГ38 — влияние потомков на родителя «%s» в акте %d не дошло (опора: %s)", f.name, act, f.kg)
@@ -1030,6 +1121,9 @@ func (n *Nava) live(act int) error {
 		}
 	}
 	if _, next := err.(errNext); err != nil && !next {
+		return err
+	}
+	if e, ok := err.(errNext); ok && e.mid {
 		return err
 	}
 	for m := range registry {
@@ -1115,10 +1209,16 @@ func (n *Nava) hold(act int) error {
 	// Ось П/З качается так же — одновременно (`11` шаг 1, A29; `29` 8.5, 8.8). Её шаг — тоже камень.
 	wasP := make([]*big.Float, m)
 	stepP := make([]*big.Float, m)
+	matters := 0 // сабитов-материи в этом акте: качаются формой рода (8.45)
 	for k := range n.levels {
 		wasP[k] = n.levels[k].p
-		var up bool
-		n.levels[k].p, up = swingPZ(n.levels[k].p)
+		if matter(n.levels[k]) {
+			matters++
+		}
+		up, err := swingP(&n.levels[k], act, fmt.Sprintf("звено %d", k))
+		if err != nil {
+			return err
+		}
 		if s := n.levels[k].sabit; s != nil {
 			s.tracePZ(up)
 		}
@@ -1143,7 +1243,13 @@ func (n *Nava) hold(act int) error {
 		kstep[i] = zero().Sub(n.kids[i].face, kwas[i])
 		kstep[i].Abs(kstep[i])
 		wp := n.kids[i].p
-		n.kids[i].p, up = swingPZ(n.kids[i].p)
+		if matter(n.kids[i]) {
+			matters++
+		}
+		up, err := swingP(&n.kids[i], act, fmt.Sprintf("потомок %d", i))
+		if err != nil {
+			return err
+		}
 		n.kids[i].sabit.tracePZ(up)
 		kstepP[i] = zero().Sub(n.kids[i].p, wp)
 		kstepP[i].Abs(kstepP[i])
@@ -1165,6 +1271,11 @@ func (n *Nava) hold(act int) error {
 	if err := n.mark(mSwingPZ, movedP, "акт %d: кто-то не сдвинулся по П/З", act); err != nil {
 		return err
 	}
+	if matters == 0 {
+		n.skipped[mMatter] = true // материи ещё нет — качать формой рода некого
+	} else {
+		n.mark(mMatter, movedP, "") // сдвиг каждого проверен выше (mSwingPZ)
+	}
 
 	gotF, gaveF, kgotF, kgaveF := n.spread(step, kstep)
 	gotP, gaveP, kgotP, kgaveP := n.spread(stepP, kstepP)
@@ -1181,6 +1292,9 @@ func (n *Nava) hold(act int) error {
 		d.noteSide()
 		d.sabit.got.Add(d.sabit.got, kgotF[i])
 		d.sabit.notePZ(d.p)
+		if err := heldMatter(*d, act, fmt.Sprintf("потомок %d", i)); err != nil {
+			return err
+		}
 	}
 	n.inflow = make([]*big.Float, m)
 	for k := range n.levels {
@@ -1193,6 +1307,9 @@ func (n *Nava) hold(act int) error {
 		// След режима — после полного акта: качание и круги внутри одного СЕЙЧАС одновременны
 		// (`08`), промежуточное значение между ними — не состояние звена. [Прочтение Клода.]
 		n.levels[k].noteSide()
+		if err := heldMatter(n.levels[k], act, fmt.Sprintf("звено %d", k)); err != nil {
+			return err
+		}
 		if s := n.levels[k].sabit; s != nil {
 			s.got.Add(s.got, gotF[k])
 			s.notePZ(n.levels[k].p)
@@ -1268,7 +1385,7 @@ func (n *Nava) hold(act int) error {
 			k := n.kids[first]
 			pp, zz := k.pz()
 			c := n.levels[len(n.levels)-1].sabit
-			return errNext{fmt.Sprintf("акт %d (через %d актов после инверсии носителя): потомок %d из %d (%s) инвертирует сам; "+
+			return errNext{msg: fmt.Sprintf("акт %d (через %d актов после инверсии носителя): потомок %d из %d (%s) инвертирует сам; "+
 				"в этом акте за порогом потомков: %d. Доля П сейчас %.6f; режим П/З с рождения: %s. Внуки не разобраны — остановка.",
 				act, act-c.reborn, first, nk, k.sabit.kind, cnt, share(pp, zz), sides(k))}
 		}
@@ -1351,7 +1468,7 @@ func (n *Nava) event(k, act int) error {
 		if k != len(n.levels)-1 || len(n.kids) > 0 {
 			// Сабит внутри цепи (над ним и под ним звенья — случай звена 8) или носитель, у которого уже есть
 			// потомки (его вторая инверсия: 8.16 — прежние потомки и новые), — не разобрано.
-			return errNext{fmt.Sprintf("акт %d, звено %d: сабит (%s, порядок %d) инвертирует сам; доля П сейчас %.6f; "+
+			return errNext{msg: fmt.Sprintf("акт %d, звено %d: сабит (%s, порядок %d) инвертирует сам; доля П сейчас %.6f; "+
 				"режим П/З: %s. Он не в конце цепи или у него уже есть потомки — не разобрано, остановка.",
 				act, k, s.kind, s.order, share(pp, zz), sides(d))}
 		}
@@ -1396,7 +1513,7 @@ func (n *Nava) event(k, act int) error {
 			kid.noteSide()
 			pf, _ := p.Float64()
 			kid.sabit = &Sabit{order: n.invs, kind: c.kind, born: act, link: k + 1, own: zero(), got: zero(),
-				baseP: zero().Set(p), pMin: pf, pMax: pf, regime: base,
+				baseP: zero().Set(p), pMin: pf, pMax: pf, regime: base, out: true, // материя рождается у равенства — уход (8.45)
 				states: []*big.Float{zero().Set(p)}, faces: []*big.Float{zero().Set(kid.face)}}
 			n.kids = append(n.kids, kid)
 			n.kidSize = append(n.kidSize, zero().Quo(piece, rest)) // величина в новой мере носителя
@@ -1433,7 +1550,7 @@ func (n *Nava) event(k, act int) error {
 	d.face = zero().Mul(raz, whole)
 	bp, _ := d.p.Float64()
 	s := &Sabit{order: len(n.sabits) + 1, kind: kind, born: act, link: k, atBirth: at, own: zero(), got: zero(),
-		baseP: zero().Set(d.p), pMin: bp, pMax: bp, regime: regime}
+		baseP: zero().Set(d.p), pMin: bp, pMax: bp, regime: regime, out: true} // если материя — начинает с ухода (8.45)
 	d.sabit = s
 	// Новый СЕЙЧАС сабита (8.4: «у сабита П/З после рождения копится заново»): режим П/З — заново.
 	d.above, d.below = false, false
@@ -1711,6 +1828,26 @@ func main() {
 			"(весь прежний Пр носителя / его остаток).\n", nk, smin, smax, sf)
 		fmt.Printf("        режим П/З после рождения: удержали свою сторону — материя %d, зеркало %d; ушли по обе стороны — "+
 			"материя %d, зеркало %d.\n", kept["материя"], kept["зеркало"], both["материя"], both["зеркало"])
+		// Форма материи (8.45): развороты и обходы — что ядро сделало само при вписанном правиле.
+		mats, rounds, turns, maxR := 0, 0, 0, 0
+		pLo, pHi := 2.0, -1.0
+		for _, k := range n.kids {
+			if !matter(k) {
+				continue
+			}
+			s := k.sabit
+			mats++
+			rounds += s.rounds
+			turns += s.mTurns
+			if s.rounds > maxR {
+				maxR = s.rounds
+			}
+			pLo, pHi = math.Min(pLo, s.pMin), math.Max(pHi, s.pMax)
+		}
+		if mats > 0 {
+			fmt.Printf("        форма материи (8.45): потомков-материи %d; разворотов всего %d; обходов всего %d, у одного наибольше %d; "+
+				"доля П с рождения от %.6f до %.6f.\n", mats, turns, rounds, maxR, pLo, pHi)
+		}
 		tf, _ := top.Float64()
 		fmt.Printf("        ближе всех к порогу — потомок %d (%s), лик %.6f; его кусок — %d-й по величине из %d (0 — самый большой).\n",
 			topI, n.kids[topI].sabit.kind, tf, rank, nk)
@@ -1784,7 +1921,7 @@ func main() {
 		}
 		rest := ""
 		if n.rested[m] > 0 {
-			rest = fmt.Sprintf(", не действовал, так и должно (толчок — сабитов ещё не было; рекурсия — 8.20, 8.26) — %d", n.rested[m])
+			rest = fmt.Sprintf(", не действовал, так и должно (толчок — сабитов ещё не было; рекурсия — 8.20, 8.26; форма материи — материи ещё не было) — %d", n.rested[m])
 		}
 		fmt.Printf("        %s — актов %d%s. Опора: %s; решение: %s.%s\n", r.name, n.fired[m], rest, r.kg, r.author, g)
 	}
