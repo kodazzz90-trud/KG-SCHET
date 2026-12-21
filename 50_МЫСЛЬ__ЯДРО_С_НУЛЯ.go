@@ -481,6 +481,7 @@ func swingP(d *Difference, act int, who string) (bool, error) {
 	if turned {
 		s.mTurns++
 	}
+	s.roundNow = round // обход закончен в этом акте — своя рекурсия даст Пр (8.47)
 	if round {
 		s.rounds++
 	}
@@ -609,6 +610,7 @@ type Sabit struct {
 	// Форма материи (8.45): out — уход (от равенства), иначе возврат; разворотов; обходов (возвратов к тому же соотношению).
 	out            bool
 	mTurns, rounds int
+	roundNow       bool // в этом акте закончен обход (8.47)
 	pMin, pMax           float64
 	// Состояния П/З сабита за его СЕЙЧАС — от рождения до своей инверсии, после каждого полного акта
 	// (`29` 8.15, автор: «прочтение А»). По `08` внутри СЕЙЧАС они есть одновременно: это и есть
@@ -943,8 +945,8 @@ var registry = [mCount]mechanism{
 	mCirclesPZ: {"круги П/З", "шаг П/З каждого — камень, расходится так же, как Пр", "A19, A29, `11` шаг 1",
 		"`29` 8.5, 8.8", "", true},
 	mRecursion: {"рекурсия НАТ", "в каждом акте: новое звено, или накопление Пр в сабите на конце цепи, или в каждом потомке",
-		"`000.7`, `03`, `04`, A12, A13", "шаг 5; `28`; `29` 8.18, 8.20, 8.26",
-		"один уровень за акт; величина вклада — Раз от лика", true},
+		"`000.7`, `03`, `04`, A12, A13, `10` ш. 4, `00_СЧЁТ` ш. 3", "шаг 5; `28`; `29` 8.18, 8.20, 8.26, 8.47 (у материи — за обход)",
+		"один уровень за акт; величина вклада — Раз от лика; у не-материи — каждым актом", true},
 	mPush: {"толчок пары", "у каждого сабита: Пр больше на Раз от |П − З| своего сабита", "A11, A32, A35",
 		"`29` 8.24–8.25 (мера — только Раз)", "", true},
 	mField: {"ответ Поля", "один на всю Наву, от суммы П − З всех (в мере Навы); в мере каждого — Раз от |суммы|, до последнего " +
@@ -1355,10 +1357,14 @@ func (n *Nava) hold(act int) error {
 	if nk > 0 {
 		for i := range n.kids {
 			d := &n.kids[i]
-			own := zero().Mul(raz, d.face)
-			d.face = zero().Add(d.face, own)
-			d.sabit.fed++
-			d.sabit.own.Add(d.sabit.own, own)
+			// Своя рекурсия (`28`). У материи — за обход, не за акт (`29` 8.47, автор: «Да, так»): несовпадение внутри
+			// режима (`10` ш. 4) у материи — несовпадение её возврата (`00_СЧЁТ` ш. 3, A01); остаток копится как Пр.
+			if !matter(*d) || d.sabit.roundNow {
+				own := zero().Mul(raz, d.face)
+				d.face = zero().Add(d.face, own)
+				d.sabit.fed++
+				d.sabit.own.Add(d.sabit.own, own)
+			}
 			if past(*d) {
 				continue // порог — ниже; проверка связности — для тех, кто не на пороге
 			}
@@ -1409,14 +1415,20 @@ func (n *Nava) hold(act int) error {
 		}
 		d := n.levels[last]
 		was := d.face
-		own := zero().Mul(raz, d.face) // от рекурсии НАТ
-		// Круги до сабита уже дошли выше — вместе со всеми звеньями (автор, `28`).
-		d.face = zero().Add(d.face, own)
-		d.sabit.fed++
-		d.sabit.own.Add(d.sabit.own, own)
-		n.levels[last] = d
-		if err := n.mark(mRecursion, own.Sign() > 0, "сабит на конце цепи не накопил Пр"); err != nil {
-			return err
+		// У материи своя рекурсия — за обход (8.47); в акт без обхода её вклада нет.
+		mOff := matter(d) && !d.sabit.roundNow
+		if !mOff {
+			own := zero().Mul(raz, d.face) // от рекурсии НАТ
+			// Круги до сабита уже дошли выше — вместе со всеми звеньями (автор, `28`).
+			d.face = zero().Add(d.face, own)
+			d.sabit.fed++
+			d.sabit.own.Add(d.sabit.own, own)
+			n.levels[last] = d
+			if err := n.mark(mRecursion, own.Sign() > 0, "сабит на конце цепи не накопил Пр"); err != nil {
+				return err
+			}
+		} else {
+			n.skipped[mRecursion] = true
 		}
 		if past(d) {
 			if err := n.event(last, act); err != nil {
@@ -1426,7 +1438,7 @@ func (n *Nava) hold(act int) error {
 		if err := n.levels[last].check(); err != nil {
 			return fmt.Errorf("сабит, накопление: %w", err)
 		}
-		if n.levels[last].face.Cmp(was) == 0 {
+		if !mOff && n.levels[last].face.Cmp(was) == 0 {
 			return fmt.Errorf("накопление не изменило сабит — покой (A01, A10)")
 		}
 		// Лик после полного акта (8.21): из приростов при инверсии — куски потомков.
@@ -1831,12 +1843,19 @@ func main() {
 		// Форма материи (8.45): развороты и обходы — что ядро сделало само при вписанном правиле.
 		mats, rounds, turns, maxR := 0, 0, 0, 0
 		pLo, pHi := 2.0, -1.0
+		fLo, fHi := 2.0, -1.0 // лик (Пр) материи сейчас
+		mPush := zero()        // толчок пары у материи всего (Пр больше)
 		for _, k := range n.kids {
 			if !matter(k) {
 				continue
 			}
 			s := k.sabit
 			mats++
+			f, _ := k.face.Float64()
+			fLo, fHi = math.Min(fLo, f), math.Max(fHi, f)
+			if s.push != nil {
+				mPush.Add(mPush, s.push)
+			}
 			rounds += s.rounds
 			turns += s.mTurns
 			if s.rounds > maxR {
@@ -1847,6 +1866,8 @@ func main() {
 		if mats > 0 {
 			fmt.Printf("        форма материи (8.45): потомков-материи %d; разворотов всего %d; обходов всего %d, у одного наибольше %d; "+
 				"доля П с рождения от %.6f до %.6f.\n", mats, turns, rounds, maxR, pLo, pHi)
+			fmt.Printf("        материя сейчас: лик (Пр) от %.6f до %.6f (порог ½); толчок пары у материи всего %s.\n",
+				fLo, fHi, mPush.Text('g', 6))
 		}
 		tf, _ := top.Float64()
 		fmt.Printf("        ближе всех к порогу — потомок %d (%s), лик %.6f; его кусок — %d-й по величине из %d (0 — самый большой).\n",
