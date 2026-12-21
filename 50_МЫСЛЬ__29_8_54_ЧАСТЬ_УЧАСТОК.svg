@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1200" height="800" fill="#ffffff"/>
+  <text x="40" y="70" font-size="42" font-weight="bold" fill="#222">сейчас: часть = мой акт</text>
+  <line x1="60" y1="210" x2="1140" y2="210" stroke="#2a9d3a" stroke-width="6"/>
+  <circle cx="80" cy="210" r="9" fill="#555"/>
+  <line x1="94" y1="120" x2="94" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="109" cy="159" r="9" fill="#555"/>
+  <line x1="123" y1="120" x2="123" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="138" cy="168" r="9" fill="#555"/>
+  <line x1="152" y1="120" x2="152" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="167" cy="161" r="9" fill="#555"/>
+  <line x1="181" y1="120" x2="181" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="196" cy="142" r="9" fill="#555"/>
+  <line x1="210" y1="120" x2="210" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="225" cy="188" r="9" fill="#555"/>
+  <line x1="239" y1="120" x2="239" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="254" cy="237" r="9" fill="#555"/>
+  <line x1="268" y1="120" x2="268" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="283" cy="235" r="9" fill="#555"/>
+  <line x1="297" y1="120" x2="297" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="312" cy="257" r="9" fill="#555"/>
+  <line x1="326" y1="120" x2="326" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="341" cy="287" r="9" fill="#555"/>
+  <line x1="355" y1="120" x2="355" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="370" cy="249" r="9" fill="#555"/>
+  <line x1="384" y1="120" x2="384" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="399" cy="206" r="9" fill="#555"/>
+  <line x1="413" y1="120" x2="413" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="428" cy="205" r="9" fill="#555"/>
+  <line x1="442" y1="120" x2="442" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="457" cy="172" r="9" fill="#555"/>
+  <line x1="471" y1="120" x2="471" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="486" cy="130" r="9" fill="#555"/>
+  <line x1="500" y1="120" x2="500" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="515" cy="159" r="9" fill="#555"/>
+  <line x1="529" y1="120" x2="529" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="544" cy="191" r="9" fill="#555"/>
+  <line x1="558" y1="120" x2="558" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="573" cy="190" r="9" fill="#555"/>
+  <line x1="587" y1="120" x2="587" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="602" cy="230" r="9" fill="#555"/>
+  <line x1="616" y1="120" x2="616" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="631" cy="281" r="9" fill="#555"/>
+  <line x1="645" y1="120" x2="645" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="660" cy="264" r="9" fill="#555"/>
+  <line x1="674" y1="120" x2="674" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="689" cy="244" r="9" fill="#555"/>
+  <line x1="703" y1="120" x2="703" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="718" cy="253" r="9" fill="#555"/>
+  <line x1="732" y1="120" x2="732" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="747" cy="210" r="9" fill="#555"/>
+  <line x1="761" y1="120" x2="761" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="776" cy="154" r="9" fill="#555"/>
+  <line x1="790" y1="120" x2="790" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="805" cy="161" r="9" fill="#555"/>
+  <line x1="819" y1="120" x2="819" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="834" cy="166" r="9" fill="#555"/>
+  <line x1="848" y1="120" x2="848" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="863" cy="147" r="9" fill="#555"/>
+  <line x1="877" y1="120" x2="877" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="892" cy="187" r="9" fill="#555"/>
+  <line x1="906" y1="120" x2="906" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="921" cy="244" r="9" fill="#555"/>
+  <line x1="935" y1="120" x2="935" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="950" cy="243" r="9" fill="#555"/>
+  <line x1="964" y1="120" x2="964" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="979" cy="254" r="9" fill="#555"/>
+  <line x1="993" y1="120" x2="993" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="1008" cy="284" r="9" fill="#555"/>
+  <line x1="1022" y1="120" x2="1022" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="1037" cy="251" r="9" fill="#555"/>
+  <line x1="1051" y1="120" x2="1051" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="1066" cy="199" r="9" fill="#555"/>
+  <line x1="1080" y1="120" x2="1080" y2="300" stroke="#bbb" stroke-width="3"/>
+  <circle cx="1095" cy="196" r="9" fill="#555"/>
+  <line x1="1109" y1="120" x2="1109" y2="300" stroke="#bbb" stroke-width="3"/>
+  <text x="600" y="350" font-size="38" font-weight="bold" text-anchor="middle" fill="#d6453d">много крошечных частей ✗</text>
+  <line x1="40" y1="395" x2="1160" y2="395" stroke="#ddd" stroke-width="4"/>
+  <text x="40" y="460" font-size="42" font-weight="bold" fill="#222">предлагаю: часть = различимый участок</text>
+  <line x1="60" y1="620" x2="1140" y2="620" stroke="#2a9d3a" stroke-width="6"/>
+  <rect x="58" y="516" width="248" height="68" rx="30" fill="#d6453d" fill-opacity="0.15" stroke="#d6453d" stroke-width="5"/>
+  <circle cx="80" cy="542" r="9" fill="#444"/>
+  <circle cx="109" cy="555" r="9" fill="#444"/>
+  <circle cx="138" cy="551" r="9" fill="#444"/>
+  <circle cx="167" cy="547" r="9" fill="#444"/>
+  <circle cx="196" cy="543" r="9" fill="#444"/>
+  <circle cx="225" cy="556" r="9" fill="#444"/>
+  <circle cx="254" cy="552" r="9" fill="#444"/>
+  <circle cx="283" cy="548" r="9" fill="#444"/>
+  <rect x="330" y="626" width="248" height="68" rx="30" fill="#3b6fd6" fill-opacity="0.15" stroke="#3b6fd6" stroke-width="5"/>
+  <circle cx="352" cy="652" r="9" fill="#444"/>
+  <circle cx="381" cy="665" r="9" fill="#444"/>
+  <circle cx="410" cy="661" r="9" fill="#444"/>
+  <circle cx="439" cy="657" r="9" fill="#444"/>
+  <circle cx="468" cy="653" r="9" fill="#444"/>
+  <circle cx="497" cy="666" r="9" fill="#444"/>
+  <circle cx="526" cy="662" r="9" fill="#444"/>
+  <circle cx="555" cy="658" r="9" fill="#444"/>
+  <rect x="602" y="566" width="248" height="68" rx="30" fill="#d6453d" fill-opacity="0.15" stroke="#d6453d" stroke-width="5"/>
+  <circle cx="624" cy="592" r="9" fill="#444"/>
+  <circle cx="653" cy="605" r="9" fill="#444"/>
+  <circle cx="682" cy="601" r="9" fill="#444"/>
+  <circle cx="711" cy="597" r="9" fill="#444"/>
+  <circle cx="740" cy="593" r="9" fill="#444"/>
+  <circle cx="769" cy="606" r="9" fill="#444"/>
+  <circle cx="798" cy="602" r="9" fill="#444"/>
+  <circle cx="827" cy="598" r="9" fill="#444"/>
+  <rect x="874" y="676" width="248" height="68" rx="30" fill="#3b6fd6" fill-opacity="0.15" stroke="#3b6fd6" stroke-width="5"/>
+  <circle cx="896" cy="702" r="9" fill="#444"/>
+  <circle cx="925" cy="715" r="9" fill="#444"/>
+  <circle cx="954" cy="711" r="9" fill="#444"/>
+  <circle cx="983" cy="707" r="9" fill="#444"/>
+  <circle cx="1012" cy="703" r="9" fill="#444"/>
+  <circle cx="1041" cy="716" r="9" fill="#444"/>
+  <circle cx="1070" cy="712" r="9" fill="#444"/>
+  <circle cx="1099" cy="708" r="9" fill="#444"/>
+  <text x="600" y="775" font-size="38" font-weight="bold" text-anchor="middle" fill="#2a9d3a">новая часть — где отличие ≥ Раз ✓</text>
+</svg>
