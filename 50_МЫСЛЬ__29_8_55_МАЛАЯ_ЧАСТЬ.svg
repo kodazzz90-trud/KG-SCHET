@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1200" height="800" fill="#ffffff"/>
+  <defs>
+    <marker id="ar" markerUnits="userSpaceOnUse" markerWidth="36" markerHeight="36" refX="26" refY="18" orient="auto">
+      <path d="M0,0 L36,18 L0,36 z" fill="#333"/>
+    </marker>
+  </defs>
+  <text x="40" y="60" font-size="40" font-weight="bold" fill="#222">носитель</text>
+  <rect x="60" y="90"  width="420" height="70" rx="20" fill="#d6453d" fill-opacity="0.15" stroke="#d6453d" stroke-width="5" stroke-dasharray="14 8"/>
+  <rect x="60" y="170" width="420" height="130" rx="20" fill="#d6453d" fill-opacity="0.15" stroke="#d6453d" stroke-width="5"/>
+  <rect x="60" y="320" width="420" height="130" rx="20" fill="#3b6fd6" fill-opacity="0.15" stroke="#3b6fd6" stroke-width="5"/>
+  <line x1="40" y1="310" x2="500" y2="310" stroke="#2a9d3a" stroke-width="7"/>
+  <text x="510" y="322" font-size="32" font-weight="bold" fill="#2a9d3a">фон</text>
+  <circle cx="200" cy="125" r="9" fill="#444"/>
+  <circle cx="330" cy="120" r="9" fill="#444"/>
+  <circle cx="90" cy="200" r="9" fill="#444"/>
+  <circle cx="100" cy="340" r="9" fill="#444"/>
+  <circle cx="120" cy="237" r="9" fill="#444"/>
+  <circle cx="130" cy="393" r="9" fill="#444"/>
+  <circle cx="150" cy="274" r="9" fill="#444"/>
+  <circle cx="160" cy="356" r="9" fill="#444"/>
+  <circle cx="180" cy="231" r="9" fill="#444"/>
+  <circle cx="190" cy="409" r="9" fill="#444"/>
+  <circle cx="210" cy="268" r="9" fill="#444"/>
+  <circle cx="220" cy="372" r="9" fill="#444"/>
+  <circle cx="240" cy="225" r="9" fill="#444"/>
+  <circle cx="250" cy="425" r="9" fill="#444"/>
+  <circle cx="270" cy="262" r="9" fill="#444"/>
+  <circle cx="280" cy="388" r="9" fill="#444"/>
+  <circle cx="300" cy="219" r="9" fill="#444"/>
+  <circle cx="310" cy="351" r="9" fill="#444"/>
+  <circle cx="330" cy="256" r="9" fill="#444"/>
+  <circle cx="340" cy="404" r="9" fill="#444"/>
+  <circle cx="360" cy="213" r="9" fill="#444"/>
+  <circle cx="370" cy="367" r="9" fill="#444"/>
+  <circle cx="390" cy="250" r="9" fill="#444"/>
+  <circle cx="400" cy="420" r="9" fill="#444"/>
+  <circle cx="420" cy="207" r="9" fill="#444"/>
+  <circle cx="430" cy="383" r="9" fill="#444"/>
+  <circle cx="450" cy="244" r="9" fill="#444"/>
+  <circle cx="460" cy="346" r="9" fill="#444"/>
+  <text x="500" y="135" font-size="30" font-weight="bold" fill="#d6453d">малая</text>
+  <line x1="490" y1="235" x2="850" y2="620" stroke="#333" stroke-width="6" marker-end="url(#ar)"/>
+  <line x1="300" y1="460" x2="330" y2="620" stroke="#333" stroke-width="6" marker-end="url(#ar)"/>
+  <path d="M590,125 Q640,300 615,620" fill="none" stroke="#d6453d" stroke-width="6" stroke-dasharray="14 8" marker-end="url(#ar)"/>
+  <text x="40" y="600" font-size="40" font-weight="bold" fill="#222">потомки</text>
+  <line x1="60" y1="680" x2="1140" y2="680" stroke="#999" stroke-width="10" stroke-linecap="round"/>
+  <line x1="600" y1="630" x2="600" y2="730" stroke="#2a9d3a" stroke-width="8"/>
+  <circle cx="870" cy="680" r="26" fill="#d6453d" stroke="#111" stroke-width="4"/>
+  <circle cx="330" cy="680" r="26" fill="#3b6fd6" stroke="#111" stroke-width="4"/>
+  <circle cx="612" cy="680" r="16" fill="#d6453d" stroke="#111" stroke-width="4"/>
+  <text x="870" y="760" font-size="34" font-weight="bold" text-anchor="middle" fill="#2a9d3a">далеко ✓</text>
+  <text x="330" y="760" font-size="34" font-weight="bold" text-anchor="middle" fill="#2a9d3a">далеко ✓</text>
+  <text x="660" y="640" font-size="60" font-weight="bold" fill="#d6453d">?</text>
+  <text x="600" y="775" font-size="30" text-anchor="middle" fill="#2a9d3a">П = З</text>
+  <text x="60" y="775" font-size="30" fill="#666">край</text>
+  <text x="1140" y="775" font-size="30" text-anchor="end" fill="#666">край</text>
+</svg>
