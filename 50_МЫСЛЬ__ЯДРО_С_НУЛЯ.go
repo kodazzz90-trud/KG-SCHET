@@ -93,6 +93,21 @@ type Nava struct {
 	pow    []*big.Float // pow[d] = Раз в степени d — только запись, ради скорости
 	geo    []*big.Float // geo[c] = Раз + Раз² + … + Раз^c — сколько отдаёт камень на c звеньев
 	inflow []*big.Float // для отчёта: приток каждого звена в последнем акте, доля своего лика
+	// Потомки (`29` 8.16–8.21): вложены в последнее звено цепи — носителя, — стоят в нём рядом, на одной глубине.
+	// kidSize[i] — величина потомка в мере носителя: его кусок (прирост Пр носителя в его состоянии, 8.21).
+	kids    []Difference
+	kidSize []*big.Float
+	invs    int // инверсий всего (порядок A23)
+}
+
+// scaleOf — величина звена в мере звена над ним, в долях лика того звена. У звена цепи — 1 (его целое — весь
+// лик звена над ним, шаг 5). У носителя после инверсии с потомками — то, что у него осталось (8.19–8.20):
+// его Пр ушёл потомкам, его собственная мера — остаток. Это запись перевода мер, не новое правило.
+func scaleOf(d Difference) *big.Float {
+	if d.scale == nil {
+		return whole
+	}
+	return d.scale
 }
 
 // grow — продлевает pow и geo до длины цепи m. Это не правило ядра, только запись сумм.
@@ -188,6 +203,8 @@ type Difference struct {
 	// below — бывала П < З. СЕЙЧАС звена — с рождения или с последней инверсии (у сабита П/З после
 	// рождения — новый СЕЙЧАС, 8.4). Числа здесь нет — только сторона (`00_СЧЁТ`).
 	above, below bool
+	// scale — см. scaleOf (nil — 1).
+	scale *big.Float
 }
 
 // half — равенство П = З на оси П/З (ось как целое). Точно на нём звено не стоит (A01); сторону
@@ -225,6 +242,7 @@ func (d Difference) pz() (pp, zz *big.Float) {
 //     П/З», `11`; «расширение и сжатие уравновешены», A29; «ось 2 симметрична», A32);
 //   - весь коридор П > З — материя («П всегда больше З», `11` шаг 1; «внутри коридора»);
 //   - весь коридор П < З — зеркало (симметрично материи по оси П/З, A28).
+//
 // До вращения — только качественные соотношения, без числа (`00_СЧЁТ` шаг 2), поэтому допуска нет.
 // Ни разу ни по одну сторону (П точно на равенстве всё СЕЙЧАС) — по A01 невозможно: «запись не
 // различила», это охрана, а не род.
@@ -499,6 +517,11 @@ type Sabit struct {
 	states []*big.Float
 	// Потомки, родившиеся при собственной инверсии сабита (8.15).
 	children []Descendant
+	// Лик (Пр) сабита после каждого полного акта и при рождении (8.21): из приростов — куски потомков.
+	faces []*big.Float
+	// Носитель после своей инверсии (8.16–8.20): акт этой инверсии (0 — не было), доля, что у него осталась.
+	reborn int
+	rest   float64
 }
 
 // Descendant — потомок сабита (`29` 8.15, автор: «прочтение А»): родился из одной части режима
@@ -508,6 +531,7 @@ type Sabit struct {
 //   - своя асимметрия — сторона своей части (`11` шаг 4: «каждый фиксирует асимметрию своей части
 //     неоднородности»; A16: «добавляет к ней свою инверсию»): П > З — материя, П < З — зеркало;
 //   - П/З — индивидуальная половина: доля П своей части (КГ35); Г/Пр на пороге — ½ (КГ35).
+//
 // Сторона — сравнение с равенством П = З (8.11). [Открыто: равенство или «фон носителя» (`11` шаг 2).]
 // Как потомок живёт дальше (где он в цепи, круги, его Пр) — не разобрано.
 type Descendant struct {
@@ -568,31 +592,65 @@ func past(d Difference) bool { return d.face.Cmp(d.tension().center) >= 0 }
 //
 // fromAbove[j] — всё, что дошло до звена j сверху, в его мере; fromBelow[j] — снизу. Считаются
 // цепочкой — тот же итог, что сумма по всем парам, только быстрее.
-func (n *Nava) spread(step []*big.Float) (got, gave []*big.Float) {
+//
+// Потомки (`29` 8.18, автор: «Круги носителя — на всех потомков. И потомки круги также должны давать»): каждый
+// потомок — одна граница от носителя; от потомка к брату — две (через носителя), Раз·Раз; дальше вверх по цепи —
+// как все. Перевод мер: величина x в мере потомка i равна x·kidSize[i] в мере носителя; у носителя с потомками
+// его мера — остаток (scaleOf). kstep — камни потомков; kgot, kgave — что получили и отдали потомки.
+func (n *Nava) spread(step, kstep []*big.Float) (got, gave, kgot, kgave []*big.Float) {
 	m := len(n.levels)
+	c := m - 1
+	nk := len(n.kids)
 	fromAbove := make([]*big.Float, m)
 	fromBelow := make([]*big.Float, m)
 	fromAbove[0] = zero() // над первым звеном — сама Нава; она не шагает, камня там нет
 	for j := 1; j < m; j++ {
 		t := zero().Add(fromAbove[j-1], step[j-1])
 		t.Mul(t, raz)
-		fromAbove[j] = t.Quo(t, n.levels[j-1].face)
+		size := zero().Mul(n.levels[j-1].face, scaleOf(n.levels[j]))
+		fromAbove[j] = t.Quo(t, size)
 	}
-	fromBelow[m-1] = zero() // под последним звеном звеньев нет
+	up := zero() // всё, что дошло до носителя от потомков, в мере носителя
+	for i := 0; i < nk; i++ {
+		t := zero().Mul(kstep[i], raz)
+		up.Add(up, t.Mul(t, n.kidSize[i]))
+	}
+	fromBelow[c] = up // под последним звеном — его потомки (если есть)
 	for j := m - 2; j >= 0; j-- {
 		t := zero().Add(fromBelow[j+1], step[j+1])
 		t.Mul(t, raz)
-		fromBelow[j] = t.Mul(t, n.levels[j].face)
+		t.Mul(t, n.levels[j].face)
+		fromBelow[j] = t.Mul(t, scaleOf(n.levels[j+1]))
 	}
-	n.grow(m)
+	n.grow(m + 2)
 	got = make([]*big.Float, m)
 	gave = make([]*big.Float, m)
+	fk := num(float64(nk))
 	for k := 0; k < m; k++ {
 		gave[k] = zero().Add(n.geo[k], n.geo[m-1-k])
+		if nk > 0 { // потомки — на расстоянии (c − k) + 1 от звена k
+			gave[k].Add(gave[k], zero().Mul(fk, n.pow[c-k+1]))
+		}
 		gave[k].Mul(gave[k], step[k])
 		got[k] = zero().Add(fromAbove[k], fromBelow[k])
 	}
-	return got, gave
+	if nk > 0 {
+		kgot = make([]*big.Float, nk)
+		kgave = make([]*big.Float, nk)
+		down := zero().Add(fromAbove[c], step[c]) // что идёт к потомкам от носителя и сверху, в мере носителя
+		// отдаёт потомок: носителю Раз, каждому брату Раз², звеньям над носителем Раз³, Раз⁴, … (Раз·geo[c])
+		per := zero().Add(raz, zero().Mul(n.pow[2], num(float64(nk-1))))
+		per.Add(per, zero().Mul(raz, n.geo[c]))
+		for i := 0; i < nk; i++ {
+			own := zero().Mul(kstep[i], raz)
+			own.Mul(own, n.kidSize[i])
+			t := zero().Add(down, zero().Sub(up, own)) // братья — всё, что пришло снизу, кроме своего
+			t.Mul(t, raz)
+			kgot[i] = t.Quo(t, n.kidSize[i])
+			kgave[i] = zero().Mul(per, kstep[i])
+		}
+	}
+	return got, gave, kgot, kgave
 }
 
 // hold — один акт удержания всей Навы: каждое звено колеблется из того места, где было
@@ -645,8 +703,39 @@ func (n *Nava) hold(act int) error {
 		stepP[k].Abs(stepP[k])
 	}
 
-	gotF, gaveF := n.spread(step)
-	gotP, gaveP := n.spread(stepP)
+	// Потомки (`29` 8.18–8.21): каждый — сабит; качается по обеим осям (шаг 6, 8.8), его шаги — камни.
+	nk := len(n.kids)
+	kwas := make([]*big.Float, nk)
+	kstep := make([]*big.Float, nk)
+	kstepP := make([]*big.Float, nk)
+	for i := range n.kids {
+		kwas[i] = n.kids[i].face
+		var up bool
+		n.kids[i], up = swing(n.kids[i])
+		if up {
+			n.kids[i].sabit.ups++
+		} else {
+			n.kids[i].sabit.downs++
+		}
+		kstep[i] = zero().Sub(n.kids[i].face, kwas[i])
+		kstep[i].Abs(kstep[i])
+		wp := n.kids[i].p
+		n.kids[i].p, up = swingPZ(n.kids[i].p)
+		n.kids[i].sabit.tracePZ(up)
+		kstepP[i] = zero().Sub(n.kids[i].p, wp)
+		kstepP[i].Abs(kstepP[i])
+	}
+
+	gotF, gaveF, kgotF, kgaveF := n.spread(step, kstep)
+	gotP, gaveP, kgotP, kgaveP := n.spread(stepP, kstepP)
+	for i := range n.kids {
+		d := &n.kids[i]
+		d.face = zero().Add(d.face, zero().Sub(kgotF[i], kgaveF[i]))
+		d.p = zero().Add(d.p, zero().Sub(kgotP[i], kgaveP[i]))
+		d.noteSide()
+		d.sabit.got.Add(d.sabit.got, kgotF[i])
+		d.sabit.notePZ(d.p)
+	}
 	n.inflow = make([]*big.Float, m)
 	for k := range n.levels {
 		// Г/Пр: пришедшее — Пр (вариант 3), камень теряет ровно отданное.
@@ -692,6 +781,51 @@ func (n *Nava) hold(act int) error {
 	// как пред-распад (решение автора, `28`). Сумма Г + Пр звена — его целое — сохраняется
 	// сама: центр = целое − лик (A19).
 	// [Г] Величина вклада — та же, что дал бы next(): Раз от лика самого звена-сабита.
+	//
+	// Если у последнего звена есть потомки, самые глубокие — они: рекурсия копится в каждом потомке (8.18),
+	// а у носителя своей рекурсии больше нет — его Пр от кругов вложенных (A29, следствие 3; 8.20).
+	if nk > 0 {
+		for i := range n.kids {
+			d := &n.kids[i]
+			own := zero().Mul(raz, d.face)
+			d.face = zero().Add(d.face, own)
+			d.sabit.fed++
+			d.sabit.own.Add(d.sabit.own, own)
+			if err := d.check(); err != nil {
+				return fmt.Errorf("потомок %d: %w", i, err)
+			}
+			if d.face.Cmp(kwas[i]) == 0 {
+				return fmt.Errorf("потомок %d равен себе в прошлом акте — покой (A01, A10)", i)
+			}
+		}
+		// Собственная инверсия потомка — рождение внуков: не разобрано (8.16: основанием внукам станет потомок).
+		first := -1
+		cnt := 0
+		for i := range n.kids {
+			if past(n.kids[i]) {
+				cnt++
+				if first < 0 {
+					first = i
+				}
+			}
+		}
+		if first >= 0 {
+			k := n.kids[first]
+			pp, zz := k.pz()
+			c := n.levels[len(n.levels)-1].sabit
+			return errNext{fmt.Sprintf("акт %d (через %d актов после инверсии носителя): потомок %d из %d (%s) инвертирует сам; "+
+				"в этом акте за порогом потомков: %d. Доля П сейчас %.6f; режим П/З с рождения: %s. Внуки не разобраны — остановка.",
+				act, act-c.reborn, first, nk, k.sabit.kind, cnt, share(pp, zz), sides(k))}
+		}
+		for i := range n.kids {
+			n.kids[i].sabit.states = append(n.kids[i].sabit.states, zero().Set(n.kids[i].p))
+			n.kids[i].sabit.faces = append(n.kids[i].sabit.faces, zero().Set(n.kids[i].face))
+		}
+		return nil
+	}
+	if nk == 0 && len(n.kids) > 0 {
+		return nil // в этом акте носитель инвертировал и родил потомков; своей рекурсии у него больше нет (8.20)
+	}
 	if last := len(n.levels) - 1; n.levels[last].sabit != nil {
 		d := n.levels[last]
 		was := d.face
@@ -711,6 +845,10 @@ func (n *Nava) hold(act int) error {
 		}
 		if n.levels[last].face.Cmp(was) == 0 {
 			return fmt.Errorf("накопление не изменило сабит — покой (A01, A10)")
+		}
+		// Лик после полного акта (8.21): из приростов при инверсии — куски потомков.
+		if s := n.levels[last].sabit; len(n.kids) == 0 {
+			s.faces = append(s.faces, zero().Set(n.levels[last].face))
 		}
 		return nil
 	}
@@ -742,8 +880,25 @@ func (n *Nava) event(k, act int) error {
 		// свою асимметрию как основание потомка (`11` шаг 4). Все потомки — одновременно, в одном СЕЙЧАС
 		// носителя (`08`): не очередь.
 		d := n.levels[k]
+		pp, zz := d.pz()
+		if k != len(n.levels)-1 || len(n.kids) > 0 {
+			// Сабит внутри цепи (над ним и под ним звенья — случай звена 8) или носитель, у которого уже есть
+			// потомки (его вторая инверсия: 8.16 — прежние потомки и новые), — не разобрано.
+			return errNext{fmt.Sprintf("акт %d, звено %d: сабит (%s, порядок %d) инвертирует сам; доля П сейчас %.6f; "+
+				"режим П/З: %s. Он не в конце цепи или у него уже есть потомки — не разобрано, остановка.",
+				act, k, s.kind, s.order, share(pp, zz), sides(d))}
+		}
 		base := kindOf(d.above, d.below)
-		for _, p := range s.states {
+		// Куски (8.21, автор: «вот тебе и неоднородность»): кусок потомка — прирост Пр носителя в том состоянии,
+		// из которого потомок родился; первому — начальный Раз. Все куски вместе — весь Пр носителя (A19).
+		faces := append(append([]*big.Float{}, s.faces...), d.face)
+		if len(faces) != len(s.states) {
+			return fmt.Errorf("звено %d: состояний %d, а приростов Пр %d — ошибка кода", k, len(s.states), len(faces))
+		}
+		// Носителю остаётся Г (8.19); его мера — остаток; свой новый Пр — Раз от остатка (8.20).
+		rest := zero().Sub(whole, d.face)
+		n.invs++
+		for i, p := range s.states {
 			c := Descendant{p: p, base: base}
 			switch p.Cmp(half) {
 			case 1:
@@ -754,12 +909,38 @@ func (n *Nava) event(k, act int) error {
 				c.kind = kindOf(false, false) // точно на равенстве — A01, охрана
 			}
 			s.children = append(s.children, c)
+			piece := zero().Set(faces[0])
+			if i > 0 {
+				piece = zero().Sub(faces[i], faces[i-1])
+			}
+			if piece.Sign() <= 0 {
+				return fmt.Errorf("звено %d: кусок потомка %d не больше нуля — Пр носителя в этом состоянии не вырос "+
+					"(8.21 не определено; A01)", k, i)
+			}
+			// Потомок — сабит (`10` шаг 6): на пороге ½ (КГ35), прежнее стало основанием, свой Пр — с Раза
+			// своей меры (как 8.20 и шаг 7); П/З — своей части (8.15); род — сторона части, необратим (`11` ш. 5);
+			// свой СЕЙЧАС — с рождения.
+			kid := Difference{face: zero().Mul(raz, whole), p: zero().Set(p)}
+			kid.noteSide()
+			pf, _ := p.Float64()
+			kid.sabit = &Sabit{order: n.invs, kind: c.kind, born: act, link: k + 1, own: zero(), got: zero(),
+				baseP: zero().Set(p), pMin: pf, pMax: pf, regime: base,
+				states: []*big.Float{zero().Set(p)}, faces: []*big.Float{zero().Set(kid.face)}}
+			n.kids = append(n.kids, kid)
+			n.kidSize = append(n.kidSize, zero().Quo(piece, rest)) // величина в новой мере носителя
 		}
-		// Жизнь потомков (место в цепи, круги, их Пр) не разобрана — дальше не идём.
-		pp, zz := d.pz()
-		return errNext{fmt.Sprintf("акт %d, звено %d: сабит (%s, порядок %d) инвертирует сам; доля П сейчас %.6f; "+
-			"режим П/З с его рождения: %s → %s. Родилось потомков: %d (8.15). Их жизнь не разобрана — остановка.",
-			act, k, s.kind, s.order, share(pp, zz), sides(d), base, len(s.children))}
+		// Носитель остаётся уровнем (8.16); тот, внутри кого сабиты, — пространство (8.17, приоритетный вариант).
+		s.kind = "пространство"
+		s.reborn = act
+		s.rest, _ = rest.Float64()
+		d.scale = zero().Mul(scaleOf(d), rest)
+		d.face = zero().Mul(raz, whole)
+		d.above, d.below = false, false
+		d.noteSide()
+		s.states = []*big.Float{zero().Set(d.p)}
+		s.faces = []*big.Float{zero().Set(d.face)}
+		n.levels[k] = d
+		return nil
 	}
 	at := n.levels[k].face.Text('g', 12)
 	kind := kindOf(n.levels[k].above, n.levels[k].below)
@@ -780,7 +961,10 @@ func (n *Nava) event(k, act int) error {
 	// Новый СЕЙЧАС сабита (8.4: «у сабита П/З после рождения копится заново»): режим П/З — заново.
 	d.above, d.below = false, false
 	d.noteSide()
-	s.states = []*big.Float{zero().Set(d.p)} // первое состояние его СЕЙЧАС — рождение (8.15)
+	s.states = []*big.Float{zero().Set(d.p)}   // первое состояние его СЕЙЧАС — рождение (8.15)
+	s.faces = []*big.Float{zero().Set(d.face)} // начальный Раз — кусок первого потомка (8.21)
+	n.invs++
+	s.order = n.invs
 	// Ось П/З инверсия не трогает: инверсия — на оси Г/Пр (A17, A32: «ось 2 создаёт условие,
 	// ось 1 совершает переход»). П/З звена продолжает качаться дальше.
 	n.levels[k] = d
@@ -1003,6 +1187,53 @@ func main() {
 				}
 			}
 		}
+	}
+	// Жизнь потомков (8.16–8.21).
+	if nk := len(n.kids); nk > 0 {
+		c := n.levels[len(n.levels)-1]
+		cs := c.sabit
+		cp, cz := c.pz()
+		fmt.Printf("Потомки. Носитель (звено %d) инвертировал на акте %d; у него осталось %.6f (Г); теперь — %s; "+
+			"прожил после этого %d актов; лик (свой Пр, в мере остатка) %s; режим П/З после — %s, доля П %.6f.\n",
+			len(n.levels)-1, cs.reborn, cs.rest, cs.kind, lived-cs.reborn, c.face.Text('g', 6),
+			kindOf(c.above, c.below), share(cp, cz))
+		sum := zero()
+		smin, smax := math.Inf(1), math.Inf(-1)
+		kept, both := map[string]int{}, map[string]int{}
+		top, topI := zero(), 0
+		gotAll, ownAll := zero(), zero()
+		for i, k := range n.kids {
+			sum.Add(sum, n.kidSize[i])
+			f, _ := n.kidSize[i].Float64()
+			smin, smax = math.Min(smin, f), math.Max(smax, f)
+			now := kindOf(k.above, k.below)
+			if now == k.sabit.kind {
+				kept[k.sabit.kind]++
+			} else {
+				both[k.sabit.kind]++
+			}
+			if k.face.Cmp(top) > 0 {
+				top, topI = k.face, i
+			}
+			gotAll.Add(gotAll, k.sabit.got)
+			ownAll.Add(ownAll, k.sabit.own)
+		}
+		rank := 0
+		for i := range n.kids {
+			if n.kidSize[i].Cmp(n.kidSize[topI]) > 0 {
+				rank++
+			}
+		}
+		sf, _ := sum.Float64()
+		fmt.Printf("        потомков %d; куски (в мере носителя после инверсии): от %.4g до %.4g, сумма %.6f "+
+			"(весь прежний Пр носителя / его остаток).\n", nk, smin, smax, sf)
+		fmt.Printf("        режим П/З после рождения: удержали свою сторону — материя %d, зеркало %d; ушли по обе стороны — "+
+			"материя %d, зеркало %d.\n", kept["материя"], kept["зеркало"], both["материя"], both["зеркало"])
+		tf, _ := top.Float64()
+		fmt.Printf("        ближе всех к порогу — потомок %d (%s), лик %.6f; его кусок — %d-й по величине из %d (0 — самый большой).\n",
+			topI, n.kids[topI].sabit.kind, tf, rank, nk)
+		fmt.Printf("        Пр потомков всего: от кругов (получено) %s, от своей рекурсии %s.\n",
+			gotAll.Text('g', 6), ownAll.Text('g', 6))
 	}
 	// Обе оси у всех звеньев (автор): режим П/З каждого звена Навы за его СЕЙЧАС (с рождения).
 	cnt := map[string]int{}
