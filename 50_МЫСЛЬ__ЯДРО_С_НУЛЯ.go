@@ -23,6 +23,8 @@
 //	Связь осей через Поле (`29` 8.24–8.26): толчок пары (A32) — свой у каждого сабита; ответ Поля (A19) —
 //	       один на всю Наву, от суммы П − З (A21, A37); в мере каждого — тот же, до последнего потомка (A20, A13).
 //	       Мера — только Раз (автор).
+//	Реестр механизмов и проверка по КГ38 (`29` 8.29): каждый механизм — строка в registry (опора, решение, [Г]);
+//	       KG_CHECK=1 — в каждом акте копии: каждый сработал, законы A19, A01, A10 целы; сбой — остановка с именем.
 //
 // Дальше не идём, пока шаг не разобран с автором.
 //
@@ -104,6 +106,11 @@ type Nava struct {
 	invs    int // инверсий всего (порядок A23)
 	// Ответ Поля (8.25), для отчёта: актов, когда сумма смещений П − З Навы была к распаду / к совпадению.
 	toDecay, toCoin int
+	// Проверка по КГ38 (`29` 8.29, автор: «Да, добавляй»): включена ключом KG_CHECK в копиях.
+	checking      bool
+	done, skipped [mCount]bool // в этом акте: механизм сработал / по решению не действует в этом акте
+	fired, rested [mCount]int  // за весь прогон: актов, когда сработал / когда по решению не действовал
+	worst         *big.Float   // наибольшее относительное расхождение отданного и полученного кругами (A19)
 }
 
 // scaleOf — величина звена в мере звена над ним, в долях лика того звена. У звена цепи — 1 (его целое — весь
@@ -708,7 +715,7 @@ func (n *Nava) spread(step, kstep []*big.Float) (got, gave, kgot, kgave []*big.F
 // Делить нечего: Поле ничего не переносит (A14, A19), оно меняет соотношение Г и Пр внутри каждого.
 // (Прежнее [Г] 8.25–8.26 — Раз за каждую границу и ещё перевод меры — ослабляло дважды; до потомков не доходило.)
 // Удержание звена не прибавляется и не убавляется (A19): меняется только соотношение Г и Пр внутри звена.
-func (n *Nava) couple() {
+func (n *Nava) couple() error {
 	m := len(n.levels)
 	c := m - 1
 	F := make([]*big.Float, m) // величина звена в мере Навы
@@ -737,14 +744,25 @@ func (n *Nava) couple() {
 		n.toCoin++
 	}
 	a := zero().Mul(raz, absS) // ответ Поля в мере каждого (8.27)
+	sabits, offHalf, pushed, reached := 0, 0, 0, 0
 	apply := func(d *Difference) {
 		if s := d.sabit; s != nil {
 			if s.push == nil {
 				s.push, s.field = zero(), zero()
 			}
+			sabits++
+			if d.p.Cmp(half) != 0 {
+				offHalf++
+			}
 			push := zero().Mul(raz, zero().Abs(shift(d.p)))
+			if push.Sign() > 0 {
+				pushed++
+			}
 			d.face = zero().Add(d.face, push)
 			s.push.Add(s.push, push)
+		}
+		if a.Sign() > 0 && sign != 0 {
+			reached++
 		}
 		switch {
 		case sign > 0:
@@ -765,6 +783,222 @@ func (n *Nava) couple() {
 	for i := range n.kids {
 		apply(&n.kids[i])
 	}
+	// Проверка (8.29).
+	if err := n.law(sign != 0, "сумма смещений П − З Навы точно ноль — равного не может быть (A01)"); err != nil {
+		return err
+	}
+	if err := n.law(offHalf == sabits, "сабит точно на П = З — равного не может быть (A01)"); err != nil {
+		return err
+	}
+	if sabits == 0 {
+		n.skipped[mPush] = true // сабитов ещё нет (первый родится в этом акте позже — после толчка): толкать некого
+	} else if err := n.mark(mPush, pushed == sabits, "толчок дошёл до %d сабитов из %d", pushed, sabits); err != nil {
+		return err
+	}
+	all := len(n.levels) + len(n.kids)
+	return n.mark(mField, reached == all, "ответ Поля дошёл до %d из %d", reached, all)
+}
+
+// ─────────────── Реестр механизмов и проверка по КГ38 (`29` 8.29) ───────────────
+//
+// Автор (8.29): «Да, добавляй» — список всех механизмов ядра с опорой на КГ38 и проверка в каждом акте копии,
+// что каждый механизм сработал и законы целы. Новый механизм — сразу строка в реестр и метка в коде.
+//
+// Что проверка ловит и чего не ловит (честно, CLAUDE.md «Метод»): она ловит, когда код делает не то, что решено
+// (как двойное ослабление ответа Поля, 8.27, и накопление в акт рождения, 8.26). Ошибку прочтения КГ она не ловит:
+// она сверяет код с моим же прочтением; такие ошибки — только чтением текста с автором. Часть законов выполнена
+// устройством записи (Г + Пр = целое: центр = целое − лик) — их не проверяю, проверять там нечего.
+//
+// Законы, которые проверяются в каждом акте:
+//   - A19 (ничего не прибавлено и не убавлено): отданное кругами = полученному, в мере Навы, по обеим осям;
+//     куски потомков вместе = весь Пр носителя;
+//   - A01 (равного ничего не может быть): звено не равно себе в прошлом акте и соседу (было в ядре); потомки
+//     попарно различны (лик и П вместе); сумма смещений П − З Навы не точно ноль; сабит не точно на П = З;
+//   - A10 (пределы недостижимы): check() у всех звеньев и потомков (было в ядре).
+const (
+	mSwing       = iota // качание Г/Пр
+	mSwingPZ            // качание П/З
+	mCircles            // круги Г/Пр
+	mCirclesPZ          // круги П/З
+	mRecursion          // рекурсия НАТ
+	mPush               // толчок пары
+	mField              // ответ Поля
+	mInversion          // инверсия звена — сабит
+	mDescendants        // инверсия сабита — потомки
+	mCount
+)
+
+type mechanism struct {
+	name   string // имя
+	does   string // что делает
+	kg     string // опора в КГ38
+	author string // решение автора
+	guess  string // что в нём — [Г] (моё допущение, в КГ этого нет); пусто — нет
+	perAct bool   // действует в каждом акте
+}
+
+var registry = [mCount]mechanism{
+	mSwing: {"качание Г/Пр", "каждое звено и каждый потомок в каждом акте сдвигается по оси Г/Пр: перевешивает вектор того " +
+		"предела, к которому ближе; шаг — Раз от зазора", "A01, A05, A10, A14, `000.2`, `03`", "шаг 6; `19`–`21` (вариант Б)",
+		"", true},
+	mSwingPZ: {"качание П/З", "каждое звено и каждый потомок в каждом акте сдвигается по оси П/З между схлопыванием и распадом",
+		"A03, A10, A29, `06`, `11` шаг 1", "`29` 8.5, 8.8, 8.10", "", true},
+	mCircles: {"круги Г/Пр", "шаг каждого — камень: Пр расходится ко всем в обе стороны, Раз за каждую границу; камень теряет " +
+		"ровно отданное", "A19, A23, `000.5`, `08`", "`28`; `29` 8.18, 8.22", "", true},
+	mCirclesPZ: {"круги П/З", "шаг П/З каждого — камень, расходится так же, как Пр", "A19, A29, `11` шаг 1",
+		"`29` 8.5, 8.8", "", true},
+	mRecursion: {"рекурсия НАТ", "в каждом акте: новое звено, или накопление Пр в сабите на конце цепи, или в каждом потомке",
+		"`000.7`, `03`, `04`, A12, A13", "шаг 5; `28`; `29` 8.18, 8.20, 8.26",
+		"один уровень за акт; величина вклада — Раз от лика", true},
+	mPush: {"толчок пары", "у каждого сабита: Пр больше на Раз от |П − З| своего сабита", "A11, A32, A35",
+		"`29` 8.24–8.25 (мера — только Раз)", "", true},
+	mField: {"ответ Поля", "один на всю Наву, от суммы П − З всех (в мере Навы); в мере каждого — Раз от |суммы|, до последнего " +
+		"потомка: к распаду — Г больше, к совпадению — Пр больше", "A13, A19, A20, A21, A37, `06`",
+		"`29` 8.24–8.28 (мера — только Раз)", "сложение смещений в мере Навы — прочтение Клода", true},
+	mInversion: {"инверсия звена — сабит", "лик дошёл до порога Г = Пр: прежнее различие стало основанием, Пр — с Раза; род — " +
+		"по режиму П/З", "A12, A15, A17, A23, A28, `10` шаги 3–4", "шаг 7; `28`; `29` 8.2–8.3", "", false},
+	mDescendants: {"инверсия сабита — потомки", "каждое состояние СЕЙЧАС носителя с новым Пр — потомок; кусок — новый Пр; " +
+		"куски вместе — весь Пр носителя", "A16, A17, A19, `08`, `10` шаги 4–6, `11` шаг 4", "`29` 8.15–8.21, 8.28", "", false},
+}
+
+// mark — механизм m в этом акте сработал (ok) или нет; при проверке несработавший — остановка с именем и опорой.
+func (n *Nava) mark(m int, ok bool, format string, a ...any) error {
+	if ok {
+		n.done[m] = true
+		return nil
+	}
+	if !n.checking {
+		return nil
+	}
+	r := registry[m]
+	return fmt.Errorf("проверка по КГ38 — «%s»: %s (опора: %s; решение: %s)", r.name, fmt.Sprintf(format, a...), r.kg, r.author)
+}
+
+// law — закон нарушен: остановка с законом и опорой (только при проверке).
+func (n *Nava) law(ok bool, format string, a ...any) error {
+	if ok || !n.checking {
+		return nil
+	}
+	return fmt.Errorf("проверка по КГ38 — закон: "+format, a...)
+}
+
+// balance — отданное и полученное кругами одной оси, в мере Навы (тот же перевод мер, что в spread и couple).
+func (n *Nava) balance(got, gave, kgot, kgave []*big.Float) (out, in *big.Float) {
+	out, in = zero(), zero()
+	c := len(n.levels) - 1
+	F := zero()
+	for k := range n.levels {
+		if k == 0 {
+			F = zero().Set(scaleOf(n.levels[0]))
+		} else {
+			F = zero().Mul(F, n.levels[k-1].face)
+			F.Mul(F, scaleOf(n.levels[k]))
+		}
+		out.Add(out, zero().Mul(gave[k], F))
+		in.Add(in, zero().Mul(got[k], F))
+		if k == c {
+			for i := range kgot {
+				FK := zero().Mul(F, n.kidSize[i])
+				out.Add(out, zero().Mul(kgave[i], FK))
+				in.Add(in, zero().Mul(kgot[i], FK))
+			}
+		}
+	}
+	return out, in
+}
+
+// tiny — допуск записи: относительное расхождение, которое даёт только округление 512-битной записи.
+var tiny = new(big.Float).SetPrec(prec).SetMantExp(num(1), -400)
+
+// near — a и b совпадают до округления записи.
+func near(a, b *big.Float) (bool, *big.Float) {
+	d := zero().Sub(a, b)
+	d.Abs(d)
+	m := zero().Abs(a)
+	if m.Sign() == 0 {
+		return d.Sign() == 0, d
+	}
+	d.Quo(d, m)
+	return d.Cmp(tiny) <= 0, d
+}
+
+// circlesCheck — круги одной оси: отданное = полученному (A19) и дошли до каждого (если есть кому).
+func (n *Nava) circlesCheck(m int, got, gave, kgot, kgave []*big.Float) error {
+	if !n.checking {
+		return n.mark(m, true, "")
+	}
+	out, in := n.balance(got, gave, kgot, kgave)
+	ok, d := near(out, in)
+	if n.worst == nil || d.Cmp(n.worst) > 0 {
+		n.worst = d
+	}
+	if !ok {
+		return n.mark(m, false, "отдано %s, получено %s (в мере Навы) — не равно (A19)", out.Text('g', 12), in.Text('g', 12))
+	}
+	if len(got)+len(kgot) > 1 {
+		for k := range got {
+			if got[k].Sign() <= 0 {
+				return n.mark(m, false, "до звена %d круги не дошли", k)
+			}
+		}
+		for i := range kgot {
+			if kgot[i].Sign() <= 0 {
+				return n.mark(m, false, "до потомка %d круги не дошли", i)
+			}
+		}
+	}
+	return n.mark(m, true, "")
+}
+
+// live — один акт с проверкой по КГ38 (если включена): hold, затем — сработал ли каждый механизм и целы ли законы.
+func (n *Nava) live(act int) error {
+	n.done, n.skipped = [mCount]bool{}, [mCount]bool{}
+	err := n.hold(act)
+	if _, next := err.(errNext); err != nil && !next {
+		return err
+	}
+	for m := range registry {
+		if n.done[m] {
+			n.fired[m]++
+		}
+		if n.skipped[m] {
+			n.rested[m]++
+		}
+	}
+	if !n.checking {
+		return err
+	}
+	for m, r := range registry {
+		if !r.perAct || n.done[m] || n.skipped[m] {
+			continue
+		}
+		if _, next := err.(errNext); next && m == mRecursion {
+			continue
+		}
+		return n.mark(m, false, "в акте %d не сработал", act)
+	}
+	// A01: потомки попарно различны (лик и П вместе).
+	if nk := len(n.kids); nk > 1 {
+		idx := make([]int, nk)
+		for i := range idx {
+			idx[i] = i
+		}
+		sort.Slice(idx, func(a, b int) bool {
+			x, y := n.kids[idx[a]], n.kids[idx[b]]
+			if c := x.face.Cmp(y.face); c != 0 {
+				return c < 0
+			}
+			return x.p.Cmp(y.p) < 0
+		})
+		for j := 1; j < nk; j++ {
+			x, y := n.kids[idx[j-1]], n.kids[idx[j]]
+			if e := n.law(x.face.Cmp(y.face) != 0 || x.p.Cmp(y.p) != 0,
+				"акт %d: потомки %d и %d равны (лик и П) — равного ничего не может быть (A01)", act, idx[j-1], idx[j]); e != nil {
+				return e
+			}
+		}
+	}
+	return err
 }
 
 // hold — один акт удержания всей Навы: каждое звено колеблется из того места, где было
@@ -840,8 +1074,31 @@ func (n *Nava) hold(act int) error {
 		kstepP[i].Abs(kstepP[i])
 	}
 
+	// Проверка (8.29): качание — каждый сдвинулся по обеим осям.
+	moved, movedP := true, true
+	for k := range step {
+		moved = moved && step[k].Sign() != 0
+		movedP = movedP && stepP[k].Sign() != 0
+	}
+	for i := range kstep {
+		moved = moved && kstep[i].Sign() != 0
+		movedP = movedP && kstepP[i].Sign() != 0
+	}
+	if err := n.mark(mSwing, moved, "акт %d: кто-то не сдвинулся по Г/Пр", act); err != nil {
+		return err
+	}
+	if err := n.mark(mSwingPZ, movedP, "акт %d: кто-то не сдвинулся по П/З", act); err != nil {
+		return err
+	}
+
 	gotF, gaveF, kgotF, kgaveF := n.spread(step, kstep)
 	gotP, gaveP, kgotP, kgaveP := n.spread(stepP, kstepP)
+	if err := n.circlesCheck(mCircles, gotF, gaveF, kgotF, kgaveF); err != nil {
+		return err
+	}
+	if err := n.circlesCheck(mCirclesPZ, gotP, gaveP, kgotP, kgaveP); err != nil {
+		return err
+	}
 	for i := range n.kids {
 		d := &n.kids[i]
 		d.face = zero().Add(d.face, zero().Sub(kgotF[i], kgaveF[i]))
@@ -869,7 +1126,9 @@ func (n *Nava) hold(act int) error {
 	}
 
 	// Связь осей через Поле (`29` 8.24–8.25): толчок пары и ответ Поля — после полного акта качания и кругов.
-	n.couple()
+	if err := n.couple(); err != nil {
+		return err
+	}
 
 	for k := range n.levels {
 		if past(n.levels[k]) {
@@ -918,6 +1177,7 @@ func (n *Nava) hold(act int) error {
 				return fmt.Errorf("потомок %d равен себе в прошлом акте — покой (A01, A10)", i)
 			}
 		}
+		n.mark(mRecursion, true, "") // рекурсия накоплена в каждом потомке
 		// Собственная инверсия потомка — рождение внуков: не разобрано (8.16: основанием внукам станет потомок).
 		first := -1
 		cnt := 0
@@ -944,6 +1204,7 @@ func (n *Nava) hold(act int) error {
 		return nil
 	}
 	if nk == 0 && len(n.kids) > 0 {
+		n.skipped[mRecursion] = true
 		return nil // в этом акте носитель инвертировал и родил потомков; своей рекурсии у него больше нет (8.20)
 	}
 	if last := len(n.levels) - 1; n.levels[last].sabit != nil {
@@ -951,6 +1212,7 @@ func (n *Nava) hold(act int) error {
 			// Сабит родился в этом акте (шаг 7): его СЕЙЧАС начинается с рождения, первое состояние — рождение (8.15);
 			// своё накопление — со следующего акта. (Исправлена моя ошибка кода: прежде он копил и в акт рождения,
 			// без записи состояния, — счёт состояний и приростов Пр расходился, 8.25.)
+			n.skipped[mRecursion] = true
 			return nil
 		}
 		d := n.levels[last]
@@ -961,6 +1223,9 @@ func (n *Nava) hold(act int) error {
 		d.sabit.fed++
 		d.sabit.own.Add(d.sabit.own, own)
 		n.levels[last] = d
+		if err := n.mark(mRecursion, own.Sign() > 0, "сабит на конце цепи не накопил Пр"); err != nil {
+			return err
+		}
 		if past(d) {
 			if err := n.event(last, act); err != nil {
 				return err
@@ -980,6 +1245,7 @@ func (n *Nava) hold(act int) error {
 	}
 	born := next(n.levels[len(n.levels)-1])
 	n.levels = append(n.levels, born)
+	n.mark(mRecursion, true, "") // новое звено
 	k := len(n.levels) - 1
 	if past(born) {
 		if err := n.event(k, act); err != nil {
@@ -1027,13 +1293,17 @@ func (n *Nava) event(k, act int) error {
 		// 8.28 (автор: «Да»): кусок — только новый Пр, которого у носителя ещё не было (выше всего прежнего). Где Пр
 		// убыл (Поле усилило Г) и набирался назад до прежнего — нового нет, потомка из этого состояния нет. Все куски
 		// вместе — ровно весь Пр носителя на пороге (на пороге он выше всего прежнего) — A19.
-		high := zero() // наибольший Пр носителя до этого состояния
+		high := zero()  // наибольший Пр носителя до этого состояния
+		total := zero() // все куски вместе (проверка 8.29)
+		born := 0
 		for i, p := range s.states {
 			piece := zero().Sub(faces[i], high)
 			if piece.Sign() <= 0 {
 				continue // нового Пр нет — потомка нет (8.28)
 			}
 			high = zero().Set(faces[i])
+			total.Add(total, piece)
+			born++
 			c := Descendant{p: p, base: base}
 			switch p.Cmp(half) {
 			case 1:
@@ -1056,6 +1326,11 @@ func (n *Nava) event(k, act int) error {
 			n.kids = append(n.kids, kid)
 			n.kidSize = append(n.kidSize, zero().Quo(piece, rest)) // величина в новой мере носителя
 		}
+		if ok, _ := near(total, d.face); !ok || born == 0 {
+			return n.mark(mDescendants, false, "акт %d: потомков %d, куски вместе %s, а Пр носителя %s — не равно (A19)",
+				act, born, total.Text('g', 12), d.face.Text('g', 12))
+		}
+		n.mark(mDescendants, true, "")
 		// Носитель остаётся уровнем (8.16); тот, внутри кого сабиты, — пространство (8.17, приоритетный вариант).
 		s.kind = "пространство"
 		s.reborn = act
@@ -1095,6 +1370,9 @@ func (n *Nava) event(k, act int) error {
 	// Ось П/З инверсия не трогает: инверсия — на оси Г/Пр (A17, A32: «ось 2 создаёт условие,
 	// ось 1 совершает переход»). П/З звена продолжает качаться дальше.
 	n.levels[k] = d
+	if err := n.mark(mInversion, d.face.Cmp(d.tension().center) < 0, "акт %d, звено %d: после инверсии Г не больше Пр", act, k); err != nil {
+		return err
+	}
 	if n.first == nil {
 		n.first = s
 	}
@@ -1152,6 +1430,8 @@ func main() {
 		os.Exit(1)
 	}
 	n := newNava()
+	// Проверка по КГ38 (8.29): KG_CHECK=1 — в каждом акте копии.
+	n.checking = os.Getenv("KG_CHECK") != ""
 	d0 := n.levels[0]
 	razF, _ := raz.Float64()
 
@@ -1165,7 +1445,7 @@ func main() {
 	lived := ticks
 	var stop error
 	for i := 0; i < ticks; i++ {
-		if err := n.hold(i + 1); err != nil {
+		if err := n.live(i + 1); err != nil {
 			if _, ok := err.(errNext); ok {
 				stop, lived = err, i+1
 				break
@@ -1409,6 +1689,29 @@ func main() {
 	}
 	if stop != nil {
 		fmt.Println("        Остановка:", stop)
+	}
+
+	// Реестр механизмов (8.29): каждый — сколько актов сработал; при KG_CHECK — проверен в каждом акте.
+	if n.checking {
+		w := "—"
+		if n.worst != nil {
+			w = n.worst.Text('g', 3)
+		}
+		fmt.Printf("Проверка по КГ38 (8.29): в каждом из %d актов каждый механизм сработал, законы целы "+
+			"(A19 — отданное кругами = полученному, наибольшее расхождение записи %s; A01; A10).\n", lived, w)
+	} else {
+		fmt.Println("Проверка по КГ38 выключена (включить: KG_CHECK=1). Механизмы и сколько актов они сработали:")
+	}
+	for m, r := range registry {
+		g := ""
+		if r.guess != "" {
+			g = " [Г] " + r.guess + "."
+		}
+		rest := ""
+		if n.rested[m] > 0 {
+			rest = fmt.Sprintf(", не действовал, так и должно (толчок — сабитов ещё не было; рекурсия — 8.20, 8.26) — %d", n.rested[m])
+		}
+		fmt.Printf("        %s — актов %d%s. Опора: %s; решение: %s.%s\n", r.name, n.fired[m], rest, r.kg, r.author, g)
 	}
 
 	fmt.Println("Всё это вписано устройством, кроме того, что ядро показало само (родов и П/З я не задавал).")
