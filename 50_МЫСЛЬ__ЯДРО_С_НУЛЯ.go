@@ -791,7 +791,11 @@ func (n *Nava) spread(step, kstep []*big.Float) (got, gave, kgot, kgave []*big.F
 		t := zero().Mul(kstep[i], raz)
 		up.Add(up, t.Mul(t, n.kidSize[i]))
 	}
-	if nk > 0 {
+	silent := true // ни у одного потомка в этом акте нет шага по этой оси (обмену нечего отдать, 8.68) — и камней нет
+	for i := range kstep {
+		silent = silent && kstep[i].Sign() == 0
+	}
+	if nk > 0 && !silent {
 		n.feel(iCircles, up.Sign() > 0) // влияние потомков на родителя (8.32): круги дошли до родителя
 	}
 	fromBelow[c] = up // под последним звеном — его потомки (если есть)
@@ -891,6 +895,58 @@ func (n *Nava) spread(step, kstep []*big.Float) (got, gave, kgot, kgave []*big.F
 // Делить нечего: Поле ничего не переносит (A14, A19), оно меняет соотношение Г и Пр внутри каждого.
 // (Прежнее [Г] 8.25–8.26 — Раз за каждую границу и ещё перевод меры — ослабляло дважды; до потомков не доходило.)
 // Удержание звена не прибавляется и не убавляется (A19): меняется только соотношение Г и Пр внутри звена.
+//
+// С 8.68 здесь только ответ Поля; обмен в паре — отдельно (exchange), до кругов Г/Пр: его шаг — камень.
+
+// paired — сабит, у которого есть обмен в паре: материя и зеркало (8.62); у пространства его нет (A32). Обмен и есть их
+// колебание по оси Г/Пр: качания шага 6 на этой оси у них нет (`29` 8.68, автор: «Да, правильно, давай»; `11` ш. 1 — «Пр
+// медленно накапливается»; `10` ш. 4) — оно стирало накопленное.
+func paired(d Difference) bool { return matter(d) || mirror(d) }
+
+func (s *Sabit) initLink() {
+	if s.push == nil {
+		s.push, s.field, s.load, s.gave = zero(), zero(), zero(), zero()
+	}
+}
+
+// exchange — обмен в паре за этот акт (8.62–8.64). Возвращает, на сколько сдвинулся Пр, без знака: это шаг сабита по оси
+// Г/Пр, он же камень для кругов (`28`: камень — шаг). [Г] что камнем стал обмен — моё прочтение: другого своего шага по
+// этой оси у материи и зеркала нет, а круги от потомков «слабо, но не нулём» (A16). ok — обмен посчитан верно.
+func exchange(d *Difference) (stone *big.Float, ok bool) {
+	shift := func(p *big.Float) *big.Float { return zero().Sub(zero().Mul(num(2), p), whole) } // П − З
+	s := d.sabit
+	s.initLink()
+	stone = zero()
+	dev := zero().Abs(shift(d.p)) // перевес |П − З|
+	part := zero().Mul(raz, dev)
+	var take bool
+	if matter(*d) {
+		// 8.64: насколько ближе к краю распада, чем к равенству, — и знак, и величина
+		over := zero().Sub(dev, zero().Sub(whole, dev))
+		take = over.Sign() > 0
+		part = zero().Mul(raz, zero().Abs(over))
+	} else {
+		take = s.wasP != nil && dev.Cmp(zero().Abs(shift(s.wasP))) > 0 // перевес вырос за этот акт
+	}
+	switch {
+	case take:
+		d.face = zero().Add(d.face, part)
+		s.push.Add(s.push, part)
+		s.load.Add(s.load, part)
+		s.takes++
+		stone = part
+	case s.load.Cmp(part) > 0:
+		d.face = zero().Sub(d.face, part)
+		s.gave.Add(s.gave, part)
+		s.load.Sub(s.load, part)
+		s.gives++
+		stone = part
+	default: // отдавать нечего или меньше шага — остаток остаётся (A01)
+		s.idle++
+	}
+	return stone, part.Sign() > 0 && s.load.Sign() >= 0
+}
+
 func (n *Nava) couple() error {
 	m := len(n.levels)
 	c := m - 1
@@ -922,46 +978,13 @@ func (n *Nava) couple() error {
 		n.toCoin++
 	}
 	a := zero().Mul(raz, absS) // ответ Поля в мере каждого (8.27)
-	sabits, offHalf, pairs, pushed, reached := 0, 0, 0, 0, 0
+	sabits, offHalf, reached := 0, 0, 0
 	apply := func(d *Difference) {
 		if s := d.sabit; s != nil {
-			if s.push == nil {
-				s.push, s.field, s.load, s.gave = zero(), zero(), zero(), zero()
-			}
+			s.initLink()
 			sabits++
 			if d.p.Cmp(half) != 0 {
 				offHalf++
-			}
-			if matter(*d) || mirror(*d) { // обмен в паре (8.62); у пространства его нет (A32)
-				pairs++
-				dev := zero().Abs(shift(d.p)) // перевес |П − З|
-				part := zero().Mul(raz, dev)
-				var take bool
-				if matter(*d) {
-					// 8.64: насколько ближе к краю распада, чем к равенству, — и знак, и величина
-					over := zero().Sub(dev, zero().Sub(whole, dev))
-					take = over.Sign() > 0
-					part = zero().Mul(raz, zero().Abs(over))
-				} else {
-					take = s.wasP != nil && dev.Cmp(zero().Abs(shift(s.wasP))) > 0 // перевес вырос за этот акт
-				}
-				switch {
-				case take:
-					d.face = zero().Add(d.face, part)
-					s.push.Add(s.push, part)
-					s.load.Add(s.load, part)
-					s.takes++
-				case s.load.Cmp(part) > 0:
-					d.face = zero().Sub(d.face, part)
-					s.gave.Add(s.gave, part)
-					s.load.Sub(s.load, part)
-					s.gives++
-				default: // отдавать нечего или меньше шага — остаток остаётся (A01)
-					s.idle++
-				}
-				if part.Sign() > 0 && s.load.Sign() >= 0 {
-					pushed++
-				}
 			}
 		}
 		if a.Sign() > 0 && sign != 0 {
@@ -991,11 +1014,6 @@ func (n *Nava) couple() error {
 		return err
 	}
 	if err := n.law(offHalf == sabits, "сабит точно на П = З — равного не может быть (A01)"); err != nil {
-		return err
-	}
-	if pairs == 0 {
-		n.skipped[mPush] = true // материи и зеркала ещё нет: обмениваться некому (у пространства обмена нет, A32)
-	} else if err := n.mark(mPush, pushed == pairs, "обмен в паре верен у %d сабитов из %d", pushed, pairs); err != nil {
 		return err
 	}
 	all := len(n.levels) + len(n.kids)
@@ -1047,8 +1065,9 @@ type mechanism struct {
 
 var registry = [mCount]mechanism{
 	mSwing: {"качание Г/Пр", "каждое звено и каждый потомок в каждом акте сдвигается по оси Г/Пр: перевешивает вектор того " +
-		"предела, к которому ближе; шаг — Раз от зазора", "A01, A05, A10, A14, `000.2`, `03`", "шаг 6; `19`–`21` (вариант Б)",
-		"", true},
+		"предела, к которому ближе; шаг — Раз от зазора; у материи и зеркала вместо него — обмен в паре",
+		"A01, A05, A10, A14, `000.2`, `03`, `11` ш. 1", "шаг 6; `19`–`21` (вариант Б); `29` 8.68",
+		"у материи и зеркала камень для кругов Г/Пр — шаг обмена", true},
 	mSwingPZ: {"качание П/З", "каждое звено и каждый потомок в каждом акте сдвигается по оси П/З между схлопыванием и распадом",
 		"A03, A10, A29, `06`, `11` шаг 1", "`29` 8.5, 8.8, 8.10", "", true},
 	mCircles: {"круги Г/Пр", "шаг каждого — камень: Пр расходится ко всем в обе стороны, Раз за каждую границу; камень теряет " +
@@ -1312,6 +1331,10 @@ func (n *Nava) hold(act int) error {
 	for k := range n.levels {
 		was[k] = n.levels[k].face
 		var up bool
+		if paired(n.levels[k]) { // колебание по Г/Пр — обмен, ниже (8.68)
+			step[k] = zero()
+			continue
+		}
 		n.levels[k], up = swing(n.levels[k])
 		if s := n.levels[k].sabit; s != nil {
 			if up {
@@ -1369,11 +1392,13 @@ func (n *Nava) hold(act int) error {
 	for i := range n.kids {
 		kwas[i] = n.kids[i].face
 		var up bool
-		n.kids[i], up = swing(n.kids[i])
-		if up {
-			n.kids[i].sabit.ups++
-		} else {
-			n.kids[i].sabit.downs++
+		if !paired(n.kids[i]) { // у материи и зеркала колебание по Г/Пр — обмен, ниже (8.68)
+			n.kids[i], up = swing(n.kids[i])
+			if up {
+				n.kids[i].sabit.ups++
+			} else {
+				n.kids[i].sabit.downs++
+			}
 		}
 		kstep[i] = zero().Sub(n.kids[i].face, kwas[i])
 		kstep[i].Abs(kstep[i])
@@ -1394,11 +1419,11 @@ func (n *Nava) hold(act int) error {
 	// Проверка (8.29): качание — каждый сдвинулся по обеим осям.
 	moved, movedP := true, true
 	for k := range step {
-		moved = moved && step[k].Sign() != 0
+		moved = moved && (step[k].Sign() != 0 || paired(n.levels[k]))
 		movedP = movedP && stepP[k].Sign() != 0
 	}
 	for i := range kstep {
-		moved = moved && kstep[i].Sign() != 0
+		moved = moved && (kstep[i].Sign() != 0 || paired(n.kids[i]))
 		movedP = movedP && kstepP[i].Sign() != 0
 	}
 	if err := n.mark(mSwing, moved, "акт %d: кто-то не сдвинулся по Г/Пр", act); err != nil {
@@ -1429,18 +1454,49 @@ func (n *Nava) hold(act int) error {
 		n.mark(mMirror, movedP, "")
 	}
 
-	gotF, gaveF, kgotF, kgaveF := n.spread(step, kstep)
+	// Сначала полный акт по П/З (качание и круги), затем обмен в паре — он смотрит на П после полного акта (8.62), — затем
+	// круги Г/Пр: обмен — камень материи и зеркала (8.68). Всё внутри одного СЕЙЧАС (`08`); порядок — моя запись.
 	gotP, gaveP, kgotP, kgaveP := n.spread(stepP, kstepP)
-	if err := n.circlesCheck(mCircles, gotF, gaveF, kgotF, kgaveF); err != nil {
+	if err := n.circlesCheck(mCirclesPZ, gotP, gaveP, kgotP, kgaveP); err != nil {
 		return err
 	}
-	if err := n.circlesCheck(mCirclesPZ, gotP, gaveP, kgotP, kgaveP); err != nil {
+	pairs, pushed := 0, 0
+	trade := func(d *Difference, got, gave *big.Float) *big.Float {
+		d.p = zero().Add(d.p, zero().Sub(got, gave))
+		if !paired(*d) {
+			return nil
+		}
+		pairs++
+		stone, ok := exchange(d)
+		if ok {
+			pushed++
+		}
+		return stone
+	}
+	for i := range n.kids {
+		if s := trade(&n.kids[i], kgotP[i], kgaveP[i]); s != nil {
+			kstep[i] = s
+		}
+	}
+	for k := range n.levels {
+		// П/З: камень расходится «так же, как Пр» (автор, 8.5) — пришедшее прибавляется к П,
+		// камень теряет отданное из П. [Прочтение Клода: «так же» — тем же знаком, что на Г/Пр.]
+		if s := trade(&n.levels[k], gotP[k], gaveP[k]); s != nil {
+			step[k] = s
+		}
+	}
+	if pairs == 0 {
+		n.skipped[mPush] = true // материи и зеркала ещё нет: обмениваться некому (у пространства обмена нет, A32)
+	} else if err := n.mark(mPush, pushed == pairs, "обмен в паре верен у %d сабитов из %d", pushed, pairs); err != nil {
+		return err
+	}
+	gotF, gaveF, kgotF, kgaveF := n.spread(step, kstep)
+	if err := n.circlesCheck(mCircles, gotF, gaveF, kgotF, kgaveF); err != nil {
 		return err
 	}
 	for i := range n.kids {
 		d := &n.kids[i]
 		d.face = zero().Add(d.face, zero().Sub(kgotF[i], kgaveF[i]))
-		d.p = zero().Add(d.p, zero().Sub(kgotP[i], kgaveP[i]))
 		d.noteSide()
 		d.sabit.got.Add(d.sabit.got, kgotF[i])
 		d.sabit.notePZ(d.p)
@@ -1453,9 +1509,6 @@ func (n *Nava) hold(act int) error {
 		// Г/Пр: пришедшее — Пр (вариант 3), камень теряет ровно отданное.
 		n.levels[k].face = zero().Add(n.levels[k].face, zero().Sub(gotF[k], gaveF[k]))
 		n.inflow[k] = zero().Quo(gotF[k], n.levels[k].face) // для отчёта: приток в доле своего лика
-		// П/З: камень расходится «так же, как Пр» (автор, 8.5) — пришедшее прибавляется к П,
-		// камень теряет отданное из П. [Прочтение Клода: «так же» — тем же знаком, что на Г/Пр.]
-		n.levels[k].p = zero().Add(n.levels[k].p, zero().Sub(gotP[k], gaveP[k]))
 		// След режима — после полного акта: качание и круги внутри одного СЕЙЧАС одновременны
 		// (`08`), промежуточное значение между ними — не состояние звена. [Прочтение Клода.]
 		n.levels[k].noteSide()

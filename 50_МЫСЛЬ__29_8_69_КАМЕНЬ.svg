@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d6453d"/></marker></defs>
+<rect width="1200" height="860" fill="#fff"/>
+<g fill="none" stroke="#3b6fd6"><ellipse cx="600" cy="430" rx="250" ry="185" stroke-width="16"/><ellipse cx="600" cy="430" rx="370" ry="265" stroke-width="10" stroke-opacity="0.65"/><ellipse cx="600" cy="430" rx="490" ry="345" stroke-width="6" stroke-opacity="0.4"/></g>
+<g font-weight="bold" text-anchor="middle">
+<circle cx="600" cy="430" r="150" fill="#fbe3e1" stroke="#d6453d" stroke-width="8"/>
+<text x="530" y="450" font-size="60" fill="#d6453d">П</text><text x="670" y="450" font-size="60" fill="#d6453d">Пр</text>
+<path d="M530,385 Q600,310 660,375" fill="none" stroke="#d6453d" stroke-width="13" marker-end="url(#r)"/>
+<path d="M670,480 Q600,555 540,490" fill="none" stroke="#d6453d" stroke-width="13" marker-end="url(#r)"/>
+<circle cx="600" cy="85" r="68" fill="#2a9d3a"/><text x="800" y="70" font-size="42" fill="#2a9d3a">родитель</text>
+<circle cx="110" cy="430" r="60" fill="#888"/><circle cx="1090" cy="430" r="60" fill="#888"/>
+<text x="110" y="545" font-size="42" fill="#777">сосед</text><text x="1090" y="545" font-size="42" fill="#777">сосед</text>
+<rect x="180" y="785" width="840" height="75" fill="#fff"/><text x="600" y="840" font-size="46" fill="#222">взял — круг, отдал — круг</text></g>
+</svg>
