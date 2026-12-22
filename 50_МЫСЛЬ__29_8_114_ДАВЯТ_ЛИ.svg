@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<defs>
+<marker id="r" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b5391f"/></marker>
+<g id="in">
+<rect x="0" y="0" width="400" height="600" fill="#3f6fa3"/>
+<rect x="0" y="320" width="400" height="280" fill="#f3c48e"/>
+<g fill="#c06a1a"><circle cx="75" cy="530" r="42"/><circle cx="325" cy="530" r="42"/><circle cx="105" cy="430" r="32"/><circle cx="295" cy="430" r="32"/><circle cx="160" cy="365" r="22"/><circle cx="240" cy="365" r="22"/></g>
+<rect x="0" y="0" width="400" height="600" fill="none" stroke="#33404f" stroke-width="9"/>
+<text x="200" y="180" font-size="80" font-weight="bold" text-anchor="middle" fill="#fff">Г</text>
+<text x="200" y="560" font-size="64" font-weight="bold" text-anchor="middle" fill="#33404f">Пр</text>
+<text x="75" y="547" font-size="46" font-weight="bold" text-anchor="middle" fill="#fff">П</text>
+<text x="325" y="547" font-size="46" font-weight="bold" text-anchor="middle" fill="#fff">З</text>
+</g>
+</defs>
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="90" font-size="48" font-weight="bold" text-anchor="middle" fill="#b5391f">давят ещё и сверх</text>
+<text x="900" y="90" font-size="48" font-weight="bold" text-anchor="middle" fill="#2c7a3d">сами и есть Пр</text>
+<line x1="600" y1="50" x2="600" y2="950" stroke="#d9d2c0" stroke-width="6"/>
+<use href="#in" x="100" y="170"/><use href="#in" x="700" y="170"/>
+<rect x="104" y="420" width="392" height="70" fill="#b5391f" opacity="0.55"/>
+<g stroke="#b5391f" stroke-width="20" fill="none"><path d="M200,560 V400" marker-end="url(#r)"/><path d="M400,560 V400" marker-end="url(#r)"/></g>
+<text x="300" y="860" font-size="44" text-anchor="middle" fill="#b5391f">Пр + добавка</text>
+<text x="900" y="860" font-size="44" text-anchor="middle" fill="#2c7a3d">Пр без добавки</text>
+<text x="900" y="930" font-size="40" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+</svg>
