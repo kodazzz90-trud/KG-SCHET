@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="600" y="85" font-size="54" font-weight="bold" text-anchor="middle" fill="#b5391f">сейчас в ядре: дрожит</text>
+<line x1="80" y1="260" x2="1120" y2="260" stroke="#33404f" stroke-width="7" stroke-dasharray="26 16"/>
+<polyline points="100,225 160,295 220,225 280,295 340,225 400,295 460,225 520,295 580,225 640,295 700,225 760,295 820,225 880,295 940,225 1000,295 1060,225 1100,280" fill="none" stroke="#b5391f" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="600" y="385" font-size="42" text-anchor="middle" fill="#33404f">делить нечего</text>
+<line x1="60" y1="445" x2="1140" y2="445" stroke="#c9c4b5" stroke-width="5"/>
+<text x="600" y="530" font-size="54" font-weight="bold" text-anchor="middle" fill="#2c7a3d">в тексте: копится</text>
+<path d="M100,740 C190,740 230,575 340,575 C450,575 490,740 600,740 Z" fill="#f0b9a6" stroke="#b5391f" stroke-width="9"/>
+<path d="M600,740 C710,740 750,905 860,905 C970,905 1010,740 1100,740 Z" fill="#b7cfe6" stroke="#2f5d8a" stroke-width="9"/>
+<line x1="80" y1="740" x2="1120" y2="740" stroke="#33404f" stroke-width="7" stroke-dasharray="26 16"/>
+<text x="340" y="705" font-size="44" font-weight="bold" text-anchor="middle" fill="#7d2412">участок</text>
+<text x="860" y="810" font-size="44" font-weight="bold" text-anchor="middle" fill="#1e4164">участок</text>
+<text x="80" y="960" font-size="38" fill="#33404f">пунктир — равенство П = З</text>
+</svg>
