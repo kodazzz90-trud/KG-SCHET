@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="600" y="90" font-size="52" font-weight="bold" text-anchor="middle" fill="#33404f">что такое обход материи?</text>
+<line x1="600" y1="150" x2="600" y2="930" stroke="#c9c4b5" stroke-width="5"/>
+<text x="300" y="200" font-size="46" font-weight="bold" text-anchor="middle" fill="#b5391f">сейчас</text>
+<text x="900" y="200" font-size="46" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+<g stroke="#d9a08f" stroke-width="7" stroke-dasharray="18 14" fill="none"><circle cx="250" cy="350" r="95"/><circle cx="250" cy="710" r="95"/></g>
+<circle cx="250" cy="530" r="105" fill="#e7a23c" stroke="#33404f" stroke-width="10"/>
+<g fill="none" stroke="#b5391f" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"><path d="M450,310 V750 M410,355 L450,305 L490,355 M410,705 L450,755 L490,705"/></g>
+<text x="300" y="900" font-size="42" text-anchor="middle" fill="#33404f">качается вся</text>
+<circle cx="900" cy="530" r="225" fill="#fbeccb" stroke="#33404f" stroke-width="10"/>
+<g fill="#e7a23c"><circle cx="900" cy="390" r="68" stroke="#33404f" stroke-width="8"/><circle cx="1040" cy="530" r="48" opacity=".55"/><circle cx="900" cy="670" r="48" opacity=".35"/><circle cx="760" cy="530" r="48" opacity=".2"/></g>
+<text x="900" y="409" font-size="54" font-weight="bold" text-anchor="middle" fill="#33404f">П</text>
+<g fill="none" stroke="#2c7a3d" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M985,425 A140,140 0 0 1 1018,460 M1025,425 L1020,464 L981,458"/><path d="M1005,610 A140,140 0 0 1 965,648 M1000,652 L962,651 L970,613"/><path d="M835,648 A140,140 0 0 1 795,610 M832,612 L793,607 L788,646"/><path d="M782,460 A140,140 0 0 1 815,425 M778,421 L817,423 L812,462"/></g>
+<text x="900" y="900" font-size="42" text-anchor="middle" fill="#33404f">избыток П ходит внутри</text>
+</svg>
