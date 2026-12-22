@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fffdf7"/>
+<text x="600" y="80" font-size="50" font-weight="bold" text-anchor="middle" fill="#33404f">путь материи к порогу</text>
+<line x1="600" y1="130" x2="600" y2="860" stroke="#ccc" stroke-width="4" stroke-dasharray="14 12"/>
+<text x="300" y="180" font-size="42" font-weight="bold" text-anchor="middle" fill="#2c7a3d">только своё</text>
+<text x="900" y="180" font-size="42" font-weight="bold" text-anchor="middle" fill="#b5391f">своё + обмен</text>
+<g stroke="#33404f" stroke-width="12" stroke-linecap="round"><path d="M80,260 H520"/><path d="M680,260 H1120"/></g>
+<g font-size="34" fill="#33404f"><text x="80" y="238">порог</text><text x="680" y="238">порог</text></g>
+<g fill="none" stroke="#2c7a3d" stroke-width="12" stroke-linecap="round">
+<path d="M300,730 C120,730 120,650 300,650 C480,650 480,570 300,570 C120,570 120,490 300,490 C480,490 480,410 300,410 C120,410 120,330 300,330 C400,330 420,300 420,275"/></g>
+<path d="M900,730 C720,730 720,650 900,650 C1080,650 1080,590 1080,500 V285" fill="none" stroke="#b5391f" stroke-width="12" stroke-linecap="round"/>
+<g fill="#e08a1e"><circle cx="300" cy="730" r="26"/><circle cx="900" cy="730" r="26"/></g>
+<path d="M850,470 H1030 M1030,470 l-34,-24 M1030,470 l-34,24" stroke="#2f5f94" stroke-width="14" fill="none" stroke-linecap="round"/>
+<text x="840" y="425" font-size="36" text-anchor="middle" fill="#2f5f94">обмен</text>
+<g font-size="38" text-anchor="middle" fill="#33404f"><text x="300" y="840">много обходов</text><text x="900" y="840">один или ни одного</text></g>
+</svg>
