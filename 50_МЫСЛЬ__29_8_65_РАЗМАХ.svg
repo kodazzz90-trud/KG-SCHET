@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1000" viewBox="0 0 1200 1000" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="r" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="3" markerHeight="3" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d6453d"/></marker></defs>
+<rect width="1200" height="1000" fill="#fff"/>
+<text x="600" y="65" font-size="46" font-weight="bold" text-anchor="middle" fill="#888">сейчас в коде</text>
+<rect x="100" y="100" width="1000" height="320" fill="#d6453d" fill-opacity="0.08"/>
+<line x1="150" y1="260" x2="1050" y2="260" stroke="#d6453d" stroke-width="18" marker-start="url(#r)" marker-end="url(#r)"/>
+<circle cx="560" cy="260" r="60" fill="#d6453d"/><text x="560" y="279" font-size="54" font-weight="bold" text-anchor="middle" fill="#fff">П</text>
+<text x="600" y="385" font-size="40" font-weight="bold" text-anchor="middle" fill="#555">от края до края</text>
+<text x="600" y="515" font-size="46" font-weight="bold" text-anchor="middle" fill="#222">как я читаю 11 и A35</text>
+<rect x="100" y="550" width="1000" height="320" fill="#d6453d" fill-opacity="0.08"/>
+<line x1="560" y1="570" x2="560" y2="800" stroke="#7a3fc0" stroke-width="8" stroke-dasharray="18 14"/>
+<line x1="420" y1="690" x2="700" y2="690" stroke="#d6453d" stroke-width="18" marker-start="url(#r)" marker-end="url(#r)"/>
+<circle cx="560" cy="690" r="60" fill="#d6453d"/><text x="560" y="709" font-size="54" font-weight="bold" text-anchor="middle" fill="#fff">П</text>
+<text x="560" y="845" font-size="40" font-weight="bold" text-anchor="middle" fill="#7a3fc0">с чем родилась</text>
+<g stroke-width="12"><line x1="100" y1="100" x2="100" y2="420" stroke="#2a9d3a"/><line x1="1100" y1="100" x2="1100" y2="420" stroke="#111"/><line x1="100" y1="550" x2="100" y2="870" stroke="#2a9d3a"/><line x1="1100" y1="550" x2="1100" y2="870" stroke="#111"/></g>
+<g font-size="42" font-weight="bold" text-anchor="middle"><text x="110" y="940" fill="#2a9d3a">П = З</text><text x="1100" y="940" fill="#111">край</text></g>
+</svg>
