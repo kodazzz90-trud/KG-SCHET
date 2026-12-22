@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fffdf7"/>
+<text x="600" y="72" font-size="46" font-weight="bold" text-anchor="middle" fill="#33404f">материя рождает внуков</text>
+<ellipse cx="600" cy="490" rx="575" ry="385" fill="#e6ebe6" stroke="#33404f" stroke-width="7"/>
+<text x="600" y="165" font-size="36" font-weight="bold" text-anchor="middle" fill="#33404f">пространство</text>
+<ellipse cx="600" cy="510" rx="480" ry="305" fill="#f3d3b0" stroke="#c06a1a" stroke-width="7"/>
+<text x="600" y="265" font-size="38" font-weight="bold" text-anchor="middle" fill="#a3540d">материя</text>
+<path d="M360,510 L360,370 A140,140 0 1 1 255,602.6 Z" fill="#c06a1a"/>
+<path d="M350,500 L350,360 A140,140 0 0 0 245,592.6 Z" fill="#8a4bab"/>
+<text x="404" y="565" font-size="30" font-weight="bold" text-anchor="middle" fill="#fff">различия</text>
+<text x="284" y="490" font-size="30" font-weight="bold" text-anchor="middle" fill="#fff">взято</text>
+<path d="M520,530 H655" stroke="#33404f" stroke-width="12"/><path d="M648,500 L700,530 L648,560 Z" fill="#33404f"/>
+<circle cx="820" cy="420" r="80" fill="#c06a1a"/><text x="820" y="432" font-size="34" font-weight="bold" text-anchor="middle" fill="#fff">внук</text>
+<circle cx="820" cy="640" r="105" fill="#c06a1a"/><text x="820" y="652" font-size="34" font-weight="bold" text-anchor="middle" fill="#fff">внук</text>
+<path d="M330,350 C370,305 420,310 465,335" fill="none" stroke="#8a4bab" stroke-width="10" stroke-dasharray="18 12"/>
+<text x="515" y="392" font-size="100" font-weight="bold" text-anchor="middle" fill="#8a4bab">?</text>
+</svg>
