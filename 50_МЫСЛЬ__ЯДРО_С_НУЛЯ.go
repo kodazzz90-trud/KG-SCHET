@@ -255,9 +255,21 @@ func sides(d Difference) string {
 	return "бывала П > З — " + yes(d.above) + ", П < З — " + yes(d.below)
 }
 
-// pz — П и З звена сейчас (в мере его оси: П + З = целое).
+// moved — сколько перешло с оси П/З на ось Г/Пр обменом внутри пары (`29` 8.87, автор; A11, A32): у материи с П на Пр
+// (больше ноля), у зеркала с Г на З (меньше ноля). Целое оси Г/Пр = целое + moved, оси П/З = целое − moved: сохраняется
+// сумма всех четырёх, а не оси и не пары (A19: «сумма остаётся той же» — вывод, не цитата). У остальных обмена нет — ноль.
+func (d Difference) moved() *big.Float {
+	if d.sabit == nil || d.sabit.moved == nil {
+		return zero()
+	}
+	return d.sabit.moved
+}
+
+// pz — П и З сейчас. p хранит место на оси П/З: половина целого + половина перевеса П − З; равенство — всегда half.
+// Обмен отнимает у оси поровну от записи: П = p − moved/2, З = целое − p − moved/2 (8.87); без обмена П = p, как прежде.
 func (d Difference) pz() (pp, zz *big.Float) {
-	return d.p, zero().Sub(whole, d.p)
+	h := zero().Quo(d.moved(), num(2))
+	return zero().Sub(d.p, h), zero().Sub(zero().Sub(whole, d.p), h)
 }
 
 // kindOf — род по режиму П/З за СЕЙЧАС (решение автора, `29` 8.2 и 8.11). Не по точке и без полосы:
@@ -293,7 +305,8 @@ func share(give, keep *big.Float) float64 {
 
 // tension — напряжение уровня в его мере: граница — целое, центр — целое без лика.
 func (d Difference) tension() Tension {
-	return Tension{center: zero().Sub(whole, d.face), boundary: whole}
+	b := zero().Add(whole, d.moved()) // целое оси Г/Пр сейчас (8.87); порог — его половина (КГ35)
+	return Tension{center: zero().Sub(b, d.face), boundary: b}
 }
 
 // ─────────────────────────────── Мера — Раз ───────────────────────────────
@@ -367,9 +380,13 @@ func (d Difference) check() error {
 		return fmt.Errorf("распад: центр исчез — нечему стремиться к себе (`000.1`, A10)")
 	case d.face.Cmp(t.center) >= 0:
 		return fmt.Errorf("лик не меньше центра после акта — инверсия не обработана (ошибка кода; A12)")
-	case d.p != nil && d.p.Sign() <= 0:
+	case d.p == nil:
+		return nil
+	}
+	switch pp, zz := d.pz(); {
+	case pp.Sign() <= 0:
 		return fmt.Errorf("ось П/З: П исчезла — схлопывание (`06`, A03, A10)")
-	case d.p != nil && d.p.Cmp(whole) >= 0:
+	case zz.Sign() <= 0:
 		return fmt.Errorf("ось П/З: З исчезла — распад (A10, A08)")
 	}
 	return nil
@@ -455,7 +472,9 @@ func swingPZ(p *big.Float) (*big.Float, bool) {
 // мера размаха — моё допущение, в КГ числа нет. Прежние развороты «не ближе Раза к краю и к равенству» остаются.
 // Обход — возврат в то соотношение, из которого вышла (`00_СЧЁТ` ш. 3–4): снова прошла место рождения в ту же
 // сторону, побывав у обоих разворотов; low — нижний разворот в этом обходе уже был.
-func swingMatter(p, base *big.Float, out, low bool) (np *big.Float, nout, nlow, turned, round, up bool) {
+//
+// off — половина ушедшего с оси П/З обменом (moved/2, 8.87): край распада, З = 0, стоит теперь на целое − off.
+func swingMatter(p, base, off *big.Float, out, low bool) (np *big.Float, nout, nlow, turned, round, up bool) {
 	dp := zero().Sub(zero().Mul(num(2), p), whole) // ΔП = П − З
 	s := zero().Quo(zero().Mul(raz, dp), num(2))   // шаг доли П: ΔП меняется на Раз·ΔП
 	fwd := zero().Add(p, s)                        // к краю распада
@@ -464,7 +483,7 @@ func swingMatter(p, base *big.Float, out, low bool) (np *big.Float, nout, nlow, 
 		return low && q.Cmp(base) >= 0
 	}
 	if out {
-		z := zero().Sub(whole, fwd)
+		z := zero().Sub(zero().Sub(whole, fwd), off)
 		if z.Cmp(raz) < 0 || z.Cmp(zero().Sub(fwd, base)) < 0 { // к краю стало бы ближе, чем к своему месту, — Поле возвращает
 			return back, false, low, true, false, false
 		}
@@ -504,7 +523,9 @@ func (s *Sabit) ledger() *big.Float {
 	s.initLink()
 	x := zero().Mul(raz, whole)
 	x.Add(x, s.own)
-	x.Add(x, zero().Sub(s.push, s.gave))
+	if s.kind != "зеркало" { // взятое зеркалом — на З, не на Пр (8.87)
+		x.Add(x, zero().Sub(s.push, s.gave))
+	}
 	x.Add(x, s.circles())
 	return x.Add(x, s.field)
 }
@@ -521,9 +542,11 @@ func (s *Sabit) circles() *big.Float {
 //
 // Своё место (`29` 8.78, автор: «да. Так»; пересмотр 8.49): дрожит не у середины половины, одной для всех зеркал, а у
 // своего места home (A01, КГ35; ПАМЯТЬ, A28 — след удержан внутри): ниже места — вверх, выше — вниз. Величины шагов прежние.
-func swingMirror(p, home *big.Float) (*big.Float, bool) {
+//
+// off — moved/2 (8.87, у зеркала меньше ноля): сама П = p − off.
+func swingMirror(p, home, off *big.Float) (*big.Float, bool) {
 	if p.Cmp(home) < 0 { // ниже своего места — уходит от схлопывания
-		return zero().Add(p, zero().Mul(raz, p)), true
+		return zero().Add(p, zero().Mul(raz, zero().Sub(p, off))), true
 	}
 	return zero().Sub(p, zero().Mul(raz, zero().Sub(half, p))), false // выше — уходит от равенства
 }
@@ -581,7 +604,7 @@ func swingP(d *Difference, act int, who string) (bool, error) {
 				"что тогда — не разобрано, остановка.", act, who, d.p.Text('f', 8)), true}
 		}
 		var up bool
-		d.p, up = swingMirror(d.p, d.sabit.home())
+		d.p, up = swingMirror(d.p, d.sabit.home(), zero().Quo(d.moved(), num(2)))
 		return up, nil
 	}
 	if nurse(*d) {
@@ -600,7 +623,7 @@ func swingP(d *Difference, act int, who string) (bool, error) {
 			"что тогда — не разобрано (`11` ш. 5: знак необратим), остановка.", act, who, d.p.Text('f', 8)), true}
 	}
 	var turned, round, up bool
-	d.p, s.out, s.low, turned, round, up = swingMatter(d.p, s.baseP, s.out, s.low)
+	d.p, s.out, s.low, turned, round, up = swingMatter(d.p, s.baseP, zero().Quo(d.moved(), num(2)), s.out, s.low)
 	if turned {
 		s.mTurns++
 	}
@@ -619,7 +642,7 @@ func heldMatter(d Difference, act int, who string) error {
 			return errNext{fmt.Sprintf("акт %d, %s: после кругов зеркало не ниже равенства (доля П %s) — вышло из своей "+
 				"половины; не разобрано, остановка.", act, who, d.p.Text('f', 8)), true}
 		}
-		if d.p.Cmp(raz) < 0 {
+		if ended(d) {
 			return errNext{fmt.Sprintf("акт %d, %s: зеркало не удержало — П ближе Раза к нулю (доля П %s), схлопывание; "+
 				"конец не вписан (шаг 3 порядка автора), остановка.", act, who, d.p.Text('f', 8)), true}
 		}
@@ -632,7 +655,7 @@ func heldMatter(d Difference, act int, who string) error {
 		return errNext{fmt.Sprintf("акт %d, %s: после кругов материя не выше равенства (доля П %s) — вышла из своего "+
 			"коридора; не разобрано, остановка.", act, who, d.p.Text('f', 8)), true}
 	}
-	if zero().Sub(whole, d.p).Cmp(raz) < 0 {
+	if ended(d) {
 		return errNext{fmt.Sprintf("акт %d, %s: материя не удержала — З ближе Раза к нулю (доля П %s), распад; "+
 			"конец не вписан (шаг 3 порядка автора), остановка.", act, who, d.p.Text('f', 8)), true}
 	}
@@ -769,6 +792,7 @@ type Sabit struct {
 	// Обмен в паре (8.62): load — нагрузка пары, лежащая сейчас на Пр; gave — отдано всего; актов: взял, отдал, отдавать
 	// было нечего; wasP — доля П до этого акта (куда пошёл перевес).
 	load, gave          *big.Float
+	moved               *big.Float // сколько перешло с оси П/З на ось Г/Пр (8.87), со знаком: материя +, зеркало −
 	// Круги и запись (8.74), для отчёта: сколько взятого у пары ушло соседям кругами; сколько круги взяли сверх лежащего (из своего Пр).
 	lent, over          *big.Float
 	takes, gives, idle  int
@@ -1000,9 +1024,11 @@ func noSwing(d Difference) bool { return paired(d) || nurse(d) }
 func ended(d Difference) bool {
 	switch {
 	case mirror(d):
-		return d.p.Cmp(raz) < 0
+		pp, _ := d.pz()
+		return pp.Cmp(raz) < 0
 	case matter(d):
-		return zero().Sub(whole, d.p).Cmp(raz) < 0
+		_, zz := d.pz()
+		return zz.Cmp(raz) < 0
 	}
 	return false
 }
@@ -1045,6 +1071,7 @@ func (s *Sabit) initLink() {
 	if s.push == nil {
 		s.push, s.field, s.load, s.gave = zero(), zero(), zero(), zero()
 		s.lent, s.over = zero(), zero()
+		s.moved = zero()
 	}
 }
 
@@ -1058,6 +1085,10 @@ func circled(d *Difference, gave *big.Float) {
 	}
 	s := d.sabit
 	s.initLink()
+	if mirror(*d) { // взятое зеркалом лежит на З, не на Пр (8.87): круги Пр его не уносят
+		s.over.Add(s.over, gave)
+		return
+	}
 	from := zero().Set(gave)
 	if s.load.Cmp(from) < 0 {
 		from.Set(s.load)
@@ -1070,6 +1101,11 @@ func circled(d *Difference, gave *big.Float) {
 // exchange — обмен в паре за этот акт (8.62–8.64). Возвращает, на сколько сдвинулся Пр, без знака: это шаг сабита по оси
 // Г/Пр, он же камень для кругов (`28`: камень — шаг). [Г] что камнем стал обмен — моё прочтение: другого своего шага по
 // этой оси у материи и зеркала нет, а круги от потомков «слабо, но не нулём» (A16). ok — обмен посчитан верно.
+//
+// Внутри пары (`29` 8.87, автор; пересмотр 8.24, 8.62): нагрузка сходит у материи с П на Пр — Г не тронута; у зеркала
+// сокращается Г, концентрируясь в З, — Пр не тронут (A32, A11). Прежде Г + Пр было целым, и оба занимали у Г в Пр.
+// Величины и правило «когда» — прежние, [Г] (ЗАДАЧА З). [Г] Свой камень Г/Пр даёт только материя: у зеркала Пр обменом
+// не движется, а круги этой оси несут Пр.
 func exchange(d *Difference) (stone *big.Float, ok bool) {
 	shift := func(p *big.Float) *big.Float { return zero().Sub(zero().Mul(num(2), p), whole) } // П − З
 	s := d.sabit
@@ -1080,25 +1116,35 @@ func exchange(d *Difference) (stone *big.Float, ok bool) {
 	var take bool
 	if matter(*d) {
 		// 8.64: насколько ближе к краю распада, чем к равенству, — и знак, и величина
-		over := zero().Sub(dev, zero().Sub(whole, dev))
+		over := zero().Sub(dev, zero().Sub(zero().Sub(whole, s.moved), dev)) // край — целое оси П/З сейчас (8.87)
 		take = over.Sign() > 0
 		part = zero().Mul(raz, zero().Abs(over))
 	} else {
 		take = s.wasP != nil && dev.Cmp(zero().Abs(shift(s.wasP))) > 0 // перевес вырос за этот акт
 	}
+	// pass — перенести x внутри пары: материя П → Пр, зеркало Г → З (x меньше ноля — обратно). В обоих случаях П − З
+	// уменьшается на x, значит p — на половину.
+	pass := func(x *big.Float) {
+		d.p = zero().Sub(d.p, zero().Quo(x, num(2)))
+		if mirror(*d) {
+			s.moved = zero().Sub(s.moved, x) // Г меньше, З больше; Пр не тронут
+			return
+		}
+		s.moved = zero().Add(s.moved, x) // П меньше, Пр больше; Г не тронута
+		d.face = zero().Add(d.face, x)
+		stone = part
+	}
 	switch {
 	case take:
-		d.face = zero().Add(d.face, part)
+		pass(part)
 		s.push.Add(s.push, part)
 		s.load.Add(s.load, part)
 		s.takes++
-		stone = part
 	case s.load.Cmp(part) > 0:
-		d.face = zero().Sub(d.face, part)
+		pass(zero().Neg(part))
 		s.gave.Add(s.gave, part)
 		s.load.Sub(s.load, part)
 		s.gives++
-		stone = part
 	default: // отдавать нечего или меньше шага — остаток остаётся (A01)
 		s.idle++
 	}
@@ -1240,11 +1286,11 @@ var registry = [mCount]mechanism{
 	mRecursion: {"рекурсия НАТ", "в каждом акте: новое звено, или накопление Пр в сабите на конце цепи, или в каждом потомке",
 		"`000.7`, `03`, `04`, A12, A13, `10` ш. 4, `00_СЧЁТ` ш. 3", "шаг 5; `28`; `29` 8.18, 8.20, 8.26, 8.84–8.85 (основа одна у всех " +
 		"трёх родов; было 8.47, 8.67)", "один уровень за акт; величина вклада — Раз от лика, каждым актом", true},
-	mPush: {"обмен в паре", "у материи — Раз от разности расстояний П до равенства и до края, у зеркала — Раз от |П − З| — Пр " +
-		"берёт или отдаёт; материя берёт, пока ближе к " +
+	mPush: {"обмен в паре", "внутри пары, сумма четырёх та же: материя — П ↔ Пр, Г не тронута; зеркало — Г ↔ З, Пр не тронут; величина у материи — " +
+		"Раз от разности расстояний П до равенства и до края, у зеркала — Раз от |П − З|; материя берёт, пока ближе к " +
 		"краю распада, чем к равенству, отдаёт — ближе к равенству; зеркало берёт, когда перевес в этом акте вырос, отдаёт — " +
 		"когда убыл; отдать можно только взятое и ещё лежащее: ушедшее кругами соседям вычтено; у пространства обмена нет",
-		"A04, A11, A19, A32, A35, `11` шаги 3–4, `08`", "`29` 8.24–8.25, 8.40, 8.42, 8.62, 8.64, 8.74", "граница у материи — середина коридора; величина у материи — разность расстояний; " +
+		"A04, A11, A19, A32, A35, `11` шаги 3–4, `08`", "`29` 8.24–8.25, 8.40, 8.42, 8.62, 8.64, 8.74, 8.87", "что сохраняется сумма четырёх — вывод из A19; граница у материи — середина коридора; величина у материи — разность расстояний; " +
 			"запись взятого; остаток меньше шага не отдаётся", true},
 	mField: {"ответ Поля", "один на всю Наву, от суммы П − З всех (в мере Навы); в мере каждого — Раз от |суммы|, до последнего " +
 		"потомка: к распаду — Г больше, к совпадению — Пр больше", "A13, A19, A20, A21, A37, `06`",
@@ -1746,6 +1792,14 @@ func (n *Nava) hold(act int) error {
 
 	// Конец вложенных (8.76): всё их — родителю. С последнего к первому, чтобы номера не сдвигались.
 	if len(gone) > 0 {
+		for _, i := range gone { // взятое в паре сперва возвращается своей паре (8.87): родителю идёт целое оси Г/Пр. [Г]
+			if s := n.kids[i].sabit; s.moved != nil {
+				if matter(n.kids[i]) {
+					n.kids[i].face = zero().Sub(n.kids[i].face, s.load)
+				}
+				s.moved = zero()
+			}
+		}
 		all, pr := n.place()
 		for g := len(gone) - 1; g >= 0; g-- {
 			i := gone[g]
@@ -2184,11 +2238,36 @@ func selfCheck() error {
 	if z.home().Cmp(z.baseP) >= 0 || z.baseP.Cmp(num(0.3)) != 0 {
 		return fmt.Errorf("место зеркала: след не сдвинул место или тронул основание")
 	}
-	if _, up := swingMirror(num(0.2), num(0.3)); !up {
+	if _, up := swingMirror(num(0.2), num(0.3), zero()); !up {
 		return fmt.Errorf("место зеркала: ниже места — не вверх")
 	}
-	if _, up := swingMirror(num(0.35), num(0.3)); up {
+	if _, up := swingMirror(num(0.35), num(0.3), zero()); up {
 		return fmt.Errorf("место зеркала: выше места — не вниз")
+	}
+	// Обмен внутри пары (8.87): у материи Г и З не тронуты, у зеркала — Пр и П; сумма четырёх та же. Проверка кода.
+	for _, kind := range []string{"материя", "зеркало"} {
+		d := Difference{face: num(0.2), p: num(0.9), sabit: &Sabit{kind: kind, wasP: num(0.6)}}
+		if kind == "зеркало" {
+			d.p, d.sabit.wasP = num(0.1), num(0.2)
+		}
+		four := func() [4]*big.Float { // Г, Пр, П, З
+			pp, zz := d.pz()
+			return [4]*big.Float{d.tension().center, zero().Set(d.face), pp, zz}
+		}
+		a := four()
+		exchange(&d)
+		b := four()
+		from, to, still := 2, 1, [2]int{0, 3} // материя: П → Пр
+		if kind == "зеркало" {
+			from, to, still = 0, 3, [2]int{1, 2} // зеркало: Г → З
+		}
+		gone, came := zero().Sub(a[from], b[from]), zero().Sub(b[to], a[to])
+		ok1, _ := near(gone, came)
+		ok2, _ := near(a[still[0]], b[still[0]])
+		ok3, _ := near(a[still[1]], b[still[1]])
+		if gone.Sign() <= 0 || !ok1 || !ok2 || !ok3 {
+			return fmt.Errorf("обмен в паре (%s): тронута чужая модальность или сумма четырёх не та", kind)
+		}
 	}
 	// Конец вложенного (8.76): ничего не прибавлено и не убавлено — ни место, ни Пр (A19). Проверка кода, не событие КГ.
 	t := &Nava{levels: []Difference{{face: num(0.2), p: num(0.5), scale: num(0.5)}},
@@ -2488,7 +2567,7 @@ func main() {
 			if s := k.sabit; i < 8 && s.load != nil && s.kind != "пространство" {
 				f, _ := k.face.Float64()
 				p, _ := k.p.Float64()
-				fmt.Printf("        обмен, потомок %d (%s): взято %s, отдано %s, ушло соседям %s (сверх лежащего %s), лежит на Пр %s; актов — взял %d, отдал %d, нечего отдать %d; "+
+				fmt.Printf("        обмен, потомок %d (%s): взято %s, отдано %s, ушло соседям %s (сверх лежащего %s), взятого лежит (материя — на Пр, зеркало — на З) %s; актов — взял %d, отдал %d, нечего отдать %d; "+
 					"разворотов %d, обходов %d; Пр %.6f, П %.6f.\n", i, s.kind, s.push.Text('g', 5), s.gave.Text('g', 5),
 					s.lent.Text('g', 5), s.over.Text('g', 5), s.load.Text('g', 5),
 					s.takes, s.gives, s.idle, s.mTurns, s.rounds, f, p)
@@ -2500,6 +2579,9 @@ func main() {
 				fmt.Printf("        откуда Пр, потомок %d (%s): начальный Раз %s; своё %s; у пары (взято − отдано) %s; кругами (пришло − ушло) %s; "+
 					"ответ Поля %s; всего %s. Обходов %d за %d актов.\n", i, s.kind, raz.Text('g', 4), s.own.Text('f', 5),
 					zero().Sub(s.push, s.gave).Text('f', 5), s.circles().Text('f', 5), s.field.Text('f', 5), k.face.Text('f', 5), s.rounds, lived-s.born)
+				pp, zz := k.pz()
+				fmt.Printf("          четыре (8.87): Г %s, Пр %s, П %s, З %s; у материи взятое — с П на Пр, у зеркала — с Г на З.\n",
+					k.tension().center.Text('f', 5), k.face.Text('f', 5), pp.Text('f', 5), zz.Text('f', 5))
 			}
 		}
 		for i, k := range n.kids { // место зеркала (8.78); при многих потомках — первые восемь

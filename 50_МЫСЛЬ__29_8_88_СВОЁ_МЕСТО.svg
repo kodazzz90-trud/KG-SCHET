@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fffdf7"/>
+<text x="600" y="80" font-size="50" font-weight="bold" text-anchor="middle" fill="#33404f">вернулась на своё место</text>
+<line x1="600" y1="125" x2="600" y2="860" stroke="#ccc" stroke-width="4" stroke-dasharray="14 12"/>
+<text x="300" y="180" font-size="44" font-weight="bold" text-anchor="middle" fill="#b5391f">сейчас</text>
+<text x="900" y="180" font-size="44" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+<g id="a"><line x1="80" y1="560" x2="520" y2="560" stroke="#33404f" stroke-width="10" stroke-linecap="round"/>
+<path d="M150,515 C190,250 430,250 450,410 C460,500 330,500 215,520" fill="none" stroke="#2f5f94" stroke-width="12" stroke-linecap="round"/>
+<path d="M215,520 l38,-26 M215,520 l42,12" stroke="#2f5f94" stroke-width="12" stroke-linecap="round" fill="none"/>
+<circle cx="150" cy="555" r="38" fill="#e08a1e"/></g>
+<use href="#a" x="600"/>
+<g fill="#fff" stroke="#33404f" stroke-width="9"><path d="M200,650 V780 H400 V650"/><path d="M800,650 V780 H1000 V650"/></g>
+<rect x="205" y="685" width="190" height="90" fill="#b5391f"/>
+<g font-size="38" text-anchor="middle" fill="#33404f"><text x="300" y="845">долг остался</text><text x="900" y="845">долг возвращён</text></g>
+</svg>
