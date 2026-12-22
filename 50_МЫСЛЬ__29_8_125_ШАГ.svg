@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fffdf7"/>
+<text x="600" y="70" font-size="46" font-weight="bold" text-anchor="middle" fill="#33404f">мать шагнула — шагают все</text>
+<path d="M110,130 V770" stroke="#33404f" stroke-width="9"/><path d="M1090,130 V770" stroke="#33404f" stroke-width="9"/>
+<text x="110" y="820" font-size="34" font-weight="bold" text-anchor="middle" fill="#33404f">П = З</text>
+<text x="1080" y="820" font-size="34" font-weight="bold" text-anchor="middle" fill="#33404f">край</text>
+<circle cx="450" cy="240" r="85" fill="#f3d3b0" stroke="#c06a1a" stroke-width="7"/><text x="450" y="252" font-size="34" font-weight="bold" text-anchor="middle" fill="#a3540d">мать</text>
+<path d="M550,240 H705" stroke="#c06a1a" stroke-width="16"/><path d="M700,205 L755,240 L700,275 Z" fill="#c06a1a"/>
+<circle cx="250" cy="450" r="50" fill="#c06a1a"/>
+<path d="M312,450 H535" stroke="#c06a1a" stroke-width="16"/><path d="M530,415 L585,450 L530,485 Z" fill="#c06a1a"/>
+<text x="610" y="462" font-size="34" fill="#33404f">ближнее — шаг больше</text>
+<circle cx="700" cy="640" r="50" fill="#c06a1a"/>
+<path d="M762,640 H805" stroke="#c06a1a" stroke-width="16"/><path d="M800,605 L855,640 L800,675 Z" fill="#c06a1a"/>
+<text x="640" y="652" font-size="34" text-anchor="end" fill="#33404f">дальнее — меньше</text>
+<text x="600" y="872" font-size="34" font-weight="bold" text-anchor="middle" fill="#2c7a4b">а потом каждое — ещё и свой шаг</text>
+</svg>
