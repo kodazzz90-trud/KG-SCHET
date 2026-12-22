@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="800" fill="#fff"/>
+<defs>
+<marker id="r" markerUnits="userSpaceOnUse" markerWidth="56" markerHeight="56" refX="28" refY="28" orient="auto"><path d="M0,0 L56,28 L0,56 z" fill="#d6453d"/></marker>
+<marker id="b" markerUnits="userSpaceOnUse" markerWidth="56" markerHeight="56" refX="28" refY="28" orient="auto"><path d="M0,0 L56,28 L0,56 z" fill="#3b6fd6"/></marker>
+</defs>
+<rect x="150" y="110" width="450" height="520" fill="#3b6fd6" fill-opacity="0.10"/>
+<rect x="600" y="110" width="450" height="520" fill="#d6453d" fill-opacity="0.10"/>
+<line x1="600" y1="110" x2="600" y2="630" stroke="#777" stroke-width="6" stroke-dasharray="16 10"/>
+<line x1="150" y1="110" x2="150" y2="630" stroke="#2a9d3a" stroke-width="12"/>
+<line x1="1050" y1="110" x2="1050" y2="630" stroke="#111" stroke-width="12"/>
+<path d="M600,570 A330,200 0 0 1 600,170" fill="none"/>
+<path d="M600,570 A330,200 0 0 0 930,370" fill="none" stroke="#d6453d" stroke-width="16" marker-end="url(#r)"/>
+<path d="M930,370 A330,200 0 0 0 600,170" fill="none" stroke="#d6453d" stroke-width="16"/>
+<path d="M600,170 A330,200 0 0 0 270,370" fill="none" stroke="#3b6fd6" stroke-width="16" marker-end="url(#b)"/>
+<path d="M270,370 A330,200 0 0 0 600,570" fill="none" stroke="#3b6fd6" stroke-width="16"/>
+<text x="435" y="360" font-size="46" font-weight="bold" text-anchor="middle" fill="#3b6fd6">Пр</text>
+<text x="435" y="415" font-size="46" font-weight="bold" text-anchor="middle" fill="#3b6fd6">отдаёт</text>
+<text x="755" y="360" font-size="46" font-weight="bold" text-anchor="middle" fill="#d6453d">Пр</text>
+<text x="755" y="415" font-size="46" font-weight="bold" text-anchor="middle" fill="#d6453d">берёт</text>
+<text x="375" y="80" font-size="40" text-anchor="middle" fill="#3b6fd6">ближе к равенству</text>
+<text x="825" y="80" font-size="40" text-anchor="middle" fill="#d6453d">ближе к краю</text>
+<text x="150" y="685" font-size="40" font-weight="bold" text-anchor="middle" fill="#2a9d3a">П = З</text>
+<text x="1050" y="685" font-size="40" font-weight="bold" text-anchor="middle" fill="#111">край</text>
+<text x="600" y="750" font-size="44" font-weight="bold" text-anchor="middle" fill="#222">материя: П туда и обратно — круг</text>
+</svg>
