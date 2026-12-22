@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fbfaf6"/>
+<line x1="680" y1="50" x2="680" y2="850" stroke="#c9c4b5" stroke-width="3"/>
+<text x="330" y="120" font-size="54" font-weight="bold" text-anchor="middle" fill="#8a3b2a">сейчас</text>
+<text x="940" y="120" font-size="54" font-weight="bold" text-anchor="middle" fill="#2c5f86">предлагаю</text>
+<circle cx="210" cy="400" r="175" fill="#c9a66b" stroke="#6d5426" stroke-width="6"/>
+<text x="210" y="395" font-size="40" text-anchor="middle" fill="#3a2c10">основание</text>
+<text x="210" y="448" font-size="40" font-weight="bold" text-anchor="middle" fill="#3a2c10">целиком</text>
+<text x="422" y="425" font-size="72" font-weight="bold" text-anchor="middle" fill="#8a3b2a">+</text>
+<path d="M465 225 A175 175 0 0 1 465 575 Z" fill="#6fa3c7" stroke="#2c5f86" stroke-width="6"/>
+<g fill="#ffffff"><circle cx="505" cy="320" r="13"/><circle cx="565" cy="370" r="13"/><circle cx="515" cy="410" r="13"/><circle cx="570" cy="450" r="13"/><circle cx="505" cy="495" r="13"/></g>
+<text x="545" y="635" font-size="38" text-anchor="middle" fill="#2c5f86">различия</text>
+<text x="330" y="780" font-size="48" font-weight="bold" text-anchor="middle" fill="#8a3b2a">больше целого</text>
+<path d="M940 225 A175 175 0 0 0 940 575 Z" fill="#c9a66b" stroke="#6d5426" stroke-width="6"/>
+<path d="M940 225 A175 175 0 0 1 940 575 Z" fill="#6fa3c7" stroke="#2c5f86" stroke-width="6"/>
+<g fill="#ffffff"><circle cx="985" cy="320" r="13"/><circle cx="1045" cy="370" r="13"/><circle cx="995" cy="410" r="13"/><circle cx="1050" cy="450" r="13"/><circle cx="985" cy="495" r="13"/></g>
+<text x="852" y="424" font-size="68" font-weight="bold" text-anchor="middle" fill="#3a2c10">Г</text>
+<text x="820" y="635" font-size="38" text-anchor="middle" fill="#6d5426">основание</text>
+<text x="1065" y="635" font-size="38" text-anchor="middle" fill="#2c5f86">различия</text>
+<text x="940" y="780" font-size="48" font-weight="bold" text-anchor="middle" fill="#2c5f86">ровно целое</text>
+</svg>
