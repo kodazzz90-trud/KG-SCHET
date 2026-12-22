@@ -106,6 +106,7 @@ type Nava struct {
 	kids    []Difference
 	kidSize []*big.Float
 	partsAt []string // для отчёта: при каждой инверсии носителя — сколько состояний и сколько частей (8.54)
+	endedAt []string // для отчёта: конец каждого вложенного (8.76)
 	invs    int // инверсий всего (порядок A23)
 	// Ответ Поля (8.25), для отчёта: актов, когда сумма смещений П − З Навы была к распаду / к совпадению.
 	toDecay, toCoin int
@@ -937,6 +938,52 @@ func paired(d Difference) bool { return matter(d) || mirror(d) }
 // пространства своего шага по Г/Пр нет вовсе, нет и своего круга Пр; его Пр меняют только круги и Поле.
 func noSwing(d Difference) bool { return paired(d) || nurse(d) }
 
+// ended — потомок не удержал форму своего рода (8.34, 8.45, 8.49): П/З ближе Раза к своему краю — материя распалась (З → 0),
+// зеркало схлопнулось (П → 0). Это конец, а не инверсия. [Г] мера «ближе Раза — неотличим от края» — как у формы рода.
+func ended(d Difference) bool {
+	switch {
+	case mirror(d):
+		return d.p.Cmp(raz) < 0
+	case matter(d):
+		return zero().Sub(whole, d.p).Cmp(raz) < 0
+	}
+	return false
+}
+
+// absorb — конец вложенного i (`29` 8.31–8.34, 8.76, автор: «Да»): всё его уходит родителю, каждое в своё — Пр в Пр
+// (A29 сл. 3), Г в Г (A19: удержание не исчезает; автор, 8.22: «всё их уходит в Наву обратно»). Место родителя растёт
+// ровно на место кончившегося; мера родителя стала больше — его прежние записи и величины остальных вложенных
+// переведены в новую меру. [Г] П/З кончившегося отдельно не переносится: в КГ об этом ничего не сказано.
+func (n *Nava) absorb(i int) {
+	d := &n.levels[len(n.levels)-1]
+	size := n.kidSize[i]
+	now := zero().Add(whole, size) // место родителя вместе с принятым, в прежней мере
+	d.face = zero().Add(d.face, zero().Mul(n.kids[i].face, size))
+	d.face.Quo(d.face, now)
+	d.scale = zero().Mul(scaleOf(*d), now)
+	if d.sabit != nil {
+		for j, f := range d.sabit.faces {
+			d.sabit.faces[j] = zero().Quo(f, now)
+		}
+	}
+	n.kids = append(n.kids[:i:i], n.kids[i+1:]...)
+	n.kidSize = append(n.kidSize[:i:i], n.kidSize[i+1:]...)
+	for j := range n.kidSize {
+		n.kidSize[j] = zero().Quo(n.kidSize[j], now)
+	}
+}
+
+// place — всё место родителя с вложенными и весь Пр в нём, в мере лика звена над ним (для проверки A19).
+func (n *Nava) place() (all, pr *big.Float) {
+	d := n.levels[len(n.levels)-1]
+	all, pr = zero().Set(whole), zero().Set(d.face)
+	for i := range n.kids {
+		all.Add(all, n.kidSize[i])
+		pr.Add(pr, zero().Mul(n.kids[i].face, n.kidSize[i]))
+	}
+	return all.Mul(all, scaleOf(d)), pr.Mul(pr, scaleOf(d))
+}
+
 func (s *Sabit) initLink() {
 	if s.push == nil {
 		s.push, s.field, s.load, s.gave = zero(), zero(), zero(), zero()
@@ -1106,6 +1153,7 @@ const (
 	mParts              // части неоднородности — различимые участки, не такты
 	mKidKind            // род потомка при рождении — по его П/З: ближе Раза к равенству — пространство
 	mSpace              // форма пространства с вложенными — своё качание гаснет
+	mEnd                // конец вложенного — всё его уходит родителю
 	mCount
 )
 
@@ -1167,6 +1215,9 @@ var registry = [mCount]mechanism{
 	mKidKind: {"род потомка — по его П/З при рождении", "при инверсии носителя: |ΔП| потомка меньше Раза — неотличим от равенства " +
 		"П = З, он пространство; дальше Раза — материя (П > З) или зеркало (П < З); второй путь рождения пространства рядом с 8.17",
 		"A28, A29, A33, `11` шаг 4", "`29` 8.60", "мера «ближе Раза — неотличим от равенства»", false},
+	mEnd: {"конец вложенного", "не удержал форму рода (П/З ближе Раза к своему краю): материя распалась, зеркало схлопнулось — его Пр уходит в Пр родителя, " +
+		"его Г — в Г родителя; место родителя растёт на его место", "A03, A19, A29 сл. 3, `06`, `11`", "`29` 8.22, 8.31–8.34, 8.76",
+		"мера «ближе Раза к краю»; П/З кончившегося не переносится; что Г идёт в Г — слов в КГ нет", false},
 	mSpace: {"форма пространства — своё качание гаснет", "у пространства, которое уже родило, своего толчка по П/З нет: Поле " +
 		"возвращает к равенству на Раз от отхода, не доходя; по Г/Пр своего шага нет вовсе — Пр от вложенных копится; пока не родило — качается само, шагом 6",
 		"A29, A30, `10` шаг 4, `11` шаг 6, A19, A01", "`29` 8.43, 8.70, 8.72", "граница «до / после рождения вложенных»; мера гашения — " +
@@ -1204,7 +1255,7 @@ var influences = [iCount]influence{
 	iShift: {"П − З потомков — в сумме, на которую отвечает Поле; ответ — всем, родителю тоже", "A04, A21, A37, `11` шаги 2, 6",
 		true, "ΔП потомка — от равенства, фона носителя (`11` шаг 2, 8.52)"},
 	iUp: {"Пр вложенных уходит вверх и копится в родителе (когда вложенные схлопываются / распадаются)",
-		"A29 следствие 3, A30, A03, A19", false, "не вписано: Пр своей рекурсии остаётся в потомке"},
+		"A29 следствие 3, A30, A03, A19", true, "событие, не каждый акт: при конце вложенного — его Пр в Пр, Г в Г (8.76)"},
 	iSelf: {"пространство само не расширяется и не сжимается — только через вложенных", "A29, A32", true,
 		"после рождения вложенных: по П/З своё качание гаснет (8.70), по Г/Пр своего шага нет (8.72)"},
 	iKind:    {"род потомка держит родителя (зеркало — от растворения)", "A38", false, "не вписано"},
@@ -1328,7 +1379,11 @@ func (n *Nava) live(act int) error {
 	mid := stop && e.mid // остановка формы рода посреди акта: влияния после неё не шли
 	if n.checking && hadKids && !mid && (err == nil || stop) {
 		for i, f := range influences {
-			if f.inCode && (!n.felt[i] || n.unfelt[i]) {
+			if n.unfelt[iUp] {
+				return fmt.Errorf("проверка по КГ38 — Пр и Г кончившегося вложенного до родителя не дошли (акт %d; A19, A29)", act)
+			}
+			// iUp — событие (конец вложенного), а не каждый акт (8.76)
+			if f.inCode && i != iUp && (!n.felt[i] || n.unfelt[i]) {
 				return fmt.Errorf("проверка по КГ38 — влияние потомков на родителя «%s» в акте %d не дошло (опора: %s)", f.name, act, f.kg)
 			}
 		}
@@ -1573,6 +1628,7 @@ func (n *Nava) hold(act int) error {
 	if err := n.circlesCheck(mCircles, gotF, gaveF, kgotF, kgaveF); err != nil {
 		return err
 	}
+	var gone []int // вложенные, кончившиеся в этом акте
 	for i := range n.kids {
 		d := &n.kids[i]
 		d.face = zero().Add(d.face, zero().Sub(kgotF[i], kgaveF[i]))
@@ -1580,6 +1636,10 @@ func (n *Nava) hold(act int) error {
 		d.noteSide()
 		d.sabit.got.Add(d.sabit.got, kgotF[i])
 		d.sabit.notePZ(d.p)
+		if ended(*d) {
+			gone = append(gone, i) // форму не удержал — кончился (8.34); уйдёт родителю ниже, когда круги дойдут до всех
+			continue
+		}
 		if err := heldMatter(*d, act, fmt.Sprintf("потомок %d", i)); err != nil {
 			return err
 		}
@@ -1600,6 +1660,29 @@ func (n *Nava) hold(act int) error {
 			s.got.Add(s.got, gotF[k])
 			s.notePZ(n.levels[k].p)
 			s.states = append(s.states, zero().Set(n.levels[k].p)) // часть режима (8.15)
+		}
+	}
+
+	// Конец вложенных (8.76): всё их — родителю. С последнего к первому, чтобы номера не сдвигались.
+	if len(gone) > 0 {
+		all, pr := n.place()
+		for g := len(gone) - 1; g >= 0; g-- {
+			i := gone[g]
+			n.endedAt = append(n.endedAt, fmt.Sprintf("акт %d: %s, доля П %s, Пр %s", act, n.kids[i].sabit.kind,
+				n.kids[i].p.Text('f', 6), n.kids[i].face.Text('f', 6)))
+			n.absorb(i)
+			kwas = append(kwas[:i:i], kwas[i+1:]...)
+		}
+		nk = len(n.kids)
+		all2, pr2 := n.place()
+		okAll, _ := near(all, all2)
+		okPr, _ := near(pr, pr2)
+		n.feel(iUp, okAll && okPr)
+		if err := n.mark(mEnd, okAll && okPr, "акт %d: место или Пр до и после конца вложенного не равны (A19)", act); err != nil {
+			return err
+		}
+		if nk == 0 {
+			return errNext{fmt.Sprintf("акт %d: у пространства кончились все вложенные — застывание (8.36, 8.70) не вписано, остановка.", act), true}
 		}
 	}
 
@@ -1980,6 +2063,18 @@ func selfCheck() error {
 	if !past(Difference{face: num(0.5)}) || past(Difference{face: num(0.49)}) {
 		return fmt.Errorf("порог распознан неверно")
 	}
+	// Конец вложенного (8.76): ничего не прибавлено и не убавлено — ни место, ни Пр (A19). Проверка кода, не событие КГ.
+	t := &Nava{levels: []Difference{{face: num(0.2), p: num(0.5), scale: num(0.5)}},
+		kids: []Difference{{face: num(0.3), p: num(0.9)}, {face: num(0.4), p: num(0.1)}}, kidSize: []*big.Float{num(0.75), num(0.25)}}
+	all, pr := t.place()
+	t.absorb(0)
+	all2, pr2 := t.place()
+	if a, _ := near(all, all2); !a || len(t.kids) != 1 {
+		return fmt.Errorf("конец вложенного: место не сохранилось")
+	}
+	if b, _ := near(pr, pr2); !b {
+		return fmt.Errorf("конец вложенного: Пр не сохранился")
+	}
 	return nil
 }
 
@@ -2225,6 +2320,9 @@ func main() {
 				fmt.Printf("        потомок %d — пространство (8.60): ΔП при рождении %+.3f Раза, сейчас %+.3f, за жизнь от %+.3f до %+.3f; "+
 					"был по обе стороны равенства: %v; лик (Пр) %.6f.\n", i, b, e, (2*s.pMin-1)/rf, (2*s.pMax-1)/rf, k.above && k.below, lf)
 			}
+		}
+		for _, s := range n.endedAt {
+			fmt.Printf("        конец вложенного (8.76): %s.\n", s)
 		}
 		// Форма материи (8.45): развороты и обходы — что ядро сделало само при вписанном правиле.
 		mats, rounds, turns, maxR := 0, 0, 0, 0
