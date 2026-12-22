@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<path d="M600,560 L500,800 H700 Z" fill="#d9d2c0" stroke="#33404f" stroke-width="9"/>
+<g transform="rotate(-9 600 555)">
+<rect x="110" y="540" width="980" height="30" rx="12" fill="#33404f"/>
+<g stroke="#33404f" stroke-width="6"><circle cx="190" cy="478" r="58" fill="#d6694b"/><circle cx="312" cy="482" r="54" fill="#e58a70"/><circle cx="426" cy="490" r="46" fill="#eab6a4"/>
+<circle cx="905" cy="482" r="54" fill="#8db3d9"/><circle cx="1015" cy="486" r="50" fill="#5d8fc0"/></g>
+</g>
+<circle cx="765" cy="175" r="58" fill="#e0a13a" stroke="#33404f" stroke-width="7"/>
+<path d="M765,250 V385 M730,348 L765,388 L800,348" fill="none" stroke="#2c7a3d" stroke-width="15"/>
+<text x="680" y="190" font-size="50" font-weight="bold" text-anchor="end" fill="#2c7a3d">новое</text>
+<text x="200" y="900" font-size="54" font-weight="bold" text-anchor="middle" fill="#b5391f">П</text>
+<text x="1000" y="900" font-size="54" font-weight="bold" text-anchor="middle" fill="#2f5d8a">З</text>
+<text x="600" y="900" font-size="44" text-anchor="middle" fill="#33404f">целое</text>
+</svg>
