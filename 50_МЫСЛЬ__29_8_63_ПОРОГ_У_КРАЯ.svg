@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="800" fill="#fff"/>
+<rect x="80" y="110" width="350" height="500" fill="#3b6fd6" fill-opacity="0.10"/>
+<rect x="430" y="110" width="350" height="500" fill="#d6453d" fill-opacity="0.10"/>
+<line x1="80" y1="110" x2="80" y2="610" stroke="#2a9d3a" stroke-width="12"/>
+<line x1="780" y1="110" x2="780" y2="610" stroke="#111" stroke-width="12"/>
+<path d="M700,360 A270,190 0 0 0 430,170 A270,190 0 0 0 160,360 A270,190 0 0 0 430,550" fill="none" stroke="#aaa" stroke-width="10" stroke-dasharray="6 22" stroke-linecap="round"/>
+<path d="M430,550 A270,190 0 0 0 700,360" fill="none" stroke="#d6453d" stroke-width="20"/>
+<circle cx="430" cy="550" r="18" fill="#d6453d"/>
+<circle cx="700" cy="360" r="46" fill="#d6453d"/>
+<text x="700" y="376" font-size="44" font-weight="bold" text-anchor="middle" fill="#fff">П</text>
+<text x="400" y="350" font-size="44" font-weight="bold" text-anchor="middle" fill="#888">круга</text>
+<text x="400" y="405" font-size="44" font-weight="bold" text-anchor="middle" fill="#888">нет</text>
+<text x="100" y="670" font-size="42" font-weight="bold" text-anchor="middle" fill="#2a9d3a">П = З</text>
+<text x="780" y="670" font-size="42" font-weight="bold" text-anchor="middle" fill="#111">край</text>
+<rect x="930" y="180" width="150" height="430" fill="#d6453d"/>
+<rect x="930" y="110" width="150" height="500" fill="none" stroke="#333" stroke-width="7"/>
+<line x1="890" y1="180" x2="1120" y2="180" stroke="#111" stroke-width="10"/>
+<text x="1005" y="85" font-size="42" font-weight="bold" text-anchor="middle" fill="#111">порог</text>
+<text x="1005" y="420" font-size="60" font-weight="bold" text-anchor="middle" fill="#fff">Пр</text>
+<text x="1005" y="670" font-size="42" font-weight="bold" text-anchor="middle" fill="#d6453d">уже полон</text>
+<text x="600" y="755" font-size="44" font-weight="bold" text-anchor="middle" fill="#222">П дошла до края — Пр дошёл до порога</text>
+</svg>
