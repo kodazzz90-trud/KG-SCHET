@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fff"/>
+<defs><marker id="r" markerUnits="userSpaceOnUse" markerWidth="34" markerHeight="34" refX="28" refY="17" orient="auto"><path d="M0,0 L34,17 L0,34 z" fill="#d6453d"/></marker><marker id="g" markerUnits="userSpaceOnUse" markerWidth="34" markerHeight="34" refX="28" refY="17" orient="auto"><path d="M0,0 L34,17 L0,34 z" fill="#2a9d3a"/></marker></defs>
+<text x="40" y="62" font-size="42" font-weight="bold" fill="#222">носитель — пространство</text>
+<line x1="60" y1="190" x2="1140" y2="190" stroke="#aaa" stroke-width="10" stroke-linecap="round"/>
+<line x1="300" y1="110" x2="300" y2="270" stroke="#2a9d3a" stroke-width="12"/>
+<text x="300" y="320" font-size="38" font-weight="bold" text-anchor="middle" fill="#2a9d3a">фон: П = З</text>
+<circle cx="215" cy="190" r="15" fill="#3b6fd6"/>
+<circle cx="245" cy="190" r="15" fill="#3b6fd6"/>
+<circle cx="272" cy="190" r="15" fill="#3b6fd6"/>
+<circle cx="328" cy="190" r="15" fill="#d6453d"/>
+<circle cx="355" cy="190" r="15" fill="#d6453d"/>
+<circle cx="385" cy="190" r="15" fill="#d6453d"/>
+<text x="440" y="150" font-size="38" fill="#444">качается вокруг фона</text>
+<line x1="40" y1="375" x2="1160" y2="375" stroke="#bbb" stroke-width="4"/>
+<text x="40" y="440" font-size="42" font-weight="bold" fill="#222">носитель — его потомок (материя)</text>
+<line x1="60" y1="640" x2="1140" y2="640" stroke="#aaa" stroke-width="10" stroke-linecap="round"/>
+<line x1="300" y1="560" x2="300" y2="720" stroke="#999" stroke-width="12" stroke-dasharray="16 10"/>
+<text x="300" y="770" font-size="36" font-weight="bold" text-anchor="middle" fill="#777">П = З</text>
+<rect x="745" y="595" width="320" height="90" rx="40" fill="#d6453d" fill-opacity="0.15" stroke="#d6453d" stroke-width="5"/>
+<circle cx="785" cy="640" r="15" fill="#d6453d"/>
+<circle cx="830" cy="640" r="15" fill="#d6453d"/>
+<circle cx="880" cy="640" r="15" fill="#d6453d"/>
+<circle cx="925" cy="640" r="15" fill="#d6453d"/>
+<circle cx="975" cy="640" r="15" fill="#d6453d"/>
+<circle cx="1025" cy="640" r="15" fill="#d6453d"/>
+<path d="M308,560 Q560,440 800,582" fill="none" stroke="#d6453d" stroke-width="8" marker-end="url(#r)"/>
+<text x="520" y="605" font-size="38" font-weight="bold" text-anchor="middle" fill="#d6453d">сейчас: отсюда</text>
+<path d="M905,790 L905,700" fill="none" stroke="#2a9d3a" stroke-width="12" marker-end="url(#g)"/>
+<text x="845" y="840" font-size="38" font-weight="bold" text-anchor="middle" fill="#2a9d3a">от своего основания?</text>
+</svg>
