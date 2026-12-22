@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="100" font-size="50" font-weight="bold" text-anchor="middle" fill="#8a8f96">сейчас</text>
+<text x="900" y="100" font-size="50" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+<line x1="600" y1="60" x2="600" y2="940" stroke="#d9d2c0" stroke-width="6"/>
+<circle cx="300" cy="430" r="190" fill="none" stroke="#c9ccd1" stroke-width="9" stroke-dasharray="22 16"/>
+<circle cx="300" cy="550" r="190" fill="#eef0f2" stroke="#33404f" stroke-width="12"/>
+<path d="M300,690 V410 M250,465 L300,408 L350,465 M250,635 L300,692 L350,635" fill="none" stroke="#b5391f" stroke-width="20"/>
+<text x="300" y="860" font-size="44" text-anchor="middle" fill="#33404f">качается само</text>
+<circle cx="900" cy="490" r="240" fill="#f1f6ef" stroke="#33404f" stroke-width="12"/>
+<g stroke="#33404f" stroke-width="6"><circle cx="820" cy="390" r="46" fill="#d6694b"/><circle cx="965" cy="365" r="36" fill="#e58a70"/><circle cx="990" cy="590" r="48" fill="#5d8fc0"/><circle cx="835" cy="610" r="38" fill="#8db3d9"/><circle cx="905" cy="490" r="24" fill="#e6e2d6"/></g>
+<g fill="none" stroke="#b5391f" stroke-width="10"><path d="M745,400 V335 M725,358 L745,333 L765,358"/><path d="M1035,390 V330 M1015,353 L1035,328 L1055,353"/></g>
+<g fill="none" stroke="#2f5d8a" stroke-width="10"><path d="M1072,560 V625 M1052,602 L1072,627 L1092,602"/><path d="M760,570 V630 M740,607 L760,632 L780,607"/></g>
+<text x="900" y="860" font-size="44" text-anchor="middle" fill="#33404f">движется только</text>
+<text x="900" y="915" font-size="44" text-anchor="middle" fill="#33404f">то, что внутри</text>
+</svg>
