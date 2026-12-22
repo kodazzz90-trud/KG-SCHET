@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="90" font-size="48" font-weight="bold" text-anchor="middle" fill="#b5391f">от остатка</text>
+<text x="900" y="90" font-size="48" font-weight="bold" text-anchor="middle" fill="#2c7a3d">от всей глубины</text>
+<line x1="600" y1="50" x2="600" y2="950" stroke="#d9d2c0" stroke-width="6"/>
+<g>
+<rect x="180" y="150" width="240" height="250" fill="#b9d3ea"/><rect x="180" y="400" width="240" height="380" fill="#3f6fa3"/>
+<rect x="780" y="150" width="240" height="250" fill="#b9d3ea"/><rect x="780" y="400" width="240" height="380" fill="#3f6fa3"/>
+<rect x="180" y="742" width="240" height="38" fill="#e08a3a"/>
+<rect x="780" y="717" width="240" height="63" fill="#e08a3a"/>
+</g>
+<g fill="none" stroke="#33404f" stroke-width="8"><rect x="180" y="150" width="240" height="630"/><rect x="780" y="150" width="240" height="630"/><path d="M180,400 H420 M780,400 H1020" stroke-dasharray="18 12"/></g>
+<g font-size="42" text-anchor="middle"><text x="300" y="265" fill="#33404f">ушло</text><text x="300" y="315" fill="#33404f">в З</text><text x="300" y="580" fill="#fff" font-size="64" font-weight="bold">Г</text>
+<text x="900" y="265" fill="#33404f">ушло</text><text x="900" y="315" fill="#33404f">в З</text><text x="900" y="580" fill="#fff" font-size="64" font-weight="bold">Г</text></g>
+<path d="M150,404 H110 V776 H150" fill="none" stroke="#b5391f" stroke-width="14"/>
+<path d="M750,154 H710 V776 H750" fill="none" stroke="#2c7a3d" stroke-width="14"/>
+<text x="300" y="860" font-size="44" text-anchor="middle" fill="#c06a1a">новое меньше</text>
+<text x="900" y="860" font-size="44" text-anchor="middle" fill="#c06a1a">новое больше</text>
+<text x="900" y="930" font-size="40" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+</svg>
