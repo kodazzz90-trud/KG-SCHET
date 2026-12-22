@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fffdf7"/>
+<text x="230" y="90" font-size="46" font-weight="bold" text-anchor="middle" fill="#33404f">родитель</text>
+<text x="640" y="90" font-size="46" font-weight="bold" text-anchor="middle" fill="#2c7a3d">как есть</text>
+<text x="1000" y="90" font-size="46" font-weight="bold" text-anchor="middle" fill="#b5391f">доля</text>
+<line x1="40" y1="450" x2="1160" y2="450" stroke="#33404f" stroke-width="6"/>
+<g fill="#c06a1a"><rect x="70" y="210" width="90" height="237"/><rect x="185" y="300" width="75" height="147"/><rect x="285" y="390" width="60" height="57"/></g>
+<g fill="#2f6fa8"><rect x="125" y="453" width="90" height="237"/><rect x="235" y="453" width="75" height="147"/><rect x="335" y="453" width="60" height="57"/></g>
+<path d="M430,300 H520" stroke="#33404f" stroke-width="10"/><path d="M510,275 L550,300 L510,325 Z" fill="#33404f"/>
+<path d="M430,600 H520" stroke="#33404f" stroke-width="10"/><path d="M510,575 L550,600 L510,625 Z" fill="#33404f"/>
+<rect x="570" y="287" width="140" height="160" fill="#c06a1a"/><rect x="570" y="453" width="140" height="160" fill="#2f6fa8"/>
+<g opacity="0.45"><rect x="930" y="190" width="140" height="257" fill="#c06a1a"/><rect x="930" y="453" width="140" height="257" fill="#2f6fa8"/></g>
+<text x="230" y="790" font-size="36" text-anchor="middle" fill="#33404f">его различия</text>
+<text x="640" y="790" font-size="36" text-anchor="middle" fill="#2c7a3d">сколько лишнего</text>
+<text x="640" y="835" font-size="36" text-anchor="middle" fill="#2c7a3d">внутри — 0,31</text>
+<text x="1000" y="790" font-size="36" text-anchor="middle" fill="#b5391f">часть общего —</text>
+<text x="1000" y="835" font-size="36" text-anchor="middle" fill="#b5391f">½</text>
+<text x="1100" y="430" font-size="34" fill="#33404f">П=З</text>
+</svg>
