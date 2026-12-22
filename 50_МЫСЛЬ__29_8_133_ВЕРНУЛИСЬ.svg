@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fbfaf6"/>
+<text x="600" y="58" font-size="40" font-weight="bold" text-anchor="middle" fill="#222">Вложенный кончился</text>
+<circle cx="600" cy="235" r="145" fill="#fbe3d3" stroke="#c4551f" stroke-width="9" stroke-dasharray="58 26"/>
+<g fill="#c4551f"><circle cx="545" cy="160" r="17"/><circle cx="640" cy="195" r="28"/><circle cx="560" cy="255" r="22"/><circle cx="650" cy="310" r="13"/></g>
+<g stroke="#777" stroke-width="10" fill="none" stroke-linecap="round"><path d="M480 360 L385 425 m2 -28 l-2 28 l29 -2"/><path d="M720 360 L815 425 m-2 -28 l2 28 l-29 -2"/></g>
+<circle cx="300" cy="620" r="195" fill="#dcebf7" stroke="#2a6ca8" stroke-width="9"/>
+<circle cx="900" cy="620" r="195" fill="#dcebf7" stroke="#2a6ca8" stroke-width="9"/>
+<g fill="#2a6ca8" opacity=".55"><circle cx="175" cy="600" r="20"/><circle cx="215" cy="710" r="25"/><circle cx="775" cy="600" r="20"/><circle cx="815" cy="710" r="25"/></g>
+<g fill="#c4551f"><circle cx="295" cy="515" r="17"/><circle cx="390" cy="550" r="28"/><circle cx="310" cy="610" r="22"/><circle cx="400" cy="665" r="13"/><circle cx="925" cy="575" r="43"/></g>
+<text x="300" y="868" font-size="38" font-weight="bold" text-anchor="middle" fill="#222">каждое — само?</text>
+<text x="900" y="868" font-size="38" font-weight="bold" text-anchor="middle" fill="#222">одним куском?</text>
+<text x="600" y="630" font-size="38" text-anchor="middle" fill="#2a6ca8" font-weight="bold">мать</text>
+</svg>
