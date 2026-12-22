@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="100" font-size="50" font-weight="bold" text-anchor="middle" fill="#8a8f96">сейчас</text>
+<text x="900" y="100" font-size="50" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+<line x1="600" y1="60" x2="600" y2="940" stroke="#d9d2c0" stroke-width="6"/>
+<g fill="none" stroke-linecap="butt">
+<circle cx="300" cy="460" r="207" stroke="#e08a3a" stroke-width="66"/>
+<circle cx="300" cy="460" r="146" stroke="#eda766" stroke-width="48"/>
+<circle cx="300" cy="460" r="101" stroke="#f3c494" stroke-width="34"/>
+<circle cx="300" cy="460" r="69" stroke="#f8dcc0" stroke-width="22"/>
+</g>
+<g fill="none" stroke="#33404f" stroke-width="6"><circle cx="300" cy="460" r="241"/><circle cx="300" cy="460" r="172"/><circle cx="300" cy="460" r="120"/><circle cx="300" cy="460" r="82"/><circle cx="300" cy="460" r="57"/></g>
+<path d="M300,460 H535 M495,425 L537,460 L495,495" fill="none" stroke="#b5391f" stroke-width="13"/>
+<g fill="none">
+<circle cx="900" cy="460" r="207" stroke="#f8dcc0" stroke-width="66"/>
+<circle cx="900" cy="460" r="147" stroke="#f3c494" stroke-width="54"/>
+<circle cx="900" cy="460" r="99" stroke="#eda766" stroke-width="42"/>
+<circle cx="900" cy="460" r="62" stroke="#e08a3a" stroke-width="32"/>
+</g>
+<circle cx="900" cy="460" r="46" fill="#dfe9dc"/>
+<g fill="none" stroke="#33404f" stroke-width="6"><circle cx="900" cy="460" r="241"/><circle cx="900" cy="460" r="174"/><circle cx="900" cy="460" r="120"/><circle cx="900" cy="460" r="78"/><circle cx="900" cy="460" r="46"/></g>
+<path d="M1140,460 H950 M990,425 L948,460 L990,495" fill="none" stroke="#2c7a3d" stroke-width="13"/>
+<text x="300" y="800" font-size="44" text-anchor="middle" fill="#33404f">слои наружу,</text>
+<text x="300" y="856" font-size="44" text-anchor="middle" fill="#33404f">всё больше</text>
+<text x="900" y="800" font-size="44" text-anchor="middle" fill="#33404f">слои внутрь,</text>
+<text x="900" y="856" font-size="44" text-anchor="middle" fill="#33404f">всё меньше</text>
+</svg>
