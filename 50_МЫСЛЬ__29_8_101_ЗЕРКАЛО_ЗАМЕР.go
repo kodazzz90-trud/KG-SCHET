@@ -146,8 +146,10 @@ func parts(n *Nava, states, faces []*big.Float) {
 	})
 	for _, k := range keys {
 		q := all[k]
-		fmt.Printf("  часть носителя (сторона %+d, полоса %d): состояний %d; ΔП от %.4f до %.4f Раза; различимых между собой Разом от самой ΔП — %d; новый Пр есть: %v\n",
-			k[0], k[1], len(q.dp), low(q.dp)/f64(raz), -low(neg(q.dp))/f64(raz), distinct(q.dp), q.piece > 0)
+		fmt.Printf("  часть носителя (сторона %+d, полоса %d): состояний %d; ΔП от %.4f до %.4f Раза; различимых между собой: Разом от самой ΔП — %d, "+
+			"в своей мере (целое — ширина участка) — %d, (целое — занятое состояниями) — %d; новый Пр есть: %v\n",
+			k[0], k[1], len(q.dp), low(q.dp)/f64(raz), -low(neg(q.dp))/f64(raz), distinct(q.dp),
+			apart(q.dp, f64(raz)), apart(q.dp, -low(neg(q.dp))-low(q.dp)), q.piece > 0)
 	}
 }
 
@@ -165,6 +167,20 @@ func low(x []float64) float64 {
 		m = math.Min(m, v)
 	}
 	return m
+}
+
+// apart — сколько значений различимо в мере, где целое — unit: отличие не меньше Раза от этого целого (8.104, вопрос автора «в чьей мере?»).
+func apart(x []float64, unit float64) int {
+	y := append([]float64{}, x...)
+	sort.Float64s(y)
+	c, last := 1, y[0]
+	for _, v := range y {
+		if v-last >= f64(raz)*unit && v > last {
+			c++
+			last = v
+		}
+	}
+	return c
 }
 
 // distinct — сколько значений остаётся, если отличающиеся меньше Раза от себя считать одним.

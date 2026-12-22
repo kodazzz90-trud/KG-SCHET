@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="r" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#b5391f"/></marker><marker id="b" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 Z" fill="#33404f"/></marker></defs>
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="600" y="85" font-size="52" font-weight="bold" text-anchor="middle" fill="#33404f">зеркало отдало волну</text>
+<line x1="600" y1="130" x2="600" y2="950" stroke="#c9c4b5" stroke-width="5"/>
+<text x="300" y="190" font-size="46" font-weight="bold" text-anchor="middle" fill="#b5391f">сейчас</text>
+<text x="900" y="190" font-size="46" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+<g stroke="#33404f" stroke-width="8">
+<rect x="80" y="430" width="130" height="350" fill="#9db8cc"/><rect x="330" y="300" width="130" height="480" fill="#b9a2cf"/><rect x="330" y="300" width="130" height="90" fill="#e7a23c"/>
+<rect x="680" y="430" width="130" height="350" fill="#9db8cc"/><rect x="930" y="390" width="130" height="390" fill="#b9a2cf"/></g>
+<rect x="930" y="300" width="130" height="90" fill="none" stroke="#b5391f" stroke-width="7" stroke-dasharray="16 11"/>
+<g fill="none" stroke="#33404f" stroke-width="13"><path d="M465,325 H540" marker-end="url(#b)"/><path d="M1065,325 H1140" marker-end="url(#b)"/></g>
+<path d="M145,420 C150,300 220,275 305,325" fill="none" stroke="#b5391f" stroke-width="15" marker-end="url(#r)"/>
+<g font-size="64" font-weight="bold" text-anchor="middle" fill="#33404f"><text x="145" y="640">Г</text><text x="395" y="640">З</text><text x="745" y="640">Г</text><text x="995" y="640">З</text></g>
+<text x="300" y="875" font-size="42" text-anchor="middle" fill="#b5391f">долило обратно</text>
+<text x="900" y="875" font-size="42" text-anchor="middle" fill="#2c7a3d">так и осталось</text>
+</svg>
