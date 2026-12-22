@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1100" width="1200" height="1100" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1100" fill="#fffdf7"/>
+<text x="600" y="85" font-size="52" font-weight="bold" text-anchor="middle" fill="#33404f">откуда у материи части?</text>
+<ellipse cx="600" cy="320" rx="520" ry="165" fill="#dfeaf2" stroke="#33404f" stroke-width="8"/>
+<text x="250" y="335" font-size="42" text-anchor="middle" fill="#33404f">родитель</text>
+<path d="M430,235 H790 V405 H430 Z" fill="#fbeccb" stroke="#b5391f" stroke-width="8" stroke-dasharray="20 12"/>
+<g stroke="#33404f" stroke-width="6"><circle cx="490" cy="350" r="30" fill="#f6d9a0"/><circle cx="570" cy="290" r="38" fill="#f0bf68"/><circle cx="660" cy="330" r="44" fill="#e7a23c"/><circle cx="742" cy="285" r="32" fill="#f3cc84"/></g>
+<text x="930" y="335" font-size="42" text-anchor="middle" fill="#b5391f">участок</text>
+<path d="M610,430 V545 M565,500 L610,552 L655,500" fill="none" stroke="#2c7a3d" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="610" cy="790" r="215" fill="#fbeccb" stroke="#33404f" stroke-width="10"/>
+<g stroke="#33404f" stroke-width="6"><circle cx="610" cy="665" r="44" fill="#e7a23c"/><circle cx="735" cy="790" r="38" fill="#f0bf68"/><circle cx="610" cy="915" r="32" fill="#f3cc84"/><circle cx="485" cy="790" r="30" fill="#f6d9a0"/></g>
+<text x="195" y="775" font-size="42" text-anchor="middle" fill="#33404f">материя</text>
+<text x="195" y="830" font-size="42" text-anchor="middle" fill="#33404f">родилась</text>
+<text x="1015" y="775" font-size="42" text-anchor="middle" fill="#2c7a3d">части есть</text>
+<text x="1015" y="830" font-size="42" text-anchor="middle" fill="#2c7a3d">сразу</text>
+<text x="600" y="1070" font-size="42" text-anchor="middle" fill="#33404f">свои состояния добавятся к ним</text>
+</svg>
