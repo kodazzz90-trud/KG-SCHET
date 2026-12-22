@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" width="1200" height="820" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="820" fill="#fffdf7"/>
+<line x1="600" y1="40" x2="600" y2="780" stroke="#ccc" stroke-width="4" stroke-dasharray="14 12"/>
+<text x="300" y="85" font-size="48" font-weight="bold" text-anchor="middle" fill="#b3361f">сейчас</text>
+<text x="900" y="85" font-size="48" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагаем</text>
+<!-- слева: сабитами становятся всё более внешние -->
+<g stroke="#8a4a00" stroke-width="7">
+<circle cx="300" cy="400" r="250" fill="#fbe3bd"/><circle cx="300" cy="400" r="185" fill="#f7cd8a"/><circle cx="300" cy="400" r="120" fill="#f2b455"/><circle cx="300" cy="400" r="56" fill="#e08a1e"/></g>
+<text x="300" y="418" font-size="52" font-weight="bold" text-anchor="middle" fill="#fff">1</text>
+<text x="212" y="418" font-size="46" font-weight="bold" text-anchor="middle" fill="#5a3000">2</text>
+<text x="148" y="418" font-size="46" font-weight="bold" text-anchor="middle" fill="#5a3000">3</text>
+<text x="83" y="418" font-size="46" font-weight="bold" text-anchor="middle" fill="#5a3000">4</text>
+<path d="M365,400 H500" stroke="#b3361f" stroke-width="18" stroke-linecap="round"/><path d="M492,364 L550,400 L492,436 z" fill="#b3361f"/>
+<!-- справа: звенья остаются, новые внутри -->
+<g stroke="#9aa3ad" stroke-width="7" fill="none" stroke-dasharray="18 13"><circle cx="900" cy="400" r="250"/><circle cx="900" cy="400" r="212"/></g>
+<circle cx="900" cy="400" r="172" fill="#f7cd8a" stroke="#8a4a00" stroke-width="7"/>
+<text x="900" y="290" font-size="52" font-weight="bold" text-anchor="middle" fill="#5a3000">1</text>
+<g stroke="#8a4a00" stroke-width="6" fill="#e08a1e"><circle cx="820" cy="400" r="42"/><circle cx="980" cy="400" r="42"/><circle cx="900" cy="490" r="42"/></g>
+<g font-size="42" font-weight="bold" text-anchor="middle" fill="#fff"><text x="820" y="415">2</text><text x="980" y="415">2</text><text x="900" y="505">2</text></g>
+<path d="M900,315 V385" stroke="#2c7a3d" stroke-width="16" stroke-linecap="round"/><path d="M868,378 L932,378 L900,428 z" fill="#2c7a3d"/>
+<text x="300" y="735" font-size="42" font-weight="bold" text-anchor="middle" fill="#b3361f">рождаются наружу</text>
+<text x="900" y="735" font-size="42" font-weight="bold" text-anchor="middle" fill="#2c7a3d">рождаются внутрь</text>
+</svg>
