@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fffdf7"/>
+<line x1="600" y1="40" x2="600" y2="860" stroke="#ccc" stroke-width="4" stroke-dasharray="14 12"/>
+<text x="300" y="80" font-size="48" font-weight="bold" text-anchor="middle" fill="#b3361f">сейчас</text>
+<text x="900" y="80" font-size="48" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагаю</text>
+<!-- слева: порог — стена -->
+<g fill="#c96a55" stroke="#8f2c18" stroke-width="5">
+<rect x="70" y="190" width="115" height="50"/><rect x="185" y="190" width="115" height="50"/><rect x="300" y="190" width="115" height="50"/><rect x="415" y="190" width="115" height="50"/></g>
+<text x="300" y="165" font-size="40" text-anchor="middle" fill="#b3361f">порог — стена</text>
+<circle cx="300" cy="500" r="52" fill="#f2b84b" stroke="#a8740f" stroke-width="7"/>
+<g stroke="#b3361f" stroke-width="16" stroke-linecap="round"><path d="M210,265 V390"/><path d="M390,265 V390"/></g>
+<path d="M180,380 L240,380 L210,430 z" fill="#b3361f"/><path d="M360,380 L420,380 L390,430 z" fill="#b3361f"/>
+<g stroke="#1d6fd1" stroke-width="16" stroke-linecap="round"><path d="M210,735 V620"/><path d="M390,735 V620"/></g>
+<path d="M180,630 L240,630 L210,580 z" fill="#1d6fd1"/><path d="M360,630 L420,630 L390,580 z" fill="#1d6fd1"/>
+<!-- справа: порог — дверь -->
+<g fill="#c9c2b2" stroke="#8a8371" stroke-width="5"><rect x="670" y="190" width="140" height="50"/><rect x="990" y="190" width="140" height="50"/></g>
+<path d="M810,190 L845,110" stroke="#8a5a2b" stroke-width="16" stroke-linecap="round"/><path d="M990,190 L955,110" stroke="#8a5a2b" stroke-width="16" stroke-linecap="round"/>
+<text x="900" y="300" font-size="40" text-anchor="middle" fill="#2c7a3d">порог — дверь</text>
+<circle cx="900" cy="500" r="52" fill="#f2b84b" stroke="#a8740f" stroke-width="7"/>
+<path d="M900,430 V340" stroke="#2c7a3d" stroke-width="18" stroke-linecap="round"/><path d="M866,352 L934,352 L900,312 z" fill="#2c7a3d"/>
+<path d="M900,190 V150" stroke="#2c7a3d" stroke-width="18" stroke-linecap="round"/><path d="M866,162 L934,162 L900,118 z" fill="#2c7a3d"/>
+<g stroke="#1d6fd1" stroke-width="16" stroke-linecap="round"><path d="M810,735 V620"/><path d="M990,735 V620"/></g>
+<path d="M780,630 L840,630 L810,580 z" fill="#1d6fd1"/><path d="M960,630 L1020,630 L990,580 z" fill="#1d6fd1"/>
+<!-- дно -->
+<g fill="#33404f"><rect x="70" y="760" width="460" height="34"/><rect x="670" y="760" width="460" height="34"/></g>
+<text x="300" y="845" font-size="40" text-anchor="middle" fill="#33404f">настоящий предел</text>
+<text x="900" y="845" font-size="40" text-anchor="middle" fill="#33404f">настоящий предел</text>
+</svg>
