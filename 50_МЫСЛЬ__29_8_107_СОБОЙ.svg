@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="95" font-size="50" font-weight="bold" text-anchor="middle" fill="#b5391f">сейчас</text>
+<text x="900" y="95" font-size="50" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+<line x1="600" y1="50" x2="600" y2="950" stroke="#c9c4b5" stroke-width="5"/>
+<circle cx="300" cy="185" r="38" fill="#e0a13a" stroke="#33404f" stroke-width="6"/>
+<path d="M300,235 V310 M275,285 L300,315 L325,285" fill="none" stroke="#33404f" stroke-width="10"/>
+<circle cx="900" cy="185" r="38" fill="#e0a13a" stroke="#33404f" stroke-width="6"/>
+<path d="M900,235 V310 M875,285 L900,315 L925,285" fill="none" stroke="#33404f" stroke-width="10"/>
+<circle cx="300" cy="570" r="235" fill="#d9d2c0" stroke="#33404f" stroke-width="11"/>
+<text x="300" y="595" font-size="80" font-weight="bold" text-anchor="middle" fill="#33404f">Пр</text>
+<circle cx="900" cy="570" r="235" fill="#f3f0e6" stroke="#33404f" stroke-width="11"/>
+<g stroke="#33404f" stroke-width="6">
+<circle cx="815" cy="460" r="58" fill="#e58a70"/><circle cx="965" cy="435" r="42" fill="#8db3d9"/>
+<circle cx="1025" cy="560" r="54" fill="#eab6a4"/><circle cx="895" cy="585" r="46" fill="#5d8fc0"/>
+<circle cx="770" cy="620" r="40" fill="#c3d7ea"/><circle cx="850" cy="710" r="48" fill="#d6694b"/>
+<circle cx="985" cy="690" r="52" fill="#a9c6e2"/></g>
+<text x="300" y="890" font-size="44" font-weight="bold" text-anchor="middle" fill="#b5391f">растворилось</text>
+<text x="900" y="890" font-size="44" font-weight="bold" text-anchor="middle" fill="#2c7a3d">осталось собой</text>
+</svg>
