@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<defs>
+<marker id="r" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b5391f"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a3d"/></marker>
+</defs>
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="90" font-size="50" font-weight="bold" text-anchor="middle" fill="#b5391f">рост дважды</text>
+<text x="900" y="90" font-size="50" font-weight="bold" text-anchor="middle" fill="#2c7a3d">рост однажды</text>
+<line x1="600" y1="50" x2="600" y2="950" stroke="#d9d2c0" stroke-width="6"/>
+<rect x="60" y="200" width="480" height="560" fill="#f3c48e" stroke="#33404f" stroke-width="9"/>
+<rect x="660" y="200" width="480" height="560" fill="#f3c48e" stroke="#33404f" stroke-width="9"/>
+<text x="300" y="265" font-size="52" font-weight="bold" text-anchor="middle" fill="#33404f">Пр</text>
+<text x="900" y="265" font-size="52" font-weight="bold" text-anchor="middle" fill="#33404f">Пр</text>
+<g stroke="#2c7a3d" stroke-width="22"><path d="M190,740 V620" marker-end="url(#g)"/><path d="M900,740 V620" marker-end="url(#g)"/></g>
+<path d="M410,740 V620" stroke="#b5391f" stroke-width="22" marker-end="url(#r)"/>
+<g fill="#c06a1a"><circle cx="125" cy="430" r="46"/><circle cx="242" cy="430" r="46"/><circle cx="359" cy="430" r="46"/><circle cx="476" cy="430" r="46"/>
+<circle cx="735" cy="430" r="60"/><circle cx="865" cy="430" r="46"/><circle cx="975" cy="430" r="34"/><circle cx="1068" cy="430" r="23"/></g>
+<text x="190" y="815" font-size="38" text-anchor="middle" fill="#2c7a3d">новое</text>
+<text x="410" y="815" font-size="38" text-anchor="middle" fill="#b5391f">качание</text>
+<text x="900" y="815" font-size="38" text-anchor="middle" fill="#2c7a3d">новое</text>
+<text x="300" y="890" font-size="42" text-anchor="middle" fill="#b5391f">все одинаковы</text>
+<text x="900" y="890" font-size="42" text-anchor="middle" fill="#2c7a3d">каждое меньше</text>
+<text x="900" y="950" font-size="40" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+</svg>
