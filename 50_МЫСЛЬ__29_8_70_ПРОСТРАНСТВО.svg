@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="b" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2b6cb0"/></marker>
+<marker id="r" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="2.8" markerHeight="2.8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d6453d"/></marker></defs>
+<rect width="1200" height="900" fill="#fff"/>
+<line x1="600" y1="40" x2="600" y2="860" stroke="#ddd" stroke-width="5"/>
+<g font-size="50" font-weight="bold" text-anchor="middle">
+<text x="300" y="80" fill="#222">ещё не родило</text><text x="900" y="80" fill="#222">родило</text>
+<g fill="none" stroke="#2b6cb0" stroke-width="7" stroke-dasharray="18 14"><circle cx="300" cy="430" r="125"/><circle cx="300" cy="430" r="245"/></g>
+<circle cx="300" cy="430" r="185" fill="#dcebfa" stroke="#2b6cb0" stroke-width="12"/>
+<g stroke="#2b6cb0" stroke-width="18" marker-start="url(#b)" marker-end="url(#b)">
+<line x1="300" y1="300" x2="300" y2="195" marker-start="url(#b)" marker-end="url(#b)"/><line x1="300" y1="560" x2="300" y2="665" marker-start="url(#b)" marker-end="url(#b)"/>
+<line x1="170" y1="430" x2="65" y2="430" marker-start="url(#b)" marker-end="url(#b)"/><line x1="430" y1="430" x2="535" y2="430" marker-start="url(#b)" marker-end="url(#b)"/></g>
+<circle cx="900" cy="430" r="230" fill="#dcebfa" stroke="#2b6cb0" stroke-width="12"/>
+<g stroke="#d6453d" stroke-width="16"><line x1="855" y1="335" x2="805" y2="255" marker-end="url(#r)"/><line x1="985" y1="385" x2="1075" y2="345" marker-end="url(#r)"/><line x1="890" y1="530" x2="875" y2="625" marker-end="url(#r)"/></g>
+<g fill="#d6453d"><circle cx="870" cy="360" r="44"/><circle cx="955" cy="400" r="38"/><circle cx="895" cy="500" r="48"/></g>
+<text x="300" y="790" fill="#2b6cb0">качается само</text><text x="900" y="790" fill="#d6453d">качают вложенные</text>
+</g></svg>
