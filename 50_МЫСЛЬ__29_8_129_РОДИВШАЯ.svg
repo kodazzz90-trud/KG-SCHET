@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#8a3b2a"/></marker>
+</defs>
+<rect width="1200" height="900" fill="#fbfaf6"/>
+<line x1="600" y1="50" x2="600" y2="850" stroke="#c9c4b5" stroke-width="3"/>
+<text x="300" y="115" font-size="54" font-weight="bold" text-anchor="middle" fill="#3a2c10">до родов</text>
+<text x="900" y="115" font-size="54" font-weight="bold" text-anchor="middle" fill="#3a2c10">родила</text>
+<g>
+<circle cx="300" cy="410" r="165" fill="#e2a15a" stroke="#8a5a1c" stroke-width="6"/>
+<path d="M150 270 A205 205 0 1 1 108 485" fill="none" stroke="#8a3b2a" stroke-width="12" marker-end="url(#a)"/>
+<g fill="#ffffff"><circle cx="235" cy="350" r="15"/><circle cx="345" cy="330" r="15"/><circle cx="270" cy="430" r="15"/><circle cx="380" cy="420" r="15"/></g>
+<circle cx="310" cy="510" r="21" fill="#ffe14d" stroke="#8a5a1c" stroke-width="5"/>
+</g>
+<text x="300" y="715" font-size="42" text-anchor="middle" fill="#8a3b2a">ходит сама</text>
+<text x="300" y="780" font-size="42" text-anchor="middle" fill="#8a5a1c">даёт новое</text>
+<g>
+<circle cx="900" cy="410" r="165" fill="#e2a15a" stroke="#8a5a1c" stroke-width="6"/>
+<path d="M750 270 A205 205 0 1 1 708 485" fill="none" stroke="#8a3b2a" stroke-width="12" stroke-dasharray="26 18" marker-end="url(#a)"/>
+<circle cx="835" cy="370" r="56" fill="#c9702c" stroke="#6b3410" stroke-width="5"/>
+<circle cx="965" cy="370" r="56" fill="#c9702c" stroke="#6b3410" stroke-width="5"/>
+<circle cx="900" cy="500" r="21" fill="#ffe14d" stroke="#8a5a1c" stroke-width="5" stroke-dasharray="9 6"/>
+</g>
+<text x="900" y="760" font-size="64" font-weight="bold" text-anchor="middle" fill="#3a2c10">так же?</text>
+</svg>

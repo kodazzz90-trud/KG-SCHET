@@ -28,8 +28,7 @@
 //	Список влияний потомков на родителя по КГ38 (`29` 8.31–8.32): каждое — строка в influences; вписанные
 //	       проверяются в каждом акте, где есть потомки; невписанные перечислены в отчёте — по ним идём дальше.
 //	Различия внутри сабита (`29` 8.107–8.126; лист `50_МЫСЛЬ__34`): каждое остаётся собой — величина, место, сторона; одно новое за акт;
-//	       дети — различия одной стороны. Условия годности — остановки. На 8.127 не сошлись два: «дети вместе минус мать меньше Раза»
-//	       (все четыре Раза) и «дойдя до равенства, не дальше Раза» (Раз 0,0034). Не подогнано, ждёт автора.
+//	       дети — различия одной стороны. Условия годности — остановки. Основание пространства входит в его П и З весом Г (8.128).
 //
 // Дальше не идём, пока шаг не разобран с автором.
 //
@@ -564,6 +563,16 @@ func (s *Sabit) lean(from *big.Float) *big.Float {
 	return sum
 }
 
+// sum — перевес пространства из того, что в нём есть: место основания весом Г, ещё не различившейся, и места различий весом их величин
+// (`29` 8.128, автор). Веса вместе — ровно целое (A19). Место основания не меняется, вес убывает: новое берётся из него (8.111, 8.113).
+func (s *Sabit) sum() *big.Float {
+	g := zero().Set(whole)
+	for _, l := range s.licks {
+		g.Sub(g, l.size)
+	}
+	return g.Add(g.Mul(g, s.base), s.lean(nil))
+}
+
 // toward — место y, ушедшее к своему краю: остаток до края умножен на keep. Форма [Г] — Раз от остатка до края (8.112, 8.113). Край —
 // полная П или полная З; у материи для ушедших к З и у зеркала для ушедших к П — равенство [Г, автор, 8.120].
 func toward(y *big.Float, side int, kind string, keep *big.Float) *big.Float {
@@ -589,8 +598,8 @@ func kindSide(kind string) int {
 
 // start — начать СЕЙЧАС сабита от места x (перевес до взятия): Пр — с Раза, это первое различие; его сторона у материи и зеркала — к
 // своему роду [Г, автор, 8.124], у пространства — чего не хватает (8.109). Основание: у материи и зеркала — x; у пространства — такое,
-// что вместе с первым различием даёт ровно x: инверсия — на оси Г/Пр, П/З она не двигает (A32, 8.124). [Г, моё] что основание
-// пространства при его повторных родах — место, где оно стоит, а не прежнее: иначе роды сдвинули бы его П/З.
+// что, с весом Г, вместе с первым различием даёт ровно x: инверсия — на оси Г/Пр, П/З она не двигает (A32, 8.124, 8.128). [Г, моё]
+// поэтому место основания при начале отступает от x на величину порядка Раз от Раза — в сторону, обратную первому различию.
 func (d *Difference) start(x *big.Float) error {
 	s := d.sabit
 	d.face = zero().Mul(raz, whole)
@@ -605,6 +614,7 @@ func (d *Difference) start(x *big.Float) error {
 	s.base = zero().Set(x)
 	if s.kind == "пространство" {
 		s.base.Sub(s.base, s.lean(nil))
+		s.base.Quo(s.base, zero().Sub(whole, d.face))
 	}
 	s.crossed, s.from = false, x.Sign()
 	s.moved = zero()
@@ -671,7 +681,7 @@ func (d *Difference) settle(act int, who string) error {
 	if side == 0 {
 		side = kindSide(s.kind)
 	}
-	was := s.lean(nil)
+	was := s.sum()
 	keep := zero().Quo(zero().Sub(g, x), g)
 	for _, l := range s.licks {
 		l.y = toward(l.y, l.side, s.kind, keep)
@@ -683,7 +693,7 @@ func (d *Difference) settle(act int, who string) error {
 		}
 	}
 	if s.kind == "пространство" { // целое двигают только его доли (8.107, 8.110); это движение — его камень по П/З (8.126)
-		s.stone = zero().Quo(zero().Sub(s.lean(nil), was), num(2))
+		s.stone = zero().Quo(zero().Sub(s.sum(), was), num(2))
 		d.p = zero().Add(d.p, s.stone)
 	}
 	exchange(d)
@@ -696,8 +706,8 @@ func (d *Difference) settle(act int, who string) error {
 	return nil
 }
 
-// within — проверки внутреннего счёта после акта (лист, Д): различия вместе — весь Пр без взятого; у пространства П/З — основание и доли;
-// дойдя до равенства, оно не дальше Раза от него.
+// within — проверки внутреннего счёта после акта (лист, Д): различия вместе — весь Пр без взятого; у пространства П/З — основание
+// весом Г и доли (8.128). Как далеко оно уходит, дойдя до равенства, — только замер, не остановка (8.128).
 func (n *Nava) within(d Difference, act int, who string) error {
 	s := d.sabit
 	sum := zero()
@@ -712,9 +722,9 @@ func (n *Nava) within(d Difference, act int, who string) error {
 		return nil
 	}
 	x := d.over()
-	gap := zero().Sub(x, zero().Add(s.base, s.lean(nil)))
-	if err := n.law(gap.Abs(gap).Cmp(tiny) <= 0, "акт %d, %s: П − З пространства %s, а основание и доли дают %s (8.107)", act, who,
-		x.Text('g', 12), zero().Add(s.base, s.lean(nil)).Text('g', 12)); err != nil {
+	gap := zero().Sub(x, s.sum())
+	if err := n.law(gap.Abs(gap).Cmp(tiny) <= 0, "акт %d, %s: П − З пространства %s, а основание весом Г и доли дают %s (8.128)", act, who,
+		x.Text('g', 12), s.sum().Text('g', 12)); err != nil {
 		return err
 	}
 	if x.Sign() != s.from {
@@ -724,7 +734,6 @@ func (n *Nava) within(d Difference, act int, who string) error {
 		if s.farthest == nil || far.Cmp(s.farthest) > 0 {
 			s.farthest = far
 		}
-		return n.law(far.Cmp(whole) <= 0, "акт %d, %s: пространство дошло до равенства и ушло дальше Раза — %s Раза (8.126)", act, who, far.Text('f', 4))
 	}
 	return nil
 }
@@ -1478,8 +1487,8 @@ var registry = [mCount]mechanism{
 	mEnd: {"конец вложенного", "не удержал форму рода (П/З ближе Раза к своему краю): материя распалась, зеркало схлопнулось — остановка: как его Пр войдёт в список " +
 		"различий родителя, не решено", "A03, A19, A29 сл. 3, `06`, `11`", "`29` 8.22, 8.31–8.34, 8.76, 8.124", "мера «ближе Раза к краю»", false},
 	mSpace: {"форма пространства — своего хода нет", "ни до родов, ни после у пространства нет своего шага ни по одной оси: П − З его — основание и доли различий; " +
-		"остановка — только если не изменилось ничего", "A29, A30, A32, `11` шаг 4, A19, A01", "`29` 8.72, 8.107, 8.110, 8.115, 8.116, 8.126 (возврат 8.70 снят)",
-		"что при родах основание становится местом, где пространство стоит", true},
+		"остановка — только если не изменилось ничего", "A29, A30, A32, `11` шаг 4, A19, A01", "`29` 8.72, 8.107, 8.110, 8.115, 8.116, 8.126, 8.128 (возврат 8.70 снят)",
+		"что место основания при начале отступает на величину порядка Раз от Раза, чтобы первое различие целого не сдвинуло", true},
 }
 
 // ─────────────── Влияния потомков на родителя по КГ38 (`29` 8.31–8.32) ───────────────
@@ -2246,7 +2255,8 @@ type birth struct {
 // bear — собственная инверсия сабита (`29` 8.118–8.126; лист, 13–18). Различия одной стороны рождаются одним ребёнком и становятся его
 // частями (`10` ш. 5, `11` ш. 5); вместе — весь Пр без взятого (A19). Перевес ребёнка — ровно тот, что в его различиях, до взятия; он и есть
 // основание (8.119). Все — одновременно (`08`). Матери остаётся Г, новый её Пр — Раз от остатка (8.19, 8.20); П/З её роды не двигают (A32,
-// 8.124); род и место рождения материи и зеркала прежние (8.121); взятое возвращается в П само (8.94, 8.124). Сам bear ничего в Наве не меняет.
+// 8.124): материя и зеркало стоят, где стояли; у пространства остаток стоит на месте основания, и вместе с детьми это ровно мать до родов
+// (8.128); род и место рождения материи и зеркала прежние (8.121); взятое возвращается в П само (8.94, 8.124). Сам bear ничего в Наве не меняет.
 func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 	s := d.sabit
 	all, at := d.differed(), d.over()
@@ -2303,6 +2313,9 @@ func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 	gap := zero().Sub(zero().Quo(lean, all), place)
 	gap.Quo(gap, raz)
 	b.text += fmt.Sprintf("; дети вместе минус мать: %s Раза", gap.Text('f', 4))
+	if space(d) {
+		b.text += " (её путь от основания, не условие — 8.128)"
+	}
 	for i, kind := range kinds {
 		switch y := b.kids[i].sabit.base; {
 		case !space(d) && (kind != s.kind || y.Sign() == 0): // 8.120: род не чинить
@@ -2326,17 +2339,27 @@ func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 	}
 	m := d
 	m.sabit = &own
-	if err := m.start(at); err != nil {
+	from := at
+	if space(d) {
+		from = s.base // различия ушли детям, осталась Г — она стоит, где стояла (8.19, A16; автор, 8.128)
+	}
+	if err := m.start(from); err != nil {
 		return nil, err
 	}
-	if !space(d) {
+	after := m.over()
+	if space(d) { // остаток и дети вместе — ровно мать до родов (8.128)
+		after.Mul(after, b.rest)
+		for i, k := range b.kids {
+			after.Add(after, zero().Mul(b.piece[i], k.over()))
+		}
+	} else {
 		own.base = s.base // место рождения прежнее (8.124)
 	}
-	if off := zero().Sub(m.over(), at); off.Abs(off).Cmp(tiny) > 0 || own.kind != s.kind {
-		return stop("П/З или род матери до и после родов не одно и то же: %s и %s (8.121, 8.124)", f(at), f(m.over()))
+	if off := after.Sub(after, at); off.Abs(off).Cmp(tiny) > 0 || own.kind != s.kind {
+		return stop("П/З или род матери до и после родов не одно и то же: разница %s (8.121, 8.124, 8.128)", off.Text('g', 6))
 	}
 	b.mother = m
-	if zero().Abs(gap).Cmp(whole) > 0 { // [Г, принято в 8.125]
+	if !space(d) && zero().Abs(gap).Cmp(whole) > 0 { // [Г, принято в 8.125]; только материя и зеркало (8.128)
 		return stop("разница «дети вместе минус мать» больше Раза (8.125)")
 	}
 	n.mark(mParts, true, "")
@@ -2471,8 +2494,13 @@ func insideCheck() error {
 		if err != nil {
 			return err
 		}
-		if x := zero().Add(d.sabit.base, d.sabit.lean(nil)); kind == "пространство" && x.Sub(x, d.over()).Abs(x).Cmp(tiny) > 0 {
-			return fmt.Errorf("пространство: П − З — не основание и доли")
+		if x := d.sabit.sum(); kind == "пространство" && x.Sub(x, d.over()).Abs(x).Cmp(tiny) > 0 {
+			return fmt.Errorf("пространство: П − З — не основание весом Г и доли")
+		}
+		// Различие, стоящее на месте основания, целого не сдвигает: отклонение и есть само различие (8.108, 8.128).
+		t := &Sabit{kind: kind, base: num(0.1), licks: []*Lick{{size: num(0.3), y: num(0.1), side: 1}}}
+		if x := t.sum(); x.Sub(x, t.base).Abs(x).Cmp(tiny) > 0 {
+			return fmt.Errorf("различие на месте основания сдвинуло целое")
 		}
 		at, p := []*big.Float{}, d.over()
 		for _, l := range d.sabit.licks {
@@ -2481,7 +2509,7 @@ func insideCheck() error {
 		for _, w := range []float64{0.003, -0.003} {
 			d.p = zero().Add(d.p, num(w))
 			d.sabit.wavePZ(num(w))
-			if x := zero().Add(d.sabit.base, d.sabit.lean(nil)); kind == "пространство" && x.Sub(x, d.over()).Abs(x).Cmp(tiny) > 0 {
+			if x := d.sabit.sum(); kind == "пространство" && x.Sub(x, d.over()).Abs(x).Cmp(tiny) > 0 {
 				return fmt.Errorf("волна: сдвиг целого пространства — не сдвиг его долей")
 			}
 		}
@@ -2708,7 +2736,7 @@ func main() {
 		if space(d) {
 			fmt.Printf("; до равенства дошло: %v", s.crossed)
 			if s.farthest != nil {
-				fmt.Printf(", после этого не дальше %s Раза", s.farthest.Text('f', 3))
+				fmt.Printf(", после этого дальше всего %s Раза, в долях оси %s", s.farthest.Text('f', 3), zero().Mul(s.farthest, raz).Text('f', 5))
 			}
 		}
 		fmt.Println(".")
