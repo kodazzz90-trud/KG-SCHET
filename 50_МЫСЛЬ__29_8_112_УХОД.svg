@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<defs>
+<marker id="r" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b5391f"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2c7a3d"/></marker>
+</defs>
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="90" font-size="50" font-weight="bold" text-anchor="middle" fill="#8a8f96">сейчас</text>
+<text x="900" y="90" font-size="50" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+<line x1="600" y1="50" x2="600" y2="950" stroke="#d9d2c0" stroke-width="6"/>
+<g stroke="#33404f" stroke-width="12"><line x1="70" y1="800" x2="530" y2="800"/><line x1="670" y1="800" x2="1130" y2="800"/></g>
+<text x="300" y="865" font-size="44" text-anchor="middle" fill="#33404f">равенство</text>
+<text x="900" y="865" font-size="44" text-anchor="middle" fill="#33404f">равенство</text>
+<g fill="#e08a3a" stroke="#33404f" stroke-width="6">
+<circle cx="130" cy="752" r="40"/><circle cx="290" cy="590" r="40"/><circle cx="450" cy="400" r="40"/>
+<circle cx="730" cy="752" r="40"/><circle cx="890" cy="590" r="40"/><circle cx="1050" cy="400" r="40"/>
+</g>
+<g stroke="#b5391f" fill="none">
+<line x1="130" y1="700" x2="130" y2="680" stroke-width="9" marker-end="url(#r)"/>
+<line x1="290" y1="538" x2="290" y2="460" stroke-width="16" marker-end="url(#r)"/>
+<line x1="450" y1="348" x2="450" y2="180" stroke-width="26" marker-end="url(#r)"/>
+</g>
+<g stroke="#2c7a3d" fill="none">
+<line x1="730" y1="700" x2="730" y2="532" stroke-width="26" marker-end="url(#g)"/>
+<line x1="890" y1="538" x2="890" y2="460" stroke-width="16" marker-end="url(#g)"/>
+<line x1="1050" y1="348" x2="1050" y2="328" stroke-width="9" marker-end="url(#g)"/>
+</g>
+<text x="300" y="935" font-size="44" text-anchor="middle" fill="#b5391f">здесь толчок слабый</text>
+<text x="900" y="935" font-size="44" text-anchor="middle" fill="#2c7a3d">здесь толчок сильный</text>
+</svg>
