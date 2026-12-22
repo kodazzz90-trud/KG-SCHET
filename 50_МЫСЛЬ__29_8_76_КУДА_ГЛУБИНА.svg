@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 830" width="1200" height="830" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="830" fill="#fffdf7"/>
+<text x="600" y="70" font-size="46" font-weight="bold" text-anchor="middle" fill="#333">родитель</text>
+<g stroke="#444" stroke-width="8">
+<rect x="150" y="100" width="900" height="210" rx="28" fill="#9cc3ea"/>
+<path d="M700,100 H1022 a28,28 0 0 1 28,28 V282 a28,28 0 0 1 -28,28 H700 z" fill="#f4a46c"/></g>
+<text x="425" y="228" font-size="66" font-weight="bold" text-anchor="middle" fill="#17426e">Г</text>
+<text x="875" y="228" font-size="66" font-weight="bold" text-anchor="middle" fill="#7d3608">Пр</text>
+<path d="M745,500 C790,440 870,440 875,375" fill="none" stroke="#e07b39" stroke-width="28"/><path d="M835,380 L915,380 L875,325 z" fill="#e07b39"/>
+<path d="M455,500 C410,440 425,430 425,375" fill="none" stroke="#3d7fc4" stroke-width="28" stroke-dasharray="26 16"/><path d="M385,380 L465,380 L425,325 z" fill="#3d7fc4"/>
+<text x="310" y="450" font-size="92" font-weight="bold" text-anchor="middle" fill="#3d7fc4">?</text>
+<text x="960" y="445" font-size="40" fill="#7d3608" text-anchor="middle">решено</text>
+<g stroke="#8a6410" stroke-width="8" stroke-dasharray="22 14">
+<path d="M600,480 A130,130 0 0 0 600,740 z" fill="#c9dff5"/><path d="M600,480 A130,130 0 0 1 600,740 z" fill="#fbd3b4"/></g>
+<text x="545" y="630" font-size="52" font-weight="bold" text-anchor="middle" fill="#17426e">Г</text>
+<text x="662" y="630" font-size="52" font-weight="bold" text-anchor="middle" fill="#7d3608">Пр</text>
+<text x="600" y="800" font-size="42" text-anchor="middle" fill="#8a6410">вложенный кончился</text>
+</svg>
