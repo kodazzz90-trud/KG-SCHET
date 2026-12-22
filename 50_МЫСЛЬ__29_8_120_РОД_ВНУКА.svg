@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" width="1200" height="900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fffdf7"/>
+<rect x="0" y="110" width="1200" height="350" fill="#fbe9d3"/>
+<rect x="0" y="460" width="1200" height="350" fill="#dbe8f4"/>
+<line x1="0" y1="460" x2="1200" y2="460" stroke="#33404f" stroke-width="8"/>
+<text x="1180" y="445" font-size="40" font-weight="bold" text-anchor="end" fill="#33404f">П = З</text>
+<text x="40" y="170" font-size="44" font-weight="bold" fill="#c06a1a">П больше</text>
+<text x="40" y="785" font-size="44" font-weight="bold" fill="#2f6fa8">З больше</text>
+<circle cx="250" cy="330" r="85" fill="#c06a1a"/>
+<text x="250" y="70" font-size="46" font-weight="bold" text-anchor="middle" fill="#33404f">родитель</text>
+<text x="820" y="70" font-size="46" font-weight="bold" text-anchor="middle" fill="#33404f">его дети</text>
+<path d="M350,300 L680,225" stroke="#33404f" stroke-width="10"/><path d="M672,197 L722,215 L684,252 Z" fill="#33404f"/>
+<path d="M345,370 L680,575" stroke="#33404f" stroke-width="10"/><path d="M694,548 L720,600 L664,596 Z" fill="#33404f"/>
+<circle cx="800" cy="215" r="65" fill="#c06a1a"/>
+<text x="885" y="230" font-size="42" font-weight="bold" fill="#c06a1a">материя</text>
+<circle cx="800" cy="620" r="65" fill="#2f6fa8"/>
+<text x="885" y="635" font-size="42" font-weight="bold" fill="#2f6fa8">зеркало</text>
+<text x="250" y="340" font-size="34" font-weight="bold" text-anchor="middle" fill="#fff">материя</text>
+<text x="600" y="870" font-size="42" text-anchor="middle" fill="#33404f">род — где стоит сам, а не чей он ребёнок</text>
+</svg>
