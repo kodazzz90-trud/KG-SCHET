@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="k" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+<g id="old" fill="#d6453d"><circle cx="-90" cy="-70" r="46"/><circle cx="-20" cy="95" r="40"/><circle cx="-125" cy="60" r="34"/></g></defs>
+<rect width="1200" height="900" fill="#fff"/>
+<g font-size="46" font-weight="bold" text-anchor="middle">
+<text x="270" y="90" fill="#222">пространство</text><text x="930" y="90" fill="#222">родило снова</text>
+<circle cx="270" cy="400" r="225" fill="#dcebfa" stroke="#2b6cb0" stroke-width="12"/><use href="#old" x="310" y="395"/>
+<line x1="525" y1="400" x2="655" y2="400" stroke="#333" stroke-width="22" marker-end="url(#k)"/>
+<circle cx="930" cy="400" r="225" fill="#dcebfa" stroke="#2b6cb0" stroke-width="12"/><use href="#old" x="930" y="395"/>
+<g fill="#2f9e5b"><circle cx="1010" cy="290" r="44"/><circle cx="1070" cy="395" r="36"/><circle cx="1015" cy="505" r="42"/></g>
+<circle cx="170" cy="762" r="30" fill="#d6453d"/><text x="225" y="778" text-anchor="start" fill="#d6453d">прежние живут</text>
+<circle cx="730" cy="762" r="30" fill="#2f9e5b"/><text x="785" y="778" text-anchor="start" fill="#2f9e5b">новые</text>
+</g></svg>
