@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1100" width="1200" height="1100" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1100" fill="#fffdf7"/>
+<text x="600" y="85" font-size="50" font-weight="bold" text-anchor="middle" fill="#33404f">что несёт волна зеркала</text>
+<g fill="none" stroke="#3f86c6" stroke-width="16">
+<circle cx="600" cy="560" r="215" opacity=".9"/><circle cx="600" cy="560" r="300" opacity=".6"/><circle cx="600" cy="560" r="385" opacity=".35"/></g>
+<circle cx="600" cy="560" r="140" fill="#fffdf7" stroke="#33404f" stroke-width="10"/>
+<path d="M466,600 A140,140 0 0 0 734,600 Z" fill="#3f86c6" stroke="#33404f" stroke-width="8"/>
+<text x="600" y="665" font-size="58" font-weight="bold" text-anchor="middle" fill="#fff">Г</text>
+<path d="M600,455 V570 M572,540 L600,575 L628,540" fill="none" stroke="#b5391f" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="600" y="400" font-size="42" text-anchor="middle" font-weight="bold" fill="#33404f" stroke="#fffdf7" stroke-width="16" paint-order="stroke">зеркало</text>
+<g id="k"><circle cx="190" cy="560" r="115" fill="#fffdf7" stroke="#33404f" stroke-width="10"/>
+<path d="M85,515 A115,115 0 1 0 295,515 Z" fill="#3f86c6" stroke="#33404f" stroke-width="8"/>
+<text x="190" y="640" font-size="54" font-weight="bold" text-anchor="middle" fill="#fff">Г</text>
+<path d="M190,580 V470 M162,500 L190,465 L218,500" fill="none" stroke="#2c7a3d" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/></g>
+<use href="#k" x="820"/>
+<text x="190" y="740" font-size="40" text-anchor="middle" fill="#33404f" stroke="#fffdf7" stroke-width="14" paint-order="stroke">материя</text>
+<text x="1010" y="740" font-size="40" text-anchor="middle" fill="#33404f" stroke="#fffdf7" stroke-width="14" paint-order="stroke">другое зеркало</text>
+<text x="600" y="1045" font-size="42" text-anchor="middle" fill="#33404f">у него Г убыла — у других прибыла</text>
+</svg>
