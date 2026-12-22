@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="250" y="95" font-size="46" font-weight="bold" text-anchor="middle" fill="#33404f">почти равны</text>
+<text x="850" y="95" font-size="46" font-weight="bold" text-anchor="middle" fill="#2c7a3d">разошлись</text>
+<line x1="50" y1="500" x2="1150" y2="500" stroke="#33404f" stroke-width="9" stroke-dasharray="30 18"/>
+<g stroke="#33404f" stroke-width="6"><circle cx="110" cy="478" r="34" fill="#efc4b5"/><circle cx="205" cy="520" r="34" fill="#c3d7ea"/><circle cx="300" cy="482" r="34" fill="#efc4b5"/><circle cx="395" cy="524" r="34" fill="#c3d7ea"/></g>
+<path d="M465,440 L575,330 M530,325 L578,326 L577,374" fill="none" stroke="#b5391f" stroke-width="13"/>
+<path d="M465,560 L575,670 M530,675 L578,674 L577,626" fill="none" stroke="#2f5d8a" stroke-width="13"/>
+<g stroke="#33404f" stroke-width="6"><circle cx="690" cy="260" r="62" fill="#d6694b"/><circle cx="835" cy="700" r="48" fill="#8db3d9"/><circle cx="960" cy="350" r="46" fill="#e58a70"/><circle cx="1070" cy="745" r="62" fill="#5d8fc0"/></g>
+<text x="1140" y="250" font-size="44" font-weight="bold" text-anchor="end" fill="#b5391f">больше П</text>
+<text x="1140" y="890" font-size="44" font-weight="bold" text-anchor="end" fill="#2f5d8a">больше З</text>
+<text x="60" y="660" font-size="40" fill="#33404f">целое стоит:</text>
+<text x="60" y="715" font-size="40" fill="#33404f">П ≈ З</text>
+</svg>
