@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="90" font-size="54" font-weight="bold" text-anchor="middle" fill="#b5391f">два камня</text>
+<text x="900" y="90" font-size="54" font-weight="bold" text-anchor="middle" fill="#2c7a3d">один камень</text>
+<rect x="0" y="560" width="1200" height="260" fill="#d5e8f3"/>
+<line x1="600" y1="40" x2="600" y2="960" stroke="#d9d2c0" stroke-width="6"/>
+<g fill="none" stroke="#2c7a3d" stroke-width="9"><ellipse cx="170" cy="690" rx="50" ry="17"/><ellipse cx="170" cy="690" rx="95" ry="33"/><ellipse cx="170" cy="690" rx="140" ry="50"/>
+<ellipse cx="900" cy="690" rx="60" ry="20"/><ellipse cx="900" cy="690" rx="130" ry="45"/><ellipse cx="900" cy="690" rx="200" ry="70"/><ellipse cx="900" cy="690" rx="270" ry="95"/></g>
+<g fill="none" stroke="#b5391f" stroke-width="9"><ellipse cx="430" cy="690" rx="50" ry="17"/><ellipse cx="430" cy="690" rx="95" ry="33"/><ellipse cx="430" cy="690" rx="140" ry="50"/></g>
+<g stroke="#33404f" stroke-width="10" stroke-dasharray="22 16"><path d="M170,410 V640"/><path d="M430,410 V640"/><path d="M900,410 V635"/></g>
+<circle cx="170" cy="340" r="70" fill="#2c7a3d"/><circle cx="430" cy="340" r="70" fill="#b5391f"/><circle cx="900" cy="340" r="70" fill="#2c7a3d"/>
+<text x="170" y="235" font-size="40" text-anchor="middle" fill="#2c7a3d">новое</text>
+<text x="430" y="235" font-size="40" text-anchor="middle" fill="#b5391f">обмен</text>
+<text x="900" y="235" font-size="40" text-anchor="middle" fill="#2c7a3d">новое</text>
+<text x="300" y="890" font-size="42" text-anchor="middle" fill="#b5391f">круги дважды</text>
+<text x="900" y="890" font-size="42" text-anchor="middle" fill="#2c7a3d">круги однажды</text>
+<text x="900" y="950" font-size="40" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+</svg>

@@ -1,0 +1,121 @@
+--- a/k.go
++++ b/k.go
+@@ -1035,7 +1035,7 @@
+ // noSwing — у кого нет качания шага 6 по оси Г/Пр: материя и зеркало (у них обмен, 8.68) и пространство с вложенными
+ // (`29` 8.72; A29 сл. 2–3: «сам… не инвертирует самостоятельно», Пр вложенных «передаётся вверх… накапливается»). У такого
+ // пространства своего шага по Г/Пр нет вовсе, нет и своего круга Пр; его Пр меняют только круги и Поле.
+-func noSwing(d Difference) bool { return paired(d) || nurse(d) }
++func noSwing(d Difference) bool { return d.sabit != nil }
+ 
+ // ended — потомок не удержал форму своего рода (8.34, 8.45, 8.49): П/З ближе Раза к своему краю — материя распалась (З → 0),
+ // зеркало схлопнулось (П → 0). Это конец, а не инверсия. [Г] мера «ближе Раза — неотличим от края» — как у формы рода.
+@@ -1245,11 +1245,13 @@
+ 			d.face = zero().Sub(d.face, a)
+ 			if d.sabit != nil {
+ 				d.sabit.field.Sub(d.sabit.field, a)
++				oneField(d, a, -1)
+ 			}
+ 		case sign < 0:
+ 			d.face = zero().Add(d.face, a)
+ 			if d.sabit != nil {
+ 				d.sabit.field.Add(d.sabit.field, a)
++				oneField(d, a, 1)
+ 			}
+ 		}
+ 	}
+@@ -1646,11 +1648,12 @@
+ 	m := len(n.levels)
+ 	was := make([]*big.Float, m)
+ 	step := make([]*big.Float, m)
++	n.onePlan()
+ 	for k := range n.levels {
+ 		was[k] = n.levels[k].face
+ 		var up bool
+ 		if noSwing(n.levels[k]) { // у материи и зеркала — обмен, ниже (8.68); родившее пространство двигают вложенные (8.72)
+-			step[k] = zero()
++			step[k] = oneOwn(n.levels[k])
+ 			continue
+ 		}
+ 		n.levels[k], up = swing(n.levels[k])
+@@ -1708,7 +1711,7 @@
+ 	for i := range n.kids {
+ 		kwas[i] = n.kids[i].face
+ 		var up bool
+-		if !paired(n.kids[i]) { // у материи и зеркала колебание по Г/Пр — обмен, ниже (8.68)
++		if !noSwing(n.kids[i]) { // у материи и зеркала колебание по Г/Пр — обмен, ниже (8.68)
+ 			n.kids[i], up = swing(n.kids[i])
+ 			if up {
+ 				n.kids[i].sabit.ups++
+@@ -1718,6 +1721,9 @@
+ 		}
+ 		kstep[i] = zero().Sub(n.kids[i].face, kwas[i])
+ 		kstep[i].Abs(kstep[i])
++		if noSwing(n.kids[i]) {
++			kstep[i] = oneOwn(n.kids[i])
++		}
+ 		wp := n.kids[i].p
+ 		if matter(n.kids[i]) {
+ 			matters++
+@@ -1737,7 +1743,7 @@
+ 		movedP = movedP && stepP[k].Sign() != 0
+ 	}
+ 	for i := range kstep {
+-		moved = moved && (kstep[i].Sign() != 0 || paired(n.kids[i]))
++		moved = moved && (kstep[i].Sign() != 0 || noSwing(n.kids[i]))
+ 		movedP = movedP && kstepP[i].Sign() != 0
+ 	}
+ 	if err := n.mark(mSwing, moved, "акт %d: кто-то не сдвинулся по Г/Пр", act); err != nil {
+@@ -1809,14 +1815,14 @@
+ 	}
+ 	for i := range n.kids {
+ 		if s := trade(&n.kids[i], kgotP[i], kgaveP[i]); s != nil {
+-			kstep[i] = s
++			kstep[i] = oneStone(n.kids[i], s)
+ 		}
+ 	}
+ 	for k := range n.levels {
+ 		// П/З: камень расходится «так же, как Пр» (автор, 8.5), но со своей стороной (8.71): к расширению — П больше,
+ 		// к сжатию — П меньше; камень теряет ровно отданное из своего шага.
+ 		if s := trade(&n.levels[k], gotP[k], gaveP[k]); s != nil {
+-			step[k] = s
++			step[k] = oneStone(n.levels[k], s)
+ 		}
+ 	}
+ 	for i := range n.kids {
+@@ -1852,7 +1858,7 @@
+ 	off, came := zero(), zero()
+ 	cast := func(d *Difference, gave, got, size *big.Float) *big.Float {
+ 		g := d.tension().center
+-		pay(d, gave) // из того, что перешло в этом шаге (8.98)
++		onePay(d, gave, got) // из того, что перешло в этом шаге (8.98)
+ 		g.Mul(g.Sub(d.tension().center, g), size)
+ 		off.Add(off, g)
+ 		d.face = zero().Add(d.face, got)
+@@ -1957,6 +1963,9 @@
+ 		return err
+ 	}
+ 
++	if err := n.oneSettle(act); err != nil {
++		return err
++	}
+ 	beyondNow := false
+ 	defer func() {
+ 		if beyondNow {
+@@ -2021,7 +2030,7 @@
+ 			// Своя рекурсия (`28`): у всех трёх родов одна — каждым актом (8.84–8.85, ownFeeds).
+ 			if ownFeeds(*d) {
+ 				fed++
+-				own := zero().Mul(raz, d.face)
++				own := oneOwn(*d)
+ 				d.face = zero().Add(d.face, own)
+ 				d.sabit.fed++
+ 				d.sabit.own.Add(d.sabit.own, own)
+@@ -2087,7 +2096,7 @@
+ 		was := d.face
+ 		mOff := !ownFeeds(d)
+ 		if !mOff {
+-			own := zero().Mul(raz, d.face) // от рекурсии НАТ
++			own := oneOwn(d) // от рекурсии НАТ
+ 			// Круги до сабита уже дошли выше — вместе со всеми звеньями (автор, `28`).
+ 			d.face = zero().Add(d.face, own)
+ 			d.sabit.fed++
