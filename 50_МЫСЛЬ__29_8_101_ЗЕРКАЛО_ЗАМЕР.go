@@ -101,7 +101,7 @@ func full() error {
 			continue
 		}
 		fmt.Printf("  вложенный %d (%s): отдал кругам %.6g; из них списано с него %.6g; пришло к нему кругами %.6g; Пр сейчас %.5f\n",
-			i, s.kind, f64(s.sent), f64(s.lost), f64(s.got), f64(k.face))
+			i, s.kind, f64(s.sent), f64(zero().Add(s.lost, s.paid)), f64(s.got), f64(k.face))
 		if matter(k) {
 			own(i, s)
 		}

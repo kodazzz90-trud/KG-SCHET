@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="600" y="90" font-size="54" font-weight="bold" text-anchor="middle" fill="#33404f">состояния родителя</text>
+<rect x="70" y="150" width="1060" height="180" rx="30" fill="#e4ebf1" stroke="#33404f" stroke-width="7"/>
+<g fill="#33404f"><circle cx="150" cy="240" r="30"/><circle cx="270" cy="240" r="30"/><circle cx="390" cy="240" r="30"/><circle cx="510" cy="240" r="30"/><circle cx="630" cy="240" r="30"/><circle cx="750" cy="240" r="30"/></g>
+<circle cx="1000" cy="240" r="30" fill="#b5391f"/>
+<line x1="875" y1="115" x2="875" y2="380" stroke="#b5391f" stroke-width="13" stroke-dasharray="30 16"/>
+<text x="875" y="435" font-size="42" font-weight="bold" text-anchor="middle" fill="#b5391f">наша черта</text>
+<g transform="translate(350,680)"><circle r="150" fill="none" stroke="#2c7a3d" stroke-width="13"/>
+<g fill="#33404f"><circle cx="0" cy="-150" r="30"/><circle cx="130" cy="-75" r="30"/><circle cx="130" cy="75" r="30"/><circle cx="0" cy="150" r="30"/><circle cx="-130" cy="75" r="30"/><circle cx="-130" cy="-75" r="30"/></g></g>
+<circle cx="950" cy="680" r="30" fill="#b5391f"/>
+<circle cx="950" cy="680" r="150" fill="none" stroke="#c9c4b5" stroke-width="7" stroke-dasharray="12 20"/>
+<text x="350" y="930" font-size="46" font-weight="bold" text-anchor="middle" fill="#2c7a3d">есть обход</text>
+<text x="950" y="930" font-size="46" font-weight="bold" text-anchor="middle" fill="#b5391f">обходить нечего</text>
+</svg>
