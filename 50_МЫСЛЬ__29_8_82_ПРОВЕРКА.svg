@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 960" width="1200" height="960" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="960" fill="#fffdf7"/>
+<line x1="600" y1="40" x2="600" y2="920" stroke="#ccc" stroke-width="4" stroke-dasharray="14 12"/>
+<text x="300" y="85" font-size="50" font-weight="bold" text-anchor="middle" fill="#2c7a3d">внутрь</text>
+<text x="900" y="85" font-size="50" font-weight="bold" text-anchor="middle" fill="#b3361f">наружу</text>
+<g stroke="#9aa3ad" stroke-width="8" fill="none" stroke-dasharray="18 13"><circle cx="300" cy="330" r="205"/><circle cx="300" cy="330" r="172"/></g>
+<circle cx="300" cy="330" r="135" fill="#f7cd8a" stroke="#8a4a00" stroke-width="7"/>
+<g stroke="#8a4a00" stroke-width="6" fill="#e08a1e"><circle cx="240" cy="315" r="36"/><circle cx="360" cy="315" r="36"/><circle cx="300" cy="400" r="36"/></g>
+<g stroke="#8a4a00" stroke-width="7"><circle cx="900" cy="330" r="205" fill="#fbe3bd"/><circle cx="900" cy="330" r="150" fill="#f7cd8a"/><circle cx="900" cy="330" r="98" fill="#f2b455"/><circle cx="900" cy="330" r="46" fill="#e08a1e"/></g>
+<path d="M950,330 H1070" stroke="#b3361f" stroke-width="16" stroke-linecap="round"/><path d="M1062,298 L1112,330 L1062,362 z" fill="#b3361f"/>
+<g fill="none" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+<path d="M70,635 l20,24 l38,-50" stroke="#2c7a3d"/><path d="M670,635 l20,24 l38,-50" stroke="#2c7a3d"/>
+<path d="M70,740 l20,24 l38,-50" stroke="#2c7a3d"/><path d="M675,712 l46,46 M721,712 l-46,46" stroke="#b3361f"/>
+<path d="M75,817 l46,46 M121,817 l-46,46" stroke="#b3361f"/><path d="M670,845 l20,24 l38,-50" stroke="#2c7a3d"/></g>
+<g font-size="38" fill="#33404f">
+<text x="160" y="650">законы целы</text><text x="760" y="650">законы целы</text>
+<text x="160" y="755">сначала родитель</text><text x="760" y="755">сначала ребёнок</text>
+<text x="160" y="855">порог без рождения</text><text x="760" y="855">порог — рождение</text></g>
+</svg>
