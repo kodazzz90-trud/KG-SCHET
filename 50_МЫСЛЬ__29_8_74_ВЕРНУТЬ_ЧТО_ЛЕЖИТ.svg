@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="960" viewBox="0 0 1200 960" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="k" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="2.8" markerHeight="2.8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+<g id="m"><rect x="-150" y="-110" width="300" height="220" rx="30" fill="#e9def7" stroke="#7a4bb8" stroke-width="12"/></g></defs>
+<rect width="1200" height="960" fill="#fff"/><line x1="600" y1="40" x2="600" y2="920" stroke="#ccc" stroke-width="6"/>
+<g font-size="44" font-weight="bold" text-anchor="middle" fill="#222">
+<text x="300" y="80">сейчас</text><text x="900" y="80">предлагаю</text>
+<g id="top"><circle cx="300" cy="185" r="34" fill="#2b6cb0"/><text x="348" y="198" text-anchor="start" font-size="36" fill="#2b6cb0">соседям</text>
+<line x1="300" y1="325" x2="300" y2="245" stroke="#333" stroke-width="16" marker-end="url(#k)"/>
+<use href="#m" x="300" y="450"/><circle cx="250" cy="470" r="34" fill="#e08a1e"/><circle cx="350" cy="470" r="34" fill="#e08a1e"/>
+<line x1="300" y1="575" x2="300" y2="665" stroke="#333" stroke-width="16" marker-end="url(#k)"/></g>
+<use href="#top" x="600"/>
+<text x="300" y="393" fill="#7a4bb8" font-size="36">зеркало</text><text x="900" y="393" fill="#7a4bb8" font-size="36">зеркало</text>
+<circle cx="200" cy="740" r="34" fill="#e08a1e"/><circle cx="300" cy="740" r="34" fill="#e08a1e"/><circle cx="400" cy="740" r="34" fill="#fff" stroke="#d6453d" stroke-width="9" stroke-dasharray="14 9"/>
+<circle cx="850" cy="740" r="34" fill="#e08a1e"/><circle cx="950" cy="740" r="34" fill="#e08a1e"/>
+<text x="300" y="860" fill="#d6453d">вернуть 3</text><text x="900" y="860" fill="#2f9e5b">вернуть 2</text>
+</g></svg>
