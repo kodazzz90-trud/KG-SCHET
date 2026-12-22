@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 830" width="1200" height="830" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fffdf7"/>
+<line x1="600" y1="40" x2="600" y2="800" stroke="#ccc" stroke-width="4" stroke-dasharray="14 12"/>
+<text x="300" y="75" font-size="46" font-weight="bold" text-anchor="middle" fill="#b3361f">сейчас</text>
+<text x="900" y="75" font-size="46" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагаю</text>
+<g fill="none" stroke="#1d6fd1" stroke-width="12" stroke-linecap="round">
+<path d="M130,135 Q300,215 470,135"/><path d="M175,180 Q300,245 425,180"/>
+<path d="M730,135 Q900,215 1070,135"/><path d="M775,180 Q900,245 1025,180"/></g>
+<text x="300" y="135" font-size="34" text-anchor="middle" fill="#1d6fd1">круг сверху</text>
+<text x="900" y="135" font-size="34" text-anchor="middle" fill="#1d6fd1">круг сверху</text>
+<!-- место -->
+<g stroke="#444" stroke-width="7">
+<rect x="90" y="430" width="420" height="300" rx="24" fill="#fbe3b0"/>
+<rect x="90" y="430" width="105" height="300" rx="24" fill="#f08a5d"/>
+<rect x="690" y="430" width="420" height="300" rx="24" fill="#fbe3b0"/>
+<rect x="690" y="430" width="105" height="300" rx="24" fill="#a9d6a0"/></g>
+<g stroke="#8a6410" stroke-width="5" fill="#fff4d6">
+<circle cx="275" cy="515" r="55"/><circle cx="420" cy="510" r="62"/><circle cx="290" cy="650" r="48"/><circle cx="425" cy="650" r="52"/>
+<circle cx="875" cy="515" r="55"/><circle cx="1020" cy="510" r="62"/><circle cx="890" cy="650" r="48"/><circle cx="1025" cy="650" r="52"/></g>
+<!-- стрелки -->
+<path d="M300,250 C300,330 145,300 143,385" fill="none" stroke="#1d6fd1" stroke-width="40"/>
+<path d="M103,372 L183,372 L143,428 z" fill="#1d6fd1"/>
+<g fill="none" stroke="#1d6fd1">
+<path d="M880,250 C860,330 745,300 743,390" stroke-width="10"/>
+<path d="M920,250 C930,320 950,320 950,380" stroke-width="30"/></g>
+<path d="M722,384 L764,384 L743,424 z" fill="#1d6fd1"/><path d="M915,372 L985,372 L950,424 z" fill="#1d6fd1"/>
+<text x="330" y="345" font-size="40" fill="#b3361f" font-weight="bold">целиком</text><path d="M200,585 L240,585" stroke="#1d6fd1" stroke-width="4"/><path d="M236,576 L254,585 L236,594 z" fill="#1d6fd1"/>
+<text x="985" y="300" font-size="40" fill="#2c7a3d" font-weight="bold">делится</text>
+<text x="142" y="785" font-size="34" text-anchor="middle" fill="#333">остаток</text>
+<text x="365" y="785" font-size="34" text-anchor="middle" fill="#8a6410">вложенные</text>
+<text x="742" y="785" font-size="34" text-anchor="middle" fill="#333">остаток</text>
+<text x="965" y="785" font-size="34" text-anchor="middle" fill="#8a6410">вложенные</text>
+</svg>
