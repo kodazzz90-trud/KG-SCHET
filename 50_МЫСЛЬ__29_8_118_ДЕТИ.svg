@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1000" width="1200" height="1000" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="1000" fill="#fffdf7"/>
+<text x="300" y="90" font-size="50" font-weight="bold" text-anchor="middle" fill="#b5391f">каждое отдельно</text>
+<text x="900" y="90" font-size="50" font-weight="bold" text-anchor="middle" fill="#2c7a3d">по сторонам</text>
+<line x1="600" y1="40" x2="600" y2="960" stroke="#d9d2c0" stroke-width="6"/>
+<g fill="none" stroke="#33404f" stroke-width="9"><circle cx="300" cy="280" r="135"/><circle cx="900" cy="280" r="135"/></g>
+<g id="k" ><g fill="#c06a1a"><circle cx="230" cy="220" r="24"/><circle cx="225" cy="290" r="19"/><circle cx="255" cy="345" r="14"/></g>
+<g fill="#2f6fa8"><circle cx="365" cy="220" r="24"/><circle cx="375" cy="290" r="19"/><circle cx="345" cy="345" r="14"/></g></g>
+<use href="#k" x="600"/>
+<g stroke="#33404f" stroke-width="10"><path d="M300,435 V530"/><path d="M850,425 L770,525"/><path d="M950,425 L1030,525"/></g>
+<g stroke="#33404f" stroke-width="7" fill="none"><circle cx="75" cy="640" r="42"/><circle cx="165" cy="640" r="42"/><circle cx="255" cy="640" r="42"/><circle cx="345" cy="640" r="42"/><circle cx="435" cy="640" r="42"/><circle cx="525" cy="640" r="42"/><circle cx="750" cy="650" r="110"/><circle cx="1050" cy="650" r="110"/></g>
+<g fill="#c06a1a"><circle cx="75" cy="640" r="24"/><circle cx="165" cy="640" r="19"/><circle cx="255" cy="640" r="14"/><circle cx="725" cy="600" r="24"/><circle cx="785" cy="665" r="19"/><circle cx="725" cy="700" r="14"/></g>
+<g fill="#2f6fa8"><circle cx="345" cy="640" r="24"/><circle cx="435" cy="640" r="19"/><circle cx="525" cy="640" r="14"/><circle cx="1025" cy="600" r="24"/><circle cx="1085" cy="665" r="19"/><circle cx="1025" cy="700" r="14"/></g>
+<text x="300" y="850" font-size="40" text-anchor="middle" fill="#b5391f">много пустых детей</text>
+<text x="750" y="835" font-size="42" text-anchor="middle" fill="#c06a1a">материя</text>
+<text x="1050" y="835" font-size="42" text-anchor="middle" fill="#2f6fa8">зеркало</text>
+<text x="900" y="920" font-size="42" text-anchor="middle" fill="#2c7a3d">предлагается</text>
+</svg>

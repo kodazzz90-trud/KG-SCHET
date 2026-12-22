@@ -26,6 +26,8 @@ type oneRec struct {
 	sOwn, sCame, sGave, sUp, sDown, sOther    float64
 	atField, atCame                           float64 // к Разу от Раза, для родившего
 	mute                                      bool
+	flips int
+	lastF float64
 }
 
 var (
@@ -155,6 +157,10 @@ func (n *Nava) oneSettle(act int) error {
 		x.Add(x, r.field)
 		v, own, fl, cm := of(x), of(r.plan), of(r.field), of(r.came)
 		r.acts++
+		if r.lastF*fl < 0 {
+			r.flips++
+		}
+		r.lastF = fl
 		if x.Sign() <= 0 {
 			r.neg++
 			if os.Getenv("KG_STOP") != "" && err == nil {
@@ -228,6 +234,7 @@ func init() {
 			continue
 		}
 		k := float64(o.acts)
+		fmt.Printf("  знак Поля сменился %d из %d актов\n", o.flips, o.acts)
 		if o.name[0] == '*' {
 			fmt.Printf("  %s: актов %d; новое не больше нуля — %d; наименьшее %.3g Раза от Раза; в среднем пришло %.3g, Поле %.3g Раза от Раза; Поле прибавило в %d, убавило в %d\n",
 				o.name[1:], o.acts, o.neg, o.least, o.atCame/k, o.atField/k, o.up, o.down)
