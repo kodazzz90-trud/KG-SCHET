@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 830" width="1200" height="830" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="830" fill="#fffdf7"/>
+<line x1="600" y1="40" x2="600" y2="790" stroke="#ccc" stroke-width="4" stroke-dasharray="14 12"/>
+<text x="300" y="75" font-size="46" font-weight="bold" text-anchor="middle" fill="#b3361f">сейчас</text>
+<text x="900" y="75" font-size="46" font-weight="bold" text-anchor="middle" fill="#2c7a3d">предлагаю</text>
+<g fill="none" stroke="#1d6fd1" stroke-width="12" stroke-linecap="round">
+<path d="M80,140 Q130,240 80,340"/><path d="M120,160 Q160,240 120,320"/>
+<path d="M680,140 Q730,240 680,340"/><path d="M720,160 Q760,240 720,320"/></g>
+<g stroke="#1d6fd1" stroke-width="16"><path d="M165,240 H235"/><path d="M765,240 H835"/></g>
+<path d="M230,215 L272,240 L230,265 z" fill="#1d6fd1"/><path d="M830,215 L872,240 L830,265 z" fill="#1d6fd1"/>
+<text x="150" y="395" font-size="36" text-anchor="middle" fill="#1d6fd1">волна</text><text x="750" y="395" font-size="36" text-anchor="middle" fill="#1d6fd1">волна</text>
+<g stroke="#7a5aa8" stroke-width="7">
+<circle cx="330" cy="240" r="48" fill="#e2d6f3" stroke-dasharray="14 10"/><circle cx="480" cy="240" r="48" fill="#e2d6f3" stroke-dasharray="14 10"/>
+<circle cx="405" cy="590" r="58" fill="#b79be0"/>
+<circle cx="925" cy="240" r="48" fill="#e2d6f3" stroke-dasharray="14 10"/>
+<circle cx="1050" cy="590" r="58" fill="#b79be0"/><circle cx="830" cy="590" r="48" fill="#fffdf7" stroke-dasharray="14 10"/></g>
+<g stroke="#b3361f" stroke-width="14" fill="none"><path d="M335,305 L375,480"/><path d="M475,305 L435,480"/></g>
+<path d="M352,480 L396,470 L386,522 z" fill="#b3361f"/><path d="M458,480 L414,470 L424,522 z" fill="#b3361f"/>
+<path d="M940,305 L1025,480" stroke="#2c7a3d" stroke-width="14"/><path d="M1003,487 L1047,467 L1042,522 z" fill="#2c7a3d"/>
+<path d="M888,590 H955" stroke="#2c7a3d" stroke-width="12"/><path d="M950,568 L984,590 L950,612 z" fill="#2c7a3d"/>
+<g stroke="#888" stroke-width="6"><path d="M80,665 H540"/><path d="M700,665 H1150"/></g>
+<text x="310" y="745" font-size="42" font-weight="bold" text-anchor="middle" fill="#b3361f">все в одну точку</text>
+<text x="830" y="715" font-size="34" text-anchor="middle" fill="#555">родилось</text><text x="1050" y="715" font-size="34" font-weight="bold" text-anchor="middle" fill="#2c7a3d">след</text>
+</svg>
