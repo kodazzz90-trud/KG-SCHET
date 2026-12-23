@@ -20,6 +20,8 @@ import (
 func init() {
 	modes["ночь"] = nightLong
 	modes["своё"] = sameOwn
+	modes["место"] = placeText
+	modes["рисунок"] = placeDraw
 	modes["концы"] = endings
 	modes["предел"] = limits
 }
@@ -256,6 +258,191 @@ func ownPlain(rs []*sab, e []float64) []float64 {
 		p[j] /= best
 	}
 	return p
+}
+
+// Положение (блок 6, п. 5; A33): дети-материи пространства. Связь двоих — мера 8.153 на двух кругах; близость — разница темпов инверсий (последняя полная жизнь).
+// Пары — только для рисунка, в правила не входят, ничего не двигают.
+type dot struct {
+	s    *sab
+	name int     // которыми по счёту родами рождён
+	life float64 // последняя полная жизнь, акты · Раз; 0 — ещё не рожал
+}
+
+func (w *world) dots() (ds []dot) {
+	for _, k := range w.kids {
+		if k.up == w.car && k.on > 0 && k.tempo > 0 {
+			k.curve()
+			t := 0.0
+			if k.births > 0 {
+				t = float64(k.last) * w.raz
+			}
+			ds = append(ds, dot{k, k.batch, t})
+		}
+	}
+	return
+}
+
+func bond(a, b *sab) float64 {
+	x, _, _, _ := accordOf([]*sab{a, b}, []float64{1, 1})
+	return x
+}
+
+type shot struct {
+	title string
+	names []int
+	life  []float64
+	link  map[[2]int]float64
+}
+
+func (w *world) shoot(title string) *shot {
+	p := &shot{title: title, link: map[[2]int]float64{}}
+	ds := w.dots()
+	for i, d := range ds {
+		p.names, p.life = append(p.names, d.name), append(p.life, d.life)
+		for _, e := range ds[:i] {
+			p.link[[2]int{e.name, d.name}] = bond(e.s, d.s)
+		}
+	}
+	return p
+}
+
+func placeRun(c cfg, births int) (shots []*shot, text string) {
+	c.share, c.catch, c.maxAlive = true, true, 0
+	c.acts = int(c.till / c.raz)
+	linked(&c, "свой возврат", 0)
+	was := map[[2]int]float64{}
+	n0 := -1
+	var at, calm []float64 // насколько за акт меняется связь пары: в акт родов носителя и в остальные
+	var atT, calmT []float64
+	wasT := map[int]float64{}
+	c.each = func(w *world) {
+		if w.car == nil {
+			return
+		}
+		p := w.shoot("")
+		birth := n0 >= 0 && w.car.births != n0
+		n0 = w.car.births
+		for q, x := range p.link {
+			if y, ok := was[q]; ok {
+				if birth {
+					at = append(at, abs(x-y))
+				} else {
+					calm = append(calm, abs(x-y))
+				}
+			}
+		}
+		for i, n := range p.names {
+			if y := wasT[n]; y > 0 && p.life[i] > 0 {
+				if birth {
+					atT = append(atT, abs(math.Log(p.life[i]/y)))
+				} else {
+					calmT = append(calmT, abs(math.Log(p.life[i]/y)))
+				}
+			}
+			wasT[n] = p.life[i]
+		}
+		was = p.link
+		switch {
+		case w.car.births == births-1:
+			p.title = "до"
+			if len(shots) == 0 {
+				shots = append(shots, p)
+			}
+			shots[0] = p
+		case w.car.births == births:
+			p.title = "в акт родов"
+			if len(shots) == 1 {
+				shots = append(shots, p)
+			}
+			q := *p
+			q.title = "после"
+			if len(shots) == 2 {
+				shots = append(shots, &q)
+			}
+			shots[2] = &q
+		}
+	}
+	w := newWorld(c)
+	why := w.run()
+	m := func(x []float64) float64 { return first(mean(x)) }
+	text = fmt.Sprintf("Раз %v: %s; родов носителя %d. Связь пары за акт меняется: в акт родов %.4f, в остальные %.4f (случаев %d / %d); темп инверсий: %.4f, %.4f\n",
+		c.raz, why, w.car.births, m(at), m(calm), len(at), len(calm), m(atT), m(calmT))
+	return
+}
+
+func placeText(out *bufio.Writer, c cfg) {
+	if c.lid == 0 {
+		c.lid = 2
+	}
+	if c.till == 0 {
+		c.till = 8
+	}
+	razs := []float64{.034, .01, .0034}
+	text := make([]string, len(razs))
+	parallel(len(razs), func(i int) {
+		k := c
+		k.raz = razs[i]
+		shots, t := placeRun(k, 9)
+		for _, s := range shots {
+			t += "  " + s.title + ":"
+			for i, n := range s.names {
+				t += fmt.Sprintf(" %d — жизнь %.3f;", n, s.life[i])
+			}
+			t += "\n    связь:"
+			for i, n := range s.names {
+				for _, m := range s.names[:i] {
+					t += fmt.Sprintf(" %d–%d %.3f;", m, n, s.link[[2]int{m, n}])
+				}
+			}
+			t += "\n"
+		}
+		text[i] = t
+	})
+	for _, t := range text {
+		fmt.Fprint(out, t)
+	}
+}
+
+// placeDraw — рисунок: слева направо — темп инверсий (ближе — согласнее), толщина линии — связь двоих. Высота ничего не значит, только чтобы точки не слились.
+func placeDraw(out *bufio.Writer, c cfg) {
+	c.raz, c.lid, c.till = .01, 2, 8
+	shots, _ := placeRun(c, 8)
+	pick := []*shot{shots[0], shots[2]}
+	lo, hi := 9.0, 0.0
+	for _, s := range pick {
+		for _, l := range s.life {
+			if l > 0 {
+				lo, hi = min(lo, l), max(hi, l)
+			}
+		}
+	}
+	level := []float64{.5, .08, .84, .3, .7, .52, 1, .4, .62}
+	fmt.Fprint(out, `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" font-family="DejaVu Sans, Arial, sans-serif"><rect width="1200" height="1200" fill="#fbfaf6"/>`)
+	for i, s := range pick {
+		top := 95 + float64(i)*570
+		at := func(j int) (x, y float64) {
+			return 130 + 940*math.Log(s.life[j]/lo)/math.Log(hi/lo), top + 20 + 370*level[s.names[j]%len(level)]
+		}
+		fmt.Fprintf(out, `<rect x="30" y="%.0f" width="1140" height="470" rx="34" fill="#fff" stroke="#d8d2c4" stroke-width="3"/>`, top-35)
+		fmt.Fprintf(out, `<text x="60" y="%.0f" font-size="40" font-weight="700" fill="#3b3a36">%s</text>`, top-48, []string{"до родов пространства", "после: к следующим родам"}[i])
+		for a, n := range s.names {
+			for b, m := range s.names[:a] {
+				x1, y1 := at(a)
+				x2, y2 := at(b)
+				q := s.link[[2]int{m, n}]
+				fmt.Fprintf(out, `<line x1="%.0f" y1="%.0f" x2="%.0f" y2="%.0f" stroke="#c98a2b" stroke-opacity="%.2f" stroke-width="%.1f" stroke-linecap="round"/>`, x1, y1, x2, y2, min(.9, .15+q), 1+60*q*q)
+			}
+		}
+		for a, n := range s.names {
+			x, y := at(a)
+			col := "#2f6f8f"
+			if i == 1 && n == s.names[len(s.names)-1] {
+				col = "#b8402f"
+			}
+			fmt.Fprintf(out, `<circle cx="%.0f" cy="%.0f" r="33" fill="%s" stroke="#fff" stroke-width="5"/><text x="%.0f" y="%.0f" font-size="36" font-weight="700" fill="#fff" text-anchor="middle">%d</text>`, x, y, col, x, y+13, n)
+		}
+	}
+	fmt.Fprint(out, `<text x="40" y="1183" font-size="30" fill="#3b3a36">ближе — темп согласнее · толще — связь сильнее</text><text x="890" y="1183" font-size="30" font-weight="700" fill="#b8402f">красный — новый</text></svg>`)
 }
 
 func sameOwn(out *bufio.Writer, c cfg) {
