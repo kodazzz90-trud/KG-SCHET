@@ -6,7 +6,7 @@
 <text x="420" y="1090" font-size="34" text-anchor="middle" fill="#c02a75">роды</text>
 <text x="800" y="1090" font-size="34" text-anchor="middle" fill="#c02a75">роды</text>
 <g fill="none" stroke-width="10" stroke-linejoin="round" stroke-linecap="round">
-<path stroke="#e08a1e" d="M60 330Q110 210 160 290T260 330T350 260T420 330T520 250T620 340T710 260T800 330T900 250T1010 340T1140 270"/>
+<path stroke="#e08a1e" d="M60 330C105 330 105 250 150 250S195 330 240 330S285 250 330 250S375 330 420 330S465 250 510 250S555 330 600 330S645 250 690 250S735 330 780 330S825 250 870 250S915 330 960 330S1005 250 1050 250S1095 330 1140 330"/>
 <path stroke="#2f6fd0" d="M60 620H1140"/>
 <path stroke="#2c9a55" d="M60 930H420V850H800V970H1140"/>
 </g>
