@@ -149,6 +149,7 @@ type book struct {
 	// Для ночной копии (`53`): замеры и другая доля участия. Пусто — всё как в блоке 5.
 	seen   func(w *world, ch *choir, best float64, u []float64)
 	gift   func(k *sab, x float64)
+	giftUp func(m *sab, x float64) // `57`: то же, данное матери
 	smooth func(rs []*sab, e []float64) []float64
 	both   bool    // 8.154: мать, если её круг среди согласных, получает ту же прибавку
 	moreUp float64 // из прибавки — матерям
@@ -294,6 +295,9 @@ func act5(c *cfg, name string, from float64) *book {
 			if b.both && len(rs) < len(ch.rs) && !m.gone { // 8.154, поправка 1: мать среди согласных получает то же, в своей мере
 				x := a * m.accord * ch.um
 				give(m, x)
+				if b.giftUp != nil {
+					b.giftUp(m, x)
+				}
 				if w.since() >= from {
 					b.usual += abs(a)
 					b.more += abs(x)

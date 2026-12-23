@@ -54,6 +54,7 @@ type sab struct {
 	face, p, moved    float64
 	base, ground      float64 // место рождения; место Г сейчас (8.137)
 	trace             float64
+	stand             float64 // `57`: где стояла Г в начале нынешнего своего СЕЙЧАС — при рождении или последних родах
 	out, low          bool
 	licks, parts      []lick
 	stone             float64
@@ -124,6 +125,8 @@ type cfg struct {
 	extra    func(w *world, pz bool) // `50`: круг между согласными сильнее; после обычных кругов, до сверки «отдано = дошло»
 	back     bool                    // `50`, блок 5, п. 3: кончившийся возвращается матери прежними её различиями весь — и Пр, и Г; Г матери и части не трогаются
 	soft     bool                    // `53`, блок 6, п. 4: у предела своего рода чужая волна сдвигает меньше, непринятое остаётся у отдавшего [Г]
+
+	mirG bool // `57`, блок 7, п. 3: шаг зеркала мерит сама его Г
 
 	onEnd func(w *world, m *sab, before, after bool) // `53`: мать приняла кончившегося; была ли у порога до этого и после
 }
@@ -300,7 +303,7 @@ func (w *world) start(s *sab, x, born float64) {
 		at = born
 	}
 	s.licks = []lick{{s.face, toward(at, side, s.kind, 1-w.raz), side}}
-	s.base, s.ground = born, x
+	s.base, s.ground, s.stand = born, x, x
 	s.p = toShare(s.sum())
 	if s.kind == space {
 		s.stone += s.p - toShare(x)
@@ -323,6 +326,20 @@ func (w *world) swingP(s *sab) float64 {
 	if s.kind == mirror {
 		if q >= .5 {
 			halt("%s: зеркало не ниже равенства", s.name())
+		}
+		if w.mirG { // `57`: шаг мерит сама Г, от своего места, а не целое; целое сдвигается на шаг весом Г
+			g := toShare(s.ground)
+			if g >= .5 {
+				halt("%s: Г зеркала не ниже равенства", s.name())
+			}
+			ng := g - raz*(.5-g)
+			if g < s.home() {
+				ng = g + raz*g
+			}
+			s.ground += 2 * (ng - g)
+			step := (ng - g) * (1 - s.had())
+			s.p += step
+			return step
 		}
 		nq := q - raz*(.5-q)
 		if q < s.home() {
@@ -779,6 +796,10 @@ func (s *sab) excess() {
 func (w *world) rate(s *sab) float64 {
 	x := w.raz * (2*s.p - 1)
 	switch w.tempo {
+	case "рождение": // блок 7: ритм от места рождения, на всю жизнь (A16, A33)
+		return w.raz * s.base
+	case "жизнь": // блок 7: от места Г в начале своего СЕЙЧАС и до следующих своих родов (A35, A23)
+		return w.raz * s.stand
 	case "б": // П после взятия: взятое сошло с П на Пр (8.87)
 		return x / (s.p - s.moved/2)
 	case "б2": // П как доля оси П/З: взятое поровну вычтено из записи p
@@ -1399,6 +1420,7 @@ func main() {
 	flag.BoolVar(&c.sib, "sib", false, "")
 	flag.BoolVar(&c.back, "back", false, "")
 	flag.BoolVar(&c.soft, "soft", false, "")
+	flag.BoolVar(&c.mirG, "mirg", false, "")
 	flag.Parse()
 	out := bufio.NewWriter(os.Stdout)
 	defer out.Flush()

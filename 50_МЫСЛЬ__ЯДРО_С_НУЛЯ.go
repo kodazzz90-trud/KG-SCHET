@@ -36,6 +36,8 @@
 //	       Круг слышен (8.145): в суммах Поля материя стоит там, где часть с избытком, — вместо места Г, весом Г.
 //	       Каждая часть всегда прошла ту же долю своего пути, что вся материя — своего: вернулась материя домой — вернулись и части (8.152). Сторону
 //	       различия, ставшего частью, закрепляет инверсия — по месту, где она его застала (8.108, 8.152). Темп круга — Раз · (П − З); целый круг за СЕЙЧАС матери не обязателен (8.146).
+//	Третья связь — ритмы (8.153–8.154): круги внутри одной матери; один замкнулся — вернулись те, кто сам прошёл целые обороты, и не столько же; Поле отвечает согласным
+//	       сильнее, каждому — его числом, и матери тоже, если её круг среди согласных. Форма меры — [Г].
 //	Круг снизу (8.149): приход от ребёнка мерится всем местом матери — ею самой и всем, что в ней, — а не её остатком.
 //	Вложенные — у каждого сабита свои (`29` 8.130): родив, все три рода живут, как до родов (8.132), и рожают снова; дети с матерью не едут.
 //
@@ -153,7 +155,13 @@ type Nava struct {
 	// Круг слышен (8.145), для отчёта: наименьший вклад материи в сумму Поля и чей он.
 	lowVoice   *big.Float
 	lowVoiceAt string
-	birthOff   map[bool]*big.Float //насколько материя или зеркало отошли в своих родах, доля оси; true — принимавшие кончившихся (замер, 8.137)
+	// Третья связь (8.153–8.154): off — отход внутри каждой матери в этом акте (последний — носитель), tuned — у скольких кругов число согласия не ноль.
+	// Для отчёта: tieUsual — обычный ответ согласным кругам, tieMore — прибавка, tieUp — из неё матерям, всё по величине; tieTop — наибольшее число.
+	off                      []*big.Float
+	tuned                    int
+	tieUsual, tieMore, tieUp float64
+	tieTop                   float64
+	birthOff                 map[bool]*big.Float //насколько материя или зеркало отошли в своих родах, доля оси; true — принимавшие кончившихся (замер, 8.137)
 }
 
 // scaleOf — величина звена в мере звена над ним, в долях лика того звена. У звена цепи — 1 (его целое — весь
@@ -703,14 +711,19 @@ func (s *Sabit) along() {
 	if len(s.at) == 0 {
 		return
 	}
-	left := zero().Quo(s.ground, s.base) // 1 − f
-	if s.ground.Cmp(s.base) >= 0 {
-		left = zero().Quo(zero().Sub(whole, s.ground), zero().Sub(whole, s.base))
-	}
+	left := s.left()
 	for j, l := range s.parts {
 		off := zero().Sub(l.y, s.base)
 		s.at[j] = off.Add(off.Mul(off, left), s.ground)
 	}
+}
+
+// left — 1 − f: во сколько раз отход частей материи от места её Г сейчас меньше, чем при рождении (`29` 8.152).
+func (s *Sabit) left() *big.Float {
+	if s.ground.Cmp(s.base) >= 0 {
+		return zero().Quo(zero().Sub(whole, s.ground), zero().Sub(whole, s.base))
+	}
+	return zero().Quo(s.ground, s.base)
 }
 
 // carry — сдвиг целого зеркала на dx (перевес) несёт одна его Г: различия стоят, поэтому сама Г сдвигается на dx, делённый на её вес (`29` 8.78,
@@ -831,7 +844,7 @@ func (n *Nava) within(d Difference, act int, who string) error {
 }
 
 // ledger — весь Пр материи или зеркала по записям (`29` 8.84, автор: вести отдельно): начальный Раз + своё + взятое у пары
-// (сколько несёт сейчас, moved) + пришедшее кругами (за вычетом ушедшего) + ответ Поля + вошедшее с кончившимися (8.137). Должно дать лик: иначе
+// (сколько несёт сейчас, moved) + пришедшее кругами (за вычетом ушедшего) + ответы Поля, и прибавка согласным (8.154) + вошедшее с кончившимися (8.137). Должно дать лик: иначе
 // Пр взялся ниоткуда (A19). seed — начальный Раз в нынешней мере: приняв кончившегося, сабит меряется новым целым.
 func (s *Sabit) ledger() *big.Float {
 	s.initLink()
@@ -848,7 +861,8 @@ func (s *Sabit) ledger() *big.Float {
 	}
 	x.Add(x, s.circles())
 	x.Add(x, s.field)
-	return x.Add(x, s.inner)
+	x.Add(x, s.inner)
+	return x.Add(x, s.tied)
 }
 
 // circles — что круги Г/Пр в сумме дали сабиту: пришло минус ушло.
@@ -1145,8 +1159,13 @@ type Sabit struct {
 	rest   float64
 	// Связь осей (8.25), для отчёта: сумма толчков пары (Пр больше) и ответов Поля (+ к Пр, − к Г), в мере сабита.
 	// С 8.63 push — взятое Пр у пары всего.
-	// inner — то же, что field, но от ответа внутри матери (8.139).
-	push, field, inner *big.Float
+	// inner — то же, что field, но от ответа внутри матери (8.139); tied — от третьей связи (8.154).
+	push, field, inner, tied *big.Float
+	// Третья связь (8.153–8.154): tempo — доля круга за прошлый акт (nil — круг ещё не шёл); ring — форма круга, данная рождением; числа согласия в
+	// этом акте: agree — среди кругов внутри его матери, lead — его же круга среди кругов внутри него самого.
+	tempo       *big.Float
+	ring        *ring
+	agree, lead float64
 	// Обмен в паре: moved — взятое, которое пара несёт сейчас: сколько перешло с оси П/З на ось Г/Пр (8.87), со знаком: материя +,
 	// зеркало −; доля зависит только от П/З сейчас (8.88, 8.94). Для отчёта: gave — отдано всего.
 	gave, moved *big.Float
@@ -1456,7 +1475,7 @@ func ended(d Difference) bool {
 func (s *Sabit) initLink() {
 	if s.push == nil {
 		s.push, s.field, s.gave = zero(), zero(), zero()
-		s.lost, s.moved, s.inner = zero(), zero(), zero()
+		s.lost, s.moved, s.inner, s.tied = zero(), zero(), zero(), zero()
 	}
 }
 
@@ -1680,6 +1699,7 @@ func (n *Nava) fieldInside() error {
 		return nil
 	}
 	off, _, _ := n.away()
+	n.off = off // тем же отходом меряется прибавка согласным (8.154)
 	reached := 0
 	for i := range n.kids {
 		b := n.kidUp[i]
@@ -1720,6 +1740,226 @@ func (n *Nava) fieldInside() error {
 		reached, len(n.kids))
 }
 
+// ─────────────── Третья связь — ритмы (`29` 8.150, 8.153–8.154, автор) ───────────────
+//
+// Круги внутри одной матери — её детей-материй и её собственный, если она материя, — слышны вместе и целиком, какие они есть сейчас (8.150: A07 ш. 3–4,
+// A15, A23); ничего не копится. Один круг замыкается, пройдя k оборотов; вместе с ним вернулись те, кто сам прошёл целые обороты — ближайшее целое
+// (`00_СЧЁТ` ш. 3–4) — и не столько же, сколько он (A21: совпал — не кратен), и хотя бы один. Насколько вернулся — как его круг, сдвинутый на пройденное,
+// ложится сам на себя (lies). Сила возврата — среднее по остальным кругам, весом их отхода в состоянии матери, делённое на число пройденных средних
+// оборотов. Против: A07 ш. 4 — почти равные темпы идут вместе, а слышны слабо.
+//
+// Число круга — лучшее по всем возвратам, в которых вернулся он сам: сила возврата · насколько он лёг на себя; у замкнувшегося — вся сила (8.154, поправка
+// 2: A33, «уникальный профиль глубин резонансов»; A21, «градуирован непрерывно»). Поле отвечает согласным сильнее: прибавка = обычный ответ внутри
+// матери · это число (A07 ш. 4, A21, A24). Матери, если её круг среди согласных, — та же прибавка в её мере (поправка 1: A24, ПАМЯТЬ — «оба уровня
+// усиливаются одновременно»).
+//
+// [Г] вся форма меры и вес круга. Порядок простых отношений вписан делением на обороты — не находка. Обороты замкнувшегося — не больше 2000 [Г, счёт].
+// Мера считается в float64: это множитель к точному ответу, законам записи (A19) он не касается — круг и запись получают одно и то же число.
+
+// ring — круг материи: от него отходы частей от места Г при рождении; в ходе «доля своего пути» (8.152) форма его не меняется.
+type ring struct {
+	cut, dev []float64 // конец каждой части в круге (доля оборота) и её отход, в порядке обхода
+	square   float64   // средний по кругу квадрат отхода
+}
+
+func (s *Sabit) rings() *ring {
+	if s.ring != nil {
+		return s.ring
+	}
+	k, all := len(s.parts), zero()
+	for _, l := range s.parts {
+		all.Add(all, l.size)
+	}
+	r, at := &ring{}, zero()
+	for i := range k {
+		j := i
+		if s.parts[0].side < 0 {
+			j = k - 1 - i
+		}
+		l := s.parts[j]
+		w, _ := zero().Quo(l.size, all).Float64()
+		y, _ := zero().Sub(l.y, s.base).Float64()
+		at.Add(at, l.size)
+		c, _ := zero().Quo(at, all).Float64()
+		r.cut, r.dev = append(r.cut, c), append(r.dev, y)
+		r.square += w * y * y
+	}
+	r.cut[k-1] = 1
+	s.ring = r
+	return r
+}
+
+// lies — насколько круг, сдвинутый на долю x оборота, ложится сам на себя: 1 — точно. Счёт точный, по границам частей.
+func (r *ring) lies(x float64) float64 {
+	x -= math.Floor(x)
+	n, t, sum := len(r.cut), 0.0, 0.0
+	for i, j := 0, sort.SearchFloat64s(r.cut, x); i < n; {
+		end := r.cut[j%n] - x + float64(j/n) // где кончается часть, на которую легло; j ≥ n — уже следующий оборот
+		next := min(r.cut[i], end)
+		if next > t {
+			sum += (next - t) * r.dev[i] * r.dev[j%n]
+			t = next
+		}
+		if end <= r.cut[i] {
+			j++
+		} else {
+			i++
+		}
+	}
+	return sum / r.square
+}
+
+// tune — число каждого круга: лучшее по возвратам, в которых вернулся он сам. e — вес круга. Перебор обрывается там, где лучшего уже не выйдет.
+func tune(rs []*ring, tempo, e []float64) []float64 {
+	const most = 2000
+	best := make([]float64, len(rs))
+	mid, all, fast := 0.0, 0.0, 0.0
+	for i := range rs {
+		mid += tempo[i] / float64(len(rs))
+		all += e[i]
+		fast = max(fast, tempo[i])
+	}
+	on := make([]float64, len(rs))
+	for k := 1.0; k < most; k++ {
+		low := best[0] // ниже него силе возврата уже не за чем: ничьё число не вырастет
+		for _, b := range best {
+			low = min(low, b)
+		}
+		if fast/(k*mid) <= low {
+			break
+		}
+		for i := range rs {
+			top := tempo[i] / (k * mid) // сила возврата не больше этого
+			if top <= low || all <= e[i] {
+				continue
+			}
+			sum := 0.0
+			for j := range rs {
+				on[j] = 0
+				turns := k / tempo[i] * tempo[j]
+				if c := math.Round(turns + 1e-9); j != i && c != k && c != 0 {
+					on[j] = rs[j].lies(turns)
+					sum += e[j] * on[j]
+				}
+			}
+			if sum <= 0 {
+				continue // остальные легли мимо — возврата нет; без этого минус на минус дал бы ложное согласие
+			}
+			on[i] = 1
+			v := sum / (all - e[i]) * top
+			for j := range best {
+				best[j] = max(best[j], v*on[j])
+			}
+		}
+	}
+	return best
+}
+
+// accord — числа согласия всех кругов у каждой матери, по тому, что есть к началу акта.
+func (n *Nava) accord() {
+	n.tuned = 0
+	nk := len(n.kids)
+	choir := make([][]int, nk+1) // дети-материи с идущим кругом, по матерям; последняя — носитель
+	for i, d := range n.kids {
+		d.sabit.agree, d.sabit.lead = 0, 0
+		if d.sabit.tempo == nil {
+			continue
+		}
+		b := n.kidUp[i]
+		if b < 0 {
+			b = nk
+		}
+		choir[b] = append(choir[b], i)
+	}
+	for b, ks := range choir {
+		var rs []*ring
+		var tempo, e []float64
+		join := func(s *Sabit, size *big.Float) {
+			r := s.rings()
+			t, _ := s.tempo.Float64()
+			a, _ := zero().Mul(zero().Mul(size, s.depth()), s.left()).Float64() // отход круга в состоянии матери: величина · вес Г · нынешний отход
+			rs, tempo, e = append(rs, r), append(tempo, t), append(e, a*a*r.square)
+		}
+		own := b < nk && len(ks) > 0 && n.kids[b].sabit.tempo != nil
+		if own {
+			join(n.kids[b].sabit, whole)
+		}
+		for _, i := range ks {
+			join(n.kids[i].sabit, n.kidSize[i])
+		}
+		if len(rs) < 2 {
+			continue // согласовываться не с кем
+		}
+		best := tune(rs, tempo, e)
+		for _, x := range best {
+			if x > 0 {
+				n.tuned++
+			}
+			n.tieTop = max(n.tieTop, x)
+		}
+		if own {
+			n.kids[b].sabit.lead = best[0]
+			best = best[1:]
+		}
+		for j, i := range ks {
+			n.kids[i].sabit.agree = best[j]
+		}
+	}
+}
+
+// answerAccord — третья связь: Поле отвечает согласным сильнее. Знак и величина — от обычного ответа внутри матери (fieldInside), умноженного на число круга.
+// Кончившимся в этом акте не даётся [Г, моё].
+func (n *Nava) answerAccord(gone []int) error {
+	if n.tuned == 0 {
+		n.skipped[mAccord] = true // двух идущих кругов внутри одной матери ещё нет или ни один не вернулся
+		return nil
+	}
+	ended := map[int]bool{}
+	for _, i := range gone {
+		ended[i] = true
+	}
+	given := 0
+	give := func(i int, off *big.Float, x float64, up bool) {
+		if x == 0 || ended[i] {
+			return
+		}
+		a := zero().Mul(raz, off)
+		usual, _ := zero().Abs(a).Float64()
+		a.Mul(a, num(x))
+		d := &n.kids[i]
+		d.face = zero().Sub(d.face, a)
+		d.sabit.initLink()
+		d.sabit.tied.Sub(d.sabit.tied, a)
+		if a.Sign() != 0 {
+			given++
+		}
+		n.tieUsual += usual
+		n.tieMore += usual * x
+		if up {
+			n.tieUp += usual * x
+		}
+	}
+	due := 0
+	for i := range n.kids {
+		s, b := n.kids[i].sabit, n.kidUp[i]
+		if b < 0 {
+			b = len(n.kids)
+		}
+		for _, x := range []float64{s.agree, s.lead} {
+			if x > 0 && !ended[i] {
+				due++
+			}
+		}
+		give(i, n.off[b], s.agree, false)
+		give(i, n.off[i], s.lead, true)
+	}
+	if due == 0 {
+		n.skipped[mAccord] = true
+		return nil
+	}
+	return n.mark(mAccord, given == due, "прибавка дошла до %d согласных кругов из %d", given, due)
+}
+
 // awayLog — отход целого от матери по роду матери, только для отчёта: сколько было отходов к П и к З, наибольший (доля оси).
 type awayLog struct {
 	toP, toZ int
@@ -1739,6 +1979,7 @@ func (n *Nava) noteAlien(d Difference) {
 	s.initLink()
 	in, _ := zero().Quo(zero().Abs(s.inner), d.differed()).Float64()
 	x := zero().Add(zero().Abs(s.field), s.got)
+	x.Add(x, zero().Abs(s.tied)) // и третья связь — чужое (8.154)
 	share, _ := zero().Quo(x, d.differed()).Float64()
 	share += in
 	if s.kind == "материя" && s.gen == 1 && s.births == 0 && n.alienFirst == nil {
@@ -1777,6 +2018,7 @@ const (
 	mPush               // обмен в паре (до 8.63 — толчок пары без знака)
 	mField              // ответ Поля
 	mFieldIn            // ответ Поля внутри матери
+	mAccord             // третья связь: согласным кругам Поле отвечает сильнее
 	mOrbit              // обход — ход избытка П по частям материи
 	mInversion          // инверсия звена — сабит
 	mDescendants        // инверсия сабита — потомки
@@ -1828,6 +2070,11 @@ var registry = [mCount]mechanism{
 	mFieldIn: {"ответ Поля внутри матери", "от отхода целого — матери и всего, что в ней, по весу — от места самой матери; Раз от отхода, её детям, каждому в его мере; " +
 		"отошло к П — Г больше, к З — Пр больше; складываются все, а не только материи", "A13, A19, A20, A23, A34, A37, A38, `11` ш. 2",
 		"`29` 8.108, 8.138–8.139 (против: A19 «от равновесия», A38 «толкает к П=З»)", "сама отдельная сумма внутри носителя; ответ идёт только детям, не глубже", true},
+	mAccord: {"третья связь — ритмы", "круги внутри матери — детей-материй и её собственный, если она материя, — слышны вместе, какие они есть к началу акта; один замкнулся — с ним " +
+		"вернулись те, кто сам прошёл целые обороты (ближайшее целое, хотя бы один) и не столько же, сколько он; число круга — лучшее по возвратам, где вернулся он сам: сила возврата · насколько " +
+		"он лёг на себя; прибавка = обычный ответ Поля внутри матери · это число; матери, если её круг среди согласных, — та же, в её мере",
+		"A07 ш. 3–4, A15, A21, A23, A24, A33, `00_СЧЁТ` ш. 3–4, ПАМЯТЬ", "`29` 8.150, 8.153, 8.154 (против: A07 ш. 4 — почти равные темпы идут вместе, а слышны слабо)",
+		"вся форма меры: вес круга, деление на пройденные обороты (им вписан порядок простых отношений), умножение; кончившимся в этом акте не даётся", true},
 	mOrbit: {"обход материи", "избыток П идёт по частям материи в порядке их мест П/З, после последней — первая; за акт — доля круга Раз · (П − З), по итогу акта, " +
 		"после взятия, со следующего за рождением; прошла целое — один круг, остаток идёт в следующий; частей меньше трёх — обхода нет; направление — сторона частей (к П — от менее плотной " +
 		"к более плотной, от П — наоборот); часть занимает в круге долю по своему весу; круг слышен: вклад материи в суммы Поля — с местом части, где избыток, вместо места Г, весом Г; " +
@@ -1910,7 +2157,7 @@ var influences = [iCount]influence{
 	iKind:    {"род потомка держит родителя (зеркало — от растворения)", "A38", false, "не вписано"},
 	iMirrorG: {"зеркало действует через Г", "A28, ЭКС03 (гипотеза ЯВЬ)", false, "не вписано"},
 	iResonance: {"резонанс потомков — высвобождение удержания при инверсии родителя", "A21, A36", false,
-		"не вписано; после формы рода (ритмы)"},
+		"согласным кругам Поле отвечает сильнее, и матери тоже (8.153–8.154); само высвобождение при инверсии (A36) не вписано"},
 	iFund: {"фундаментальность родителя — число вложенных в него уровней", "A16 (КГ32 пересказывает A16 наоборот)", false,
 		"не вписано; ни на что не влияет"},
 }
@@ -2135,6 +2382,7 @@ func (n *Nava) live(act int) error {
 // затем различие различает себя — рождается новое звено (шаг 5).
 func (n *Nava) hold(act int) error {
 	n.skipped[mOrbit] = true // пока материи с тремя частями нет; иначе снимет orbit
+	n.accord()               // третья связь слышит круги, какие они есть к началу акта (8.150)
 	m := len(n.levels)
 	was := make([]*big.Float, m)
 	step := make([]*big.Float, m)
@@ -2383,6 +2631,9 @@ func (n *Nava) hold(act int) error {
 	if err := n.couple(); err != nil {
 		return err
 	}
+	if err := n.answerAccord(gone); err != nil {
+		return err
+	}
 
 	beyondNow := false
 	defer func() {
@@ -2564,6 +2815,7 @@ func (n *Nava) orbit(act int) error {
 		if err := n.mark(mOrbit, x.Sign() > 0 && x.Cmp(whole) < 0, "акт %d, %s: доля круга за акт %s — не между нулём и целым", act, n.name(i), x.Text('g', 6)); err != nil {
 			return err
 		}
+		s.tempo = x
 		s.phase = zero().Add(s.phase, x)
 		if s.phase.Cmp(whole) >= 0 {
 			s.phase.Sub(s.phase, whole)
@@ -2846,7 +3098,7 @@ func (n *Nava) absorb(i, act int) error {
 	if s.back == nil {
 		s.back = zero()
 	}
-	for _, x := range []**big.Float{&s.seed, &s.back, &s.own, &s.got, &s.lost, &s.field, &s.inner, &s.push, &s.gave, &s.moved} {
+	for _, x := range []**big.Float{&s.seed, &s.back, &s.own, &s.got, &s.lost, &s.field, &s.inner, &s.tied, &s.push, &s.gave, &s.moved} {
 		*x = shrink(*x)
 	}
 	s.back.Add(s.back, came)
@@ -3052,7 +3304,7 @@ func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 	}
 	if !space(d) {
 		own.own, own.got, own.lost, own.field, own.inner = zero(), zero(), zero(), zero(), zero()
-		own.seed, own.back = nil, nil
+		own.tied, own.seed, own.back = zero(), nil, nil
 	}
 	m := d
 	m.sabit = &own
@@ -3122,6 +3374,9 @@ func selfCheck() error {
 	if err := insideCheck(); err != nil {
 		return err
 	}
+	if err := accordCheck(); err != nil {
+		return err
+	}
 	// Обмен внутри пары (8.87): у материи Г и З не тронуты, у зеркала — Пр и П; сумма четырёх та же. Проверка кода.
 	for _, kind := range []string{"материя", "зеркало"} {
 		d := Difference{face: num(0.2), p: num(0.9), sabit: &Sabit{kind: kind}}
@@ -3176,6 +3431,67 @@ func selfCheck() error {
 				return fmt.Errorf("круги (%s): отданное ушло не с Пр", kind)
 			}
 		}
+	}
+	return nil
+}
+
+// accordCheck — проверка кода третьей связи (8.153–8.154): круг ложится сам на себя, как при прямом счёте по мелким долям; короткий перебор даёт то же, что
+// полный; совпавший круг в возврат не идёт, далёкий слышен слабо.
+func accordCheck() error {
+	r := &ring{cut: []float64{.2, .5, .6, 1}, dev: []float64{-.3, -.1, .2, .125}}
+	at := func(x float64) float64 {
+		x -= math.Floor(x)
+		return r.dev[min(sort.SearchFloat64s(r.cut, x), len(r.cut)-1)]
+	}
+	const fine = 40000
+	for i := range fine {
+		y := at((float64(i) + .5) / fine)
+		r.square += y * y / fine
+	}
+	for _, x := range []float64{0, .07, .2, .5, .83, 3.4} {
+		sum := 0.0
+		for i := range fine {
+			t := (float64(i) + .5) / fine
+			sum += at(t) * at(t+x) / fine
+		}
+		if math.Abs(r.lies(x)-sum/r.square) > 1e-3 {
+			return fmt.Errorf("третья связь: круг, сдвинутый на %.2f, лёг на себя на %.5f, а прямой счёт даёт %.5f", x, r.lies(x), sum/r.square)
+		}
+	}
+	rs, tempo, e := []*ring{r, r, r, r}, []float64{.01, .0207, .0149, .0333}, []float64{1, .5, .7, .2}
+	short := tune(rs, tempo, e)
+	mid, all := .0, .0
+	for i := range rs {
+		mid, all = mid+tempo[i]/4, all+e[i]
+	}
+	for j := range rs {
+		best := 0.0
+		for i := range rs {
+			for k := 1.0; k < 300; k++ {
+				back := func(q int) float64 {
+					if q == i {
+						return 1
+					}
+					turns := k / tempo[i] * tempo[q]
+					if c := math.Round(turns); c == 0 || c == k {
+						return 0
+					}
+					return r.lies(turns)
+				}
+				sum := -e[i]
+				for q := range rs {
+					sum += e[q] * back(q)
+				}
+				best = max(best, max(0, sum)/(all-e[i])*tempo[i]/(k*mid)*back(j))
+			}
+		}
+		if math.Abs(best-short[j]) > 1e-12 {
+			return fmt.Errorf("третья связь: число круга %d — %.6f, а полный перебор даёт %.6f", j, short[j], best)
+		}
+	}
+	two := func(x float64) float64 { return tune(rs[:2], []float64{.01, .01 * x}, []float64{1, 1})[0] }
+	if a, b, c := two(2), two(20), two(1.01); a <= b || a <= c {
+		return fmt.Errorf("третья связь: 1:2 (%.3f) слышно не сильнее, чем 1:20 (%.3f) и 100:101 (%.3f)", a, b, c)
 	}
 	return nil
 }
@@ -3565,6 +3881,10 @@ func main() {
 			fmt.Printf("Поле внутри, мать — %s: отход целого от её места к П — %d, к З — %d; наибольший %s оси.\n", kind, w.toP, w.toZ, w.most.Text('f', 5))
 		}
 	}
+	if n.tieUsual > 0 {
+		fmt.Printf("Третья связь: прибавка согласным — %.4f обычного ответа внутри матери, из неё матерям %.4f; наибольшее число согласия %.4f.\n",
+			n.tieMore/n.tieUsual, n.tieUp/n.tieMore, n.tieTop)
+	}
 	if w := n.alienFirst; w != nil {
 		fmt.Printf("Доля чужого в Пр, первая материя, первая жизнь: %.4f (в ней ответ внутри матери %.4f).\n", w.share, w.in)
 	}
@@ -3680,8 +4000,8 @@ func main() {
 					lies = s.moved
 				}
 				fmt.Printf("        откуда Пр, потомок %d (%s): начальный Раз %s; своё %s; взятое в паре на Пр %s; кругами (пришло − ушло) %s; "+
-					"ответ Поля %s; ответ внутри матери %s; всего %s. Качаний %d за %d актов.\n", i, s.kind, raz.Text('g', 4), s.own.Text('f', 5),
-					lies.Text('f', 5), s.circles().Text('f', 5), s.field.Text('f', 5), s.inner.Text('f', 5), k.face.Text('f', 5), s.mSwings, lived-s.born)
+					"ответ Поля %s; ответ внутри матери %s; третья связь %s; всего %s. Качаний %d за %d актов.\n", i, s.kind, raz.Text('g', 4), s.own.Text('f', 5),
+					lies.Text('f', 5), s.circles().Text('f', 5), s.field.Text('f', 5), s.inner.Text('f', 5), s.tied.Text('f', 5), k.face.Text('f', 5), s.mSwings, lived-s.born)
 				pp, zz := k.pz()
 				fmt.Printf("          четыре (8.87): Г %s, Пр %s, П %s, З %s; у материи взятое — с П на Пр, у зеркала — с Г на З.\n",
 					k.tension().center.Text('f', 5), k.face.Text('f', 5), pp.Text('f', 5), zz.Text('f', 5))
