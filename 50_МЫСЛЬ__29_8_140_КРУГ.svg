@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<defs>
+<marker id="o" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#e08e45"/></marker>
+<marker id="v" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.6" markerHeight="3.6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7a5aa6"/></marker>
+</defs>
+<rect width="1200" height="900" fill="#fbfaf6"/>
+<text x="600" y="66" font-size="44" text-anchor="middle" fill="#4d483e">Как избыток идёт по частям материи?</text>
+<!-- сверху: та же дорога -->
+<g fill="#d9d2c1" stroke="#8d8573" stroke-width="5">
+<circle cx="250" cy="215" r="34"/><circle cx="425" cy="215" r="41"/><circle cx="600" cy="215" r="48"/><circle cx="775" cy="215" r="55"/><circle cx="950" cy="215" r="62"/>
+</g>
+<line x1="270" y1="308" x2="930" y2="308" stroke="#e08e45" stroke-width="14" marker-start="url(#o)" marker-end="url(#o)"/>
+<text x="600" y="372" font-size="42" text-anchor="middle" fill="#6d675b">одной дорогой — качание</text>
+<line x1="80" y1="410" x2="1120" y2="410" stroke="#d6cfbf" stroke-width="4"/>
+<!-- снизу: круг -->
+<g fill="#d9d2c1" stroke="#8d8573" stroke-width="5">
+<circle cx="250" cy="630" r="34"/><circle cx="425" cy="630" r="41"/><circle cx="600" cy="630" r="48"/><circle cx="775" cy="630" r="55"/><circle cx="950" cy="630" r="62"/>
+</g>
+<path d="M175 610 C190 520 270 525 330 525 L860 525 C960 525 1030 530 1052 604" fill="none" stroke="#e08e45" stroke-width="17" marker-end="url(#o)"/>
+<path d="M1045 650 C1025 738 950 738 860 738 L330 738 C250 738 190 738 172 662" fill="none" stroke="#7a5aa6" stroke-width="17" marker-end="url(#v)"/>
+<text x="600" y="492" font-size="42" text-anchor="middle" fill="#a35f1f">туда — плотностью</text>
+<text x="600" y="800" font-size="42" text-anchor="middle" fill="#5d4288">обратно — пред-распадом</text>
+<text x="600" y="868" font-size="46" text-anchor="middle" fill="#4d483e">круг?</text>
+</svg>

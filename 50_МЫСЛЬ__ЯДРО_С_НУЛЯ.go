@@ -30,6 +30,7 @@
 //	Различия внутри сабита (`29` 8.107–8.126; лист `50_МЫСЛЬ__34`): каждое остаётся собой — величина, место, сторона; одно новое за акт;
 //	       дети — различия одной стороны. Условия годности — остановки. П − З сабита — место его Г весом Г и места
 //	       различий весом их величин, одно правило у трёх родов (8.128, 8.137). Кончившийся входит в мать целиком, мать сдвигается на его вес (8.137).
+//	Поле внутри матери (`29` 8.139): отвечает на отход целого — матери и всего, что в ней, — от места самой матери; Раз от отхода, её детям.
 //	Вложенные — у каждого сабита свои (`29` 8.130): родив, все три рода живут, как до родов (8.132), и рожают снова; дети с матерью не едут.
 //
 // Дальше не идём, пока шаг не разобран с автором.
@@ -137,7 +138,13 @@ type Nava struct {
 	// Концы вложенных (8.137), для отчёта: каждый словами; наибольший сдвиг матери за один конец (доля оси); наибольшее расхождение «было = стало».
 	ends               []string
 	endShift, worstEnd *big.Float
-	birthOff           map[bool]*big.Float // насколько материя или зеркало отошли в своих родах, доля оси; true — принимавшие кончившихся (замер, 8.137)
+	// Ответ Поля внутри матери (8.139), для отчёта: отход по роду матери; доля чужого за жизнь — у первой материи и по родам; насколько роды
+	// внутри вложенного сдвинули целое его места, доля оси: [0] — до взятия, [1] — после.
+	awaySeen   map[string]*awayLog
+	alienFirst *alienLog
+	alien      map[string]*alienLog
+	birthMove  [2]*big.Float
+	birthOff   map[bool]*big.Float //насколько материя или зеркало отошли в своих родах, доля оси; true — принимавшие кончившихся (замер, 8.137)
 }
 
 // scaleOf — величина звена в мере звена над ним, в долях лика того звена. У звена цепи — 1 (его целое — весь
@@ -808,7 +815,8 @@ func (s *Sabit) ledger() *big.Float {
 		x.Add(x, s.moved)
 	}
 	x.Add(x, s.circles())
-	return x.Add(x, s.field)
+	x.Add(x, s.field)
+	return x.Add(x, s.inner)
 }
 
 // circles — что круги Г/Пр в сумме дали сабиту: пришло минус ушло.
@@ -1093,7 +1101,8 @@ type Sabit struct {
 	rest   float64
 	// Связь осей (8.25), для отчёта: сумма толчков пары (Пр больше) и ответов Поля (+ к Пр, − к Г), в мере сабита.
 	// С 8.63 push — взятое Пр у пары всего.
-	push, field *big.Float
+	// inner — то же, что field, но от ответа внутри матери (8.139).
+	push, field, inner *big.Float
 	// Обмен в паре: moved — взятое, которое пара несёт сейчас: сколько перешло с оси П/З на ось Г/Пр (8.87), со знаком: материя +,
 	// зеркало −; доля зависит только от П/З сейчас (8.88, 8.94). Для отчёта: gave — отдано всего.
 	gave, moved *big.Float
@@ -1395,7 +1404,7 @@ func ended(d Difference) bool {
 func (s *Sabit) initLink() {
 	if s.push == nil {
 		s.push, s.field, s.gave = zero(), zero(), zero()
-		s.lost, s.moved = zero(), zero()
+		s.lost, s.moved, s.inner = zero(), zero(), zero()
 	}
 }
 
@@ -1527,7 +1536,130 @@ func (n *Nava) couple() error {
 		return err
 	}
 	all := len(n.levels) + len(n.kids)
-	return n.mark(mField, reached == all, "ответ Поля дошёл до %d из %d", reached, all)
+	if err := n.mark(mField, reached == all, "ответ Поля дошёл до %d из %d", reached, all); err != nil {
+		return err
+	}
+	return n.fieldInside()
+}
+
+// away — отход целого каждой матери от места самой матери (`29` 8.139, автор): (мать и всё, что в ней, по весу) / всё место − место матери, в её мере;
+// последнее — у носителя; nil — вложенных нет. Перевес — после взятия, как в сумме Навы. Мать на своих весах даёт ноль; внуки входят вместе с
+// ребёнком: их вес уже в его месте. all — сами суммы, S — места детей вместе.
+//
+// Опора: A23 — Поле «всегда работает относительно актуального основания»; `11` ш. 2 — ΔП «относительно фона носителя»; 8.108 — отклонение от
+// соотношения родителя и есть различие. Против: A19 — «от равновесия», A38 — «толкает к П=З». У Навы и у пространства это почти одно и то же,
+// внутри материи и зеркала — разное.
+func (n *Nava) away() (off, all, S []*big.Float) {
+	nk := len(n.kids)
+	shift := func(d Difference) *big.Float { return zero().Sub(zero().Mul(num(2), d.p), whole) }
+	off, all = make([]*big.Float, nk+1), make([]*big.Float, nk+1)
+	for i := range n.kids {
+		all[i] = shift(n.kids[i])
+	}
+	all[nk] = shift(n.levels[len(n.levels)-1])
+	count := make([]int, nk+1)
+	for i := nk - 1; i >= 0; i-- { // дети в списке позже матери
+		b := n.kidUp[i]
+		if b < 0 {
+			b = nk
+		}
+		count[b]++
+		all[b].Add(all[b], zero().Mul(all[i], n.kidSize[i]))
+	}
+	_, S = n.places()
+	for i := range off {
+		if count[i] == 0 {
+			continue
+		}
+		own := n.levels[len(n.levels)-1]
+		if i < nk {
+			own = n.kids[i]
+		}
+		off[i] = zero().Quo(all[i], zero().Add(whole, S[i]))
+		off[i].Sub(off[i], shift(own))
+	}
+	return off, all, S
+}
+
+// fieldInside — ответ Поля внутри каждой матери (`29` 8.139, автор): Раз от отхода, её детям, каждому в его мере один и тот же (8.27); знак — по A19:
+// отошло к П — Г больше, к З — Пр больше. Складываются все, а не только материи: Поле — от всех (A19, A37, A38); резонанс — материи с материями,
+// позже, когда будет ритм (A21, A24, A36). [Г, автор] сама отдельная сумма внутри носителя (A20, A34); [Г, автор] ответ — только детям, не глубже.
+func (n *Nava) fieldInside() error {
+	if len(n.kids) == 0 {
+		n.skipped[mFieldIn] = true // матерей ещё нет
+		return nil
+	}
+	off, _, _ := n.away()
+	reached := 0
+	for i := range n.kids {
+		b := n.kidUp[i]
+		if b < 0 {
+			b = len(n.kids)
+		}
+		a := zero().Mul(raz, off[b])
+		d := &n.kids[i]
+		d.face = zero().Sub(d.face, a)
+		d.sabit.inner.Sub(d.sabit.inner, a)
+		if a.Sign() != 0 {
+			reached++
+		}
+	}
+	for i, x := range off {
+		if x == nil {
+			continue
+		}
+		kind := n.levels[len(n.levels)-1].sabit.kind
+		if i < len(n.kids) {
+			kind = n.kids[i].sabit.kind
+		}
+		w := n.awaySeen[kind]
+		if w == nil {
+			w = &awayLog{most: zero()}
+			n.awaySeen[kind] = w
+		}
+		if x.Sign() > 0 {
+			w.toP++
+		} else {
+			w.toZ++
+		}
+		if m := zero().Abs(x); m.Cmp(w.most) > 0 {
+			w.most = m
+		}
+	}
+	return n.mark(mFieldIn, reached == len(n.kids), "ответ Поля внутри матери дошёл до %d из %d: целое стоит точно на месте матери — равного не может быть (A01)",
+		reached, len(n.kids))
+}
+
+// awayLog — отход целого от матери по роду матери, только для отчёта: сколько было отходов к П и к З, наибольший (доля оси).
+type awayLog struct {
+	toP, toZ int
+	most     *big.Float
+}
+
+// alienLog — доля чужого в Пр за одну жизнь, от рождения или родов до родов (`29` 8.118, главная проверка связи), только для отчёта. Чужое —
+// пришедшее кругами и оба ответа Поля, по величине без знака; доля — от Пр из различий при родах. in — в ней ответ внутри матери.
+type alienLog struct {
+	share, in float64
+	lives     int
+}
+
+// noteAlien — жизнь вложенного кончается родами: записать долю чужого.
+func (n *Nava) noteAlien(d Difference) {
+	s := d.sabit
+	s.initLink()
+	in, _ := zero().Quo(zero().Abs(s.inner), d.differed()).Float64()
+	x := zero().Add(zero().Abs(s.field), s.got)
+	share, _ := zero().Quo(x, d.differed()).Float64()
+	share += in
+	if s.kind == "материя" && s.gen == 1 && s.births == 0 && n.alienFirst == nil {
+		n.alienFirst = &alienLog{share, in, 1}
+	}
+	w := n.alien[s.kind]
+	if w == nil {
+		w = &alienLog{}
+		n.alien[s.kind] = w
+	}
+	w.share, w.in, w.lives = w.share+share, w.in+in, w.lives+1
 }
 
 // ─────────────── Реестр механизмов и проверка по КГ38 (`29` 8.29) ───────────────
@@ -1554,6 +1686,7 @@ const (
 	mRecursion          // рекурсия НАТ
 	mPush               // обмен в паре (до 8.63 — толчок пары без знака)
 	mField              // ответ Поля
+	mFieldIn            // ответ Поля внутри матери
 	mInversion          // инверсия звена — сабит
 	mDescendants        // инверсия сабита — потомки
 	mMatter             // форма материи — уход и возврат
@@ -1601,6 +1734,9 @@ var registry = [mCount]mechanism{
 	mField: {"ответ Поля", "один на всю Наву, от суммы П − З всех (в мере Навы); в мере каждого — Раз от |суммы|, до последнего " +
 		"потомка: к распаду — Г больше, к совпадению — Пр больше", "A13, A19, A20, A21, A37, `06`",
 		"`29` 8.24–8.28 (мера — только Раз)", "сложение смещений в мере Навы — прочтение Клода", true},
+	mFieldIn: {"ответ Поля внутри матери", "от отхода целого — матери и всего, что в ней, по весу — от места самой матери; Раз от отхода, её детям, каждому в его мере; " +
+		"отошло к П — Г больше, к З — Пр больше; складываются все, а не только материи", "A13, A19, A20, A23, A34, A37, A38, `11` ш. 2",
+		"`29` 8.108, 8.138–8.139 (против: A19 «от равновесия», A38 «толкает к П=З»)", "сама отдельная сумма внутри носителя; ответ идёт только детям, не глубже", true},
 	mInversion: {"инверсия звена — сабит", "лик дошёл до порога Г = Пр: прежнее различие стало основанием, Пр — с Раза; род — " +
 		"по режиму П/З; после первого сабита новые — только внутри него, звено вокруг него на пороге не рождает и качается дальше",
 		"A12, A15, A16, A17, A23, A28, `10` шаги 3–4", "шаг 7; `28`; `29` 8.2–8.3, 8.82", "что звено у порога дрожит, а не рождает (A17 — скорее против)", false},
@@ -2376,6 +2512,30 @@ func (n *Nava) deliver(i, act int) error {
 	if err != nil {
 		return err
 	}
+	// Замер (8.139): двигают ли роды целое этого места. В мере места: до взятия и после.
+	mean := func() [2]*big.Float {
+		_, all, S := n.away()
+		took := make([]*big.Float, len(n.kids)) // взятое i и всех, кто в нём, в его мере
+		for j := len(n.kids) - 1; j >= i; j-- {
+			if took[j] == nil {
+				took[j] = zero()
+			}
+			took[j].Add(took[j], zero().Abs(n.kids[j].moved()))
+			if u := n.kidUp[j]; u >= i {
+				if took[u] == nil {
+					took[u] = zero()
+				}
+				took[u].Add(took[u], zero().Mul(took[j], n.kidSize[j]))
+			}
+		}
+		w := zero().Add(whole, S[i])
+		return [2]*big.Float{zero().Quo(zero().Add(all[i], took[i]), w), zero().Quo(all[i], w)}
+	}
+	var before [2]*big.Float
+	if i >= 0 {
+		n.noteAlien(*d)
+		before = mean()
+	}
 	// Прежние дети (8.73) остаются какими были; изменилась мера матери — их величина переведена в новую меру
 	// (A19: ничего не прибавлено и не убавлено). [Прочтение Клода: тот же перевод, что у новых кусков.] Внуки меряются матерями — не тронуты.
 	for j, u := range n.kidUp {
@@ -2404,6 +2564,13 @@ func (n *Nava) deliver(i, act int) error {
 		n.kids = append(n.kids, b.kids[j])
 		n.kidSize = append(n.kidSize, zero().Quo(b.piece[j], b.rest)) // величина в новой мере матери
 		n.kidUp = append(n.kidUp, i)
+	}
+	if i >= 0 {
+		for j, x := range mean() {
+			if x.Sub(x, before[j]).Abs(x); n.birthMove[j] == nil || x.Cmp(n.birthMove[j]) > 0 {
+				n.birthMove[j] = x
+			}
+		}
 	}
 	if n.floorAct[floor+1] == 0 {
 		n.floorAct[floor+1] = act
@@ -2473,7 +2640,7 @@ func (n *Nava) absorb(i, act int) error {
 	if s.back == nil {
 		s.back = zero()
 	}
-	for _, x := range []**big.Float{&s.seed, &s.back, &s.own, &s.got, &s.lost, &s.field, &s.push, &s.gave, &s.moved} {
+	for _, x := range []**big.Float{&s.seed, &s.back, &s.own, &s.got, &s.lost, &s.field, &s.inner, &s.push, &s.gave, &s.moved} {
 		*x = shrink(*x)
 	}
 	s.back.Add(s.back, came)
@@ -2639,7 +2806,7 @@ func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 		own.push, own.gave = zero().Set(s.push), zero().Set(s.gave)
 	}
 	if !space(d) {
-		own.own, own.got, own.lost, own.field = zero(), zero(), zero(), zero()
+		own.own, own.got, own.lost, own.field, own.inner = zero(), zero(), zero(), zero(), zero()
 		own.seed, own.back = nil, nil
 	}
 	m := d
@@ -2666,6 +2833,7 @@ func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 
 func newNava() *Nava {
 	return &Nava{levels: []Difference{first()}, // шаг 4: первое различие
+		awaySeen: map[string]*awayLog{}, alien: map[string]*alienLog{},
 		birthOff: map[bool]*big.Float{}, floorAct: map[int]int{}, genAct: map[int]int{}, floorGap: map[int]*big.Float{}, floorPaid: map[int]*big.Float{}, floorBorn: map[int]int{}}
 }
 
@@ -3087,6 +3255,25 @@ func main() {
 				took, o.Text('f', 5), zero().Quo(o, raz).Text('f', 3))
 		}
 	}
+	// Поле внутри матери (8.139).
+	for _, kind := range []string{"пространство", "материя", "зеркало"} {
+		if w := n.awaySeen[kind]; w != nil {
+			fmt.Printf("Поле внутри, мать — %s: отход целого от её места к П — %d, к З — %d; наибольший %s оси.\n", kind, w.toP, w.toZ, w.most.Text('f', 5))
+		}
+	}
+	if w := n.alienFirst; w != nil {
+		fmt.Printf("Доля чужого в Пр, первая материя, первая жизнь: %.4f (в ней ответ внутри матери %.4f).\n", w.share, w.in)
+	}
+	for _, kind := range []string{"материя", "зеркало"} {
+		if w := n.alien[kind]; w != nil {
+			c := float64(w.lives)
+			fmt.Printf("Доля чужого в Пр, %s, все жизни (%d): в среднем %.4f (ответ внутри %.4f).\n", kind, w.lives, w.share/c, w.in/c)
+		}
+	}
+	if n.birthMove[0] != nil {
+		fmt.Printf("Роды внутри вложенного сдвинули целое его места: до взятия — не больше %s оси, после взятия — %s.\n",
+			n.birthMove[0].Text('g', 3), n.birthMove[1].Text('g', 3))
+	}
 	// Концы вложенных (8.133, 8.137).
 	if len(n.ends) > 0 {
 		fmt.Printf("Концы: %d; мать за один конец сдвинулась не больше чем на %s оси; «было = стало» (место, П − З, Пр) — наибольшее расхождение записи %s.\n",
@@ -3189,8 +3376,8 @@ func main() {
 					lies = s.moved
 				}
 				fmt.Printf("        откуда Пр, потомок %d (%s): начальный Раз %s; своё %s; взятое в паре на Пр %s; кругами (пришло − ушло) %s; "+
-					"ответ Поля %s; всего %s. Качаний %d за %d актов.\n", i, s.kind, raz.Text('g', 4), s.own.Text('f', 5),
-					lies.Text('f', 5), s.circles().Text('f', 5), s.field.Text('f', 5), k.face.Text('f', 5), s.mSwings, lived-s.born)
+					"ответ Поля %s; ответ внутри матери %s; всего %s. Качаний %d за %d актов.\n", i, s.kind, raz.Text('g', 4), s.own.Text('f', 5),
+					lies.Text('f', 5), s.circles().Text('f', 5), s.field.Text('f', 5), s.inner.Text('f', 5), k.face.Text('f', 5), s.mSwings, lived-s.born)
 				pp, zz := k.pz()
 				fmt.Printf("          четыре (8.87): Г %s, Пр %s, П %s, З %s; у материи взятое — с П на Пр, у зеркала — с Г на З.\n",
 					k.tension().center.Text('f', 5), k.face.Text('f', 5), pp.Text('f', 5), zz.Text('f', 5))
