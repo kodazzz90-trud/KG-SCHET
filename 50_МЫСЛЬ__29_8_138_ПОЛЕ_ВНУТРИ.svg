@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fbfaf6"/>
+<text x="600" y="62" font-size="42" text-anchor="middle" fill="#4d483e">Поле внутри матери: кого класть на весы?</text>
+<line x1="600" y1="110" x2="600" y2="860" stroke="#d6cfbf" stroke-width="4"/>
+<!-- слева: всех -->
+<circle cx="300" cy="300" r="180" fill="#eef1ea" stroke="#7d8a6d" stroke-width="7"/>
+<circle cx="225" cy="245" r="52" fill="#e08e45"/><circle cx="235" cy="370" r="38" fill="#e08e45"/>
+<circle cx="372" cy="240" r="44" fill="#3f7cac"/><circle cx="362" cy="362" r="50" fill="#3f7cac"/>
+<!-- весы, оба груза -->
+<polygon points="300,650 262,745 338,745" fill="#6d675b"/>
+<line x1="120" y1="672" x2="480" y2="628" stroke="#6d675b" stroke-width="13"/>
+<circle cx="150" cy="616" r="48" fill="#e08e45"/><circle cx="450" cy="586" r="42" fill="#3f7cac"/>
+<text x="300" y="835" font-size="50" text-anchor="middle" fill="#4d483e">всех</text>
+<!-- справа: только материи -->
+<circle cx="900" cy="300" r="180" fill="#eef1ea" stroke="#7d8a6d" stroke-width="7"/>
+<circle cx="825" cy="245" r="52" fill="#e08e45"/><circle cx="835" cy="370" r="38" fill="#e08e45"/>
+<circle cx="972" cy="240" r="44" fill="none" stroke="#3f7cac" stroke-width="5" stroke-dasharray="11 9"/>
+<circle cx="962" cy="362" r="50" fill="none" stroke="#3f7cac" stroke-width="5" stroke-dasharray="11 9"/>
+<polygon points="900,650 862,745 938,745" fill="#6d675b"/>
+<line x1="735" y1="722" x2="1065" y2="578" stroke="#6d675b" stroke-width="13"/>
+<circle cx="752" cy="656" r="48" fill="#e08e45"/>
+<text x="900" y="835" font-size="50" text-anchor="middle" fill="#4d483e">только материи</text>
+<!-- подписи цветов -->
+<circle cx="155" cy="526" r="17" fill="#e08e45"/><text x="180" y="537" font-size="32" fill="#a35f1f">материя</text>
+<circle cx="365" cy="526" r="17" fill="#3f7cac"/><text x="390" y="537" font-size="32" fill="#2c5a7d">зеркало</text>
+</svg>
