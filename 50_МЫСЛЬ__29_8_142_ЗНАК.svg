@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<defs>
+<marker id="o" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e08e45"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#3b8f7c"/></marker>
+</defs>
+<rect width="1200" height="900" fill="#fbfaf6"/>
+<text x="600" y="62" font-size="42" text-anchor="middle" fill="#4d483e">Куда шло у матери — туда и круг?</text>
+<!-- мать -->
+<ellipse cx="600" cy="225" rx="430" ry="118" fill="#f5e8d8" stroke="#a35f1f" stroke-width="7"/>
+<line x1="545" y1="225" x2="275" y2="225" stroke="#3b8f7c" stroke-width="17" marker-end="url(#g)"/>
+<line x1="655" y1="225" x2="925" y2="225" stroke="#e08e45" stroke-width="17" marker-end="url(#o)"/>
+<circle cx="600" cy="225" r="24" fill="#a35f1f"/>
+<text x="600" y="316" font-size="34" text-anchor="middle" fill="#a35f1f">мать</text>
+<text x="385" y="190" font-size="34" text-anchor="middle" fill="#2c6d5e">реже</text>
+<text x="800" y="190" font-size="34" text-anchor="middle" fill="#a35f1f">плотнее</text>
+<line x1="380" y1="365" x2="325" y2="425" stroke="#8d8573" stroke-width="6"/>
+<line x1="820" y1="365" x2="875" y2="425" stroke="#8d8573" stroke-width="6"/>
+<!-- левый ребёнок -->
+<g fill="#d9d2c1" stroke="#8d8573" stroke-width="5">
+<circle cx="150" cy="610" r="46"/><circle cx="285" cy="610" r="36"/><circle cx="410" cy="610" r="26"/>
+<circle cx="790" cy="610" r="26"/><circle cx="915" cy="610" r="36"/><circle cx="1050" cy="610" r="46"/>
+</g>
+<path d="M425 525 C340 480 230 480 150 520" fill="none" stroke="#3b8f7c" stroke-width="16" marker-end="url(#g)"/>
+<path d="M150 698 C230 745 340 745 425 698" fill="none" stroke="#3b8f7c" stroke-width="16" marker-end="url(#g)"/>
+<path d="M775 525 C860 480 970 480 1050 520" fill="none" stroke="#e08e45" stroke-width="16" marker-end="url(#o)"/>
+<path d="M1050 698 C970 745 860 745 775 698" fill="none" stroke="#e08e45" stroke-width="16" marker-end="url(#o)"/>
+<text x="285" y="815" font-size="42" text-anchor="middle" fill="#2c6d5e">в одну сторону</text>
+<text x="915" y="815" font-size="42" text-anchor="middle" fill="#a35f1f">в другую</text>
+<text x="600" y="872" font-size="34" text-anchor="middle" fill="#6d675b">оба ребёнка — материя</text>
+</svg>
