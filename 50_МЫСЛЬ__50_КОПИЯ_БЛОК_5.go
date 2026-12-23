@@ -145,6 +145,13 @@ type book struct {
 	life        map[string]*span5
 	wave, waves float64 // «круги»: прибавка к волнам мать — ребёнок и сами эти волны
 	from        float64
+
+	// Для ночной копии (`53`): замеры и другая доля участия. Пусто — всё как в блоке 5.
+	seen   func(w *world, ch *choir, best float64, u []float64)
+	gift   func(k *sab, x float64)
+	smooth func(rs []*sab, e []float64) []float64
+	both   bool    // 8.154: мать, если её круг среди согласных, получает ту же прибавку
+	moreUp float64 // из прибавки — матерям
 }
 
 type choice struct {
@@ -189,6 +196,9 @@ func act5(c *cfg, name string, from float64) *book {
 				e[i] = a * a * s.self0
 			}
 			best, u, who, turns := accordOf(ch.rs, e)
+			if b.smooth != nil { // `53`: доля участия ровно, а не по одному лучшему возврату
+				u = b.smooth(ch.rs, e)
+			}
 			ch.m.accord = best
 			if ch.rs[0] == ch.m {
 				ch.um = u[0]
@@ -241,6 +251,9 @@ func act5(c *cfg, name string, from float64) *book {
 				l.n++
 				l.turn1, l.act1 = s.turn, float64(w.act)
 			}
+			if look && b.seen != nil {
+				b.seen(w, ch, best, u)
+			}
 		}
 	}
 	birth := func(w *world, m *sab) {
@@ -278,6 +291,15 @@ func act5(c *cfg, name string, from float64) *book {
 			if rs[0] == m {
 				rs = rs[1:]
 			}
+			if b.both && len(rs) < len(ch.rs) && !m.gone { // 8.154, поправка 1: мать среди согласных получает то же, в своей мере
+				x := a * m.accord * ch.um
+				give(m, x)
+				if w.since() >= from {
+					b.usual += abs(a)
+					b.more += abs(x)
+					b.moreUp += abs(x)
+				}
+			}
 			sum := 0.0
 			for _, k := range rs {
 				sum += k.agree
@@ -306,6 +328,9 @@ func act5(c *cfg, name string, from float64) *book {
 				}
 				give(k, x)
 				if w.since() >= from {
+					if b.gift != nil {
+						b.gift(k, x)
+					}
 					b.more += abs(x)
 				}
 			}

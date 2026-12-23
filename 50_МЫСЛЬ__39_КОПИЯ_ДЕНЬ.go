@@ -92,6 +92,8 @@ type sab struct {
 	accord   float64   // `50`: мера кругов внутри этого сабита, сейчас
 	self     []float64 // `50`: как круг, сдвинутый на долю обхода, ложится сам на себя; форма дана рождением
 	self0    float64   // `50`: средний квадрат отхода по кругу при рождении
+
+	take, acc, over1 float64 // -soft: принятая доля волны; принято им и всеми внутри; отдано вверх на единицу камня
 }
 
 type cfg struct {
@@ -121,6 +123,9 @@ type cfg struct {
 	before   func(w *world)          // `50`: начало акта — мера кругов по тому, что есть
 	extra    func(w *world, pz bool) // `50`: круг между согласными сильнее; после обычных кругов, до сверки «отдано = дошло»
 	back     bool                    // `50`, блок 5, п. 3: кончившийся возвращается матери прежними её различиями весь — и Пр, и Г; Г матери и части не трогаются
+	soft     bool                    // `53`, блок 6, п. 4: у предела своего рода чужая волна сдвигает меньше, непринятое остаётся у отдавшего [Г]
+
+	onEnd func(w *world, m *sab, before, after bool) // `53`: мать приняла кончившегося; была ли у порога до этого и после
 }
 
 // modes — счёты из других файлов копии (`41`).
@@ -162,6 +167,8 @@ type world struct {
 	lowBorn          int    // материй, у которых есть часть, рождённая не выше равенства
 	lowBornY         float64
 	gapPay           float64 // -check: отдано минус дошло, доля отданного, в мере Навы; круги вложенных — ещё и отдельно
+	softN            int     // -soft: сколько волн пришло к материям и зеркалам; самая малая принятая доля; сумма непринятых долей
+	softLow, softSum float64
 	gapMean, gapPart float64 // -check: среднее частей по весу против места Г; места каждое само против короткой записи
 }
 
@@ -509,6 +516,9 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 	if w.extra != nil && len(w.kids) > 0 {
 		w.extra(w, pz)
 	}
+	if w.soft && pz && len(w.kids) > 0 {
+		w.soften(got, gave, st, geo)
+	}
 	if w.check { // отдано = дошло, в мере Навы (A19, 8.149)
 		f, out, in := 1.0, 0.0, 0.0
 		for j := range m {
@@ -531,6 +541,65 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 		}
 	}
 	return got, gave
+}
+
+// soften — блок 6, п. 4, чтение хранителя [Г]: чем ближе материя или зеркало к пределу своего рода (равенство с одной стороны, полная П или З с другой),
+// тем меньше сдвигает чужая волна; предела она не достигает (A10, A01). Форма [Г, моё]: принято x · d / (d + |x|), d — расстояние до того предела, куда
+// толкает волна: всегда меньше d, а вдали от предела — почти вся волна, порога нет. Только по оси П/З. Непринятое осталось у отдавшего: его доля «отдано» меньше
+// ровно на столько. Дальше по кругам волна идёт прежней: проход через сабит — не приём.
+func (w *world) soften(got, gave, st []float64, geo func(int) float64) {
+	c, top, raz := len(st)-1, w.car, w.raz
+	top.take, top.acc, top.over1 = 1, 1, geo(c)
+	for _, k := range w.kids {
+		k.take = 1
+		if k.kind != space && k.got != 0 {
+			q := toShare(k.over())
+			lo, hi := .5, 1.
+			if k.kind == mirror {
+				lo, hi = 0, .5
+			}
+			d := hi - max(q, q-k.stepP) // не дальше, чем до своего шага и после него: отданное возвращает сабит между ними
+			if k.got < 0 {
+				d = min(q, q-k.stepP) - lo
+			}
+			if d <= 0 {
+				halt("%s: ещё до волны стоит на пределе своего рода (доля П %.5f)", k.name(), q)
+			}
+			k.take = d / (d + abs(k.got))
+		}
+		k.acc = k.take
+	}
+	for i := len(w.kids) - 1; i >= 0; i-- { // сколько принято сабитом и всеми внутри, в его мере
+		k := w.kids[i]
+		k.up.acc += k.size * k.acc
+	}
+	for _, k := range w.kids {
+		b := k.up
+		// Из одной единицы камня k (или прошедшего через него): до матери, до братьев со всеми внутри, дальше вверх от матери.
+		k.over1 = b.take + b.over1
+		if b.nkids > 1 {
+			k.over1 += raz * (b.acc - b.take - k.size*k.acc) / (b.S - k.place)
+		}
+		k.over1 *= raz / (1 + b.S)
+		per := k.over1
+		if k.nkids > 0 {
+			per += raz * (k.acc - k.take) / k.S
+		}
+		k.gave = per * k.stepP
+		if w.lone || k.got == 0 {
+			k.got *= k.take
+			continue
+		}
+		w.softN++
+		w.softLow = min(w.softLow, k.take)
+		w.softSum += 1 - k.take
+		k.got *= k.take
+	}
+	left := 1 - top.size*top.acc // доля того, что дошло от звеньев до носителя и не принято внутри
+	for j := range c {
+		gave[j] -= math.Pow(raz, float64(c-j)) * left * st[j]
+	}
+	gave[c] += raz * ((top.acc-1)/top.S - 1) * st[c]
 }
 
 func (w *world) trade(s *sab, got, gave float64) {
@@ -867,7 +936,7 @@ func (w *world) absorb(k *sab) {
 	W := 1 + sg
 	p0, pr0, l0 := totals(), m.had()+sg*k.had(), m.over()+sg*k.over()
 	gm, gk := 1-m.had(), sg*(1-k.had())
-	was := m.ground
+	was, ready := m.ground, m.past()
 	var home []lick
 	if w.back {
 		home = w.asWas(k)
@@ -920,6 +989,9 @@ func (w *world) absorb(k *sab) {
 		halt("%s вошёл в мать, и место, Пр или П − З не сошлись (8.137)", k.name())
 	}
 	w.ends++
+	if w.onEnd != nil {
+		w.onEnd(w, m, ready, m.past())
+	}
 }
 
 func (w *world) deliver(s *sab) {
@@ -1243,7 +1315,7 @@ func (w *world) event(i int) {
 }
 
 func newWorld(c cfg) *world {
-	return &world{cfg: c, links: []link{{face: c.raz, p: .5}}, floorAct: map[int]int{}, low: 9, lowPart: 9, born: map[int]int{}, astray: map[int]int{}}
+	return &world{cfg: c, links: []link{{face: c.raz, p: .5}}, floorAct: map[int]int{}, low: 9, lowPart: 9, softLow: 1, born: map[int]int{}, astray: map[int]int{}}
 }
 
 // run — прогон до остановки, до этажа, до предела вложенных или до числа актов. Возвращает, почему кончил.
@@ -1326,6 +1398,7 @@ func main() {
 	flag.BoolVar(&c.stay, "stay", false, "")
 	flag.BoolVar(&c.sib, "sib", false, "")
 	flag.BoolVar(&c.back, "back", false, "")
+	flag.BoolVar(&c.soft, "soft", false, "")
 	flag.Parse()
 	out := bufio.NewWriter(os.Stdout)
 	defer out.Flush()
