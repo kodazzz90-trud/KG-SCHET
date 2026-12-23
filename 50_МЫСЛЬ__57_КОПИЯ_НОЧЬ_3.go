@@ -18,6 +18,10 @@ import (
 )
 
 func init() {
+	modes["ритм"] = func(out *bufio.Writer, c cfg) { // замеры ночи 2 (`53`) при своём ритме: -tempo рождение, жизнь
+		nightWays = []string{"без третьей связи", "свой возврат", "свой возврат, участие чужое"}
+		nightLong(out, c)
+	}
 	modes["этажи"] = floorsOf
 	modes["сверка"] = against
 	modes["вместе"] = inGroups
@@ -117,7 +121,7 @@ func bondAt(a, b *sab, x, y float64) float64 { // мера двоих при з�
 	return bond(&p, &q)
 }
 
-func inGroups(out*bufio.Writer, c cfg) {
+func inGroups(out *bufio.Writer, c cfg) {
 	if c.lid == 0 {
 		c.lid = 2
 	}

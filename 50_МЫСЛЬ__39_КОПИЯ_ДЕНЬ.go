@@ -56,6 +56,7 @@ type sab struct {
 	trace             float64
 	stand             float64 // `57`: где стояла Г в начале нынешнего своего СЕЙЧАС — при рождении или последних родах
 	out, low          bool
+	whole, square     bool // `59`: заменённые допущения — порог, взятое
 	licks, parts      []lick
 	stone             float64
 	births, from      int    // родов; акт, с которого идёт нынешняя жизнь
@@ -126,7 +127,8 @@ type cfg struct {
 	back     bool                    // `50`, блок 5, п. 3: кончившийся возвращается матери прежними её различиями весь — и Пр, и Г; Г матери и части не трогаются
 	soft     bool                    // `53`, блок 6, п. 4: у предела своего рода чужая волна сдвигает меньше, непринятое остаётся у отдавшего [Г]
 
-	mirG bool // `57`, блок 7, п. 3: шаг зеркала мерит сама его Г
+	mirG bool   // `57`, блок 7, п. 3: шаг зеркала мерит сама его Г
+	swap string // `59`, блок 8, п. 3: какое допущение заменено другим; пусто — ни одно
 
 	onEnd func(w *world, m *sab, before, after bool) // `53`: мать приняла кончившегося; была ли у порога до этого и после
 }
@@ -217,7 +219,12 @@ func (s *sab) differed() float64 {
 
 func (s *sab) center() float64 { return 1 + s.moved - s.face }
 
-func (s *sab) past() bool { return s.face >= s.center() }
+func (s *sab) past() bool {
+	if s.whole { // `59`, «порог»: Пр вместе со взятым сравнялся с Г
+		return s.face >= .5
+	}
+	return s.face >= s.center()
+}
 
 func (s *sab) had() float64 {
 	t := 0.0
@@ -279,7 +286,11 @@ func (s *sab) exchange() {
 	if s.kind == mirror {
 		own = 1 - s.face
 	}
-	x := abs(s.over())*own - had
+	share := abs(s.over())
+	if s.square { // `59`, «взятое»: у равенства ноль, на краю всё, но растёт квадратом
+		share *= share
+	}
+	x := share*own - had
 	s.p -= x / 2
 	if s.kind == mirror {
 		s.moved -= x
@@ -292,7 +303,11 @@ func (s *sab) exchange() {
 // start — Г встаёт на место x, место рождения — born (8.137).
 func (w *world) start(s *sab, x, born float64) {
 	s.face = w.raz
+	s.whole, s.square = w.swap == "порог", w.swap == "взятое"
 	side := kindSide(s.kind)
+	if w.swap == "первое" { // `59`: первое различие — к той стороне, которой своему роду не хватает
+		side = -side
+	}
 	if s.kind == space {
 		if side = -sign(x); side == 0 {
 			halt("пространство родилось точно на равенстве")
@@ -354,6 +369,10 @@ func (w *world) swingP(s *sab) float64 {
 	}
 	base := toShare(s.base)
 	fwd, back := q+raz*(1-q), q-raz*(q-.5)
+	slow := w.swap == "уход материи" // `59`: уход — Раз от перевеса, как до 8.112, а не от остатка до края
+	if slow {
+		fwd = q + raz*(q-.5)
+	}
 	var nq float64
 	up := false
 	if s.out {
@@ -371,6 +390,9 @@ func (w *world) swingP(s *sab) float64 {
 		nq = back
 	}
 	part := func(y float64) float64 {
+		if up && slow {
+			return y + raz*y
+		}
 		if up {
 			return y + raz*(1-y)
 		}
@@ -437,6 +459,9 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 		w.lone = false
 	}
 	m, raz := len(st), w.raz
+	if w.swap == "граница" { // `59`: за границу проходит половина Раза
+		raz /= 2
+	}
 	c := m - 1
 	scale := func(j int) float64 {
 		if w.car != nil && j == c {
@@ -689,6 +714,9 @@ func (w *world) settle(s *sab) {
 	}
 	was := s.sum()
 	keep := (g - x) / g
+	if w.swap == "уход различий" { // `59`: уходят вдвое сильнее (остаток до края умножен на долю Г дважды)
+		keep *= keep
+	}
 	for i := range s.licks {
 		l := &s.licks[i]
 		l.y = toward(l.y, l.side, s.kind, keep)
@@ -757,7 +785,7 @@ func (w *world) heard(s *sab, v float64) {
 
 // fieldInside — ответ Поля внутри каждой матери от отхода целого от её места (8.139, 8.145).
 func (w *world) fieldInside() {
-	if w.car == nil || len(w.kids) == 0 {
+	if w.swap == "Поле внутри" || w.car == nil || len(w.kids) == 0 { // `59`: ответа внутри матери нет
 		return
 	}
 	w.car.S, w.car.all = 0, w.voice(w.car)
@@ -1184,6 +1212,9 @@ func (w *world) hold() {
 	}
 	own := func(s *sab) {
 		s.step = raz * (1 - s.differed())
+		if w.swap == "новое" { // `59`: своё новое — Раз от уже различённого, как до 8.111, а не от Г
+			s.step = raz * s.differed()
+		}
 		s.stepP = w.swingP(s)
 	}
 	if w.car != nil {
@@ -1218,7 +1249,11 @@ func (w *world) hold() {
 	gone := 0
 	for _, k := range w.kids {
 		cast(k)
-		if k.ended(raz) {
+		end := raz
+		if w.swap == "конец" { // `59`: кончился, только дойдя до самого края
+			end = 0
+		}
+		if k.ended(end) {
 			k.gone = true
 			gone++
 			continue
@@ -1254,6 +1289,9 @@ func (w *world) hold() {
 	a := raz * S
 	for i := range w.links {
 		w.links[i].face -= a
+	}
+	if w.swap == "Поле Навы" { // `59`: общий ответ до сабитов не доходит, остаётся только ответ внутри матери
+		a = 0
 	}
 	answer := func(s *sab) {
 		s.face -= a
