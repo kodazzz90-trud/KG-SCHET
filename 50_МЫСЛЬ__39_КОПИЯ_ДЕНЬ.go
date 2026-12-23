@@ -105,6 +105,7 @@ type cfg struct {
 	cut      int // [Г, только для счёта] зеркала этого этажа и глубже в список не вносить; 0 — вносить всех
 	each     func(w *world)
 	lid      int                    // [Г, только для счёта] глубже этого этажа детей в список не вносить; 0 — вносить
+	till     float64                // долгий счёт: до скольких (акты · Раз) от начала Навы; 0 — по счёту
 	still    bool                   // ответа Поля внутри матери (8.139) нет — только для сравнения (`41`, жизнь)
 	answer   func(w *world)         // третья связь (`41`): после ответов Поля, до нового различия
 	onBirth  func(w *world, m *sab) // роды матери m: прежние дети уже в новой мере, новых ещё нет
@@ -137,6 +138,8 @@ type world struct {
 	looked, below    int     // проверок мест частей; из них не выше равенства
 	lowAny           float64 // самое низкое место части
 	lone             bool
+	joined, woke     int // -stay: сколько Г вошло новой частью; у скольких матерей с этого начался обход
+	joinSpan         []float64
 	gapPay           float64 // -check: отдано минус дошло, доля отданного, в мере Навы; круги вложенных — ещё и отдельно
 	gapMean, gapPart float64 // -check: среднее частей по весу против места Г; места каждое само против короткой записи
 }
@@ -687,6 +690,44 @@ func (w *world) orbit() {
 	}
 }
 
+// join — блок 2 почты, п. 4: Г кончившегося k входит в Г матери m новой частью, со своим местом и своей величиной (ratio — его Г против Г матери);
+// прежние части стоят (8.137). Место части хранится как (y − base) · fade от места Г, поэтому запись прежних пересчитывается, а сами они не движутся.
+// [Г, моё]: новая часть встаёт в порядке места; сторона обхода у матери прежняя; доля пройденного круга прежняя; стало частей три — обход начинается.
+func (w *world) join(m, k *sab, ratio, was float64) {
+	type spot struct {
+		l   lick
+		pos float64
+	}
+	side := m.parts[0].side
+	var all []spot
+	for _, l := range m.parts {
+		all = append(all, spot{l, was + (l.y-m.base)*m.fade})
+	}
+	x := m.weight * ratio
+	all = append(all, spot{lick{size: x, side: side}, k.ground})
+	sort.SliceStable(all, func(a, b int) bool { return all[a].pos < all[b].pos })
+	m.weight += x
+	m.parts, m.now = nil, nil
+	m.fade = 1 // отход мерится заново: наибольший отход — нынешний
+	for _, s := range all {
+		s.l.y = m.base + (s.pos - m.ground)
+		m.parts = append(m.parts, s.l)
+		if w.check {
+			m.now = append(m.now, s.pos)
+		}
+	}
+	m.span = m.parts[len(m.parts)-1].y - m.parts[0].y
+	w.joined++
+	w.joinSpan = append(w.joinSpan, m.span)
+	if len(m.parts) >= 3 {
+		if m.on == 0 {
+			m.turn, m.phase = 0, 0
+			w.woke++
+		}
+		m.excess()
+	}
+}
+
 // absorb — конец вложенного: входит в мать целиком (8.137).
 func (w *world) absorb(k *sab) {
 	m := k.up
@@ -709,8 +750,12 @@ func (w *world) absorb(k *sab) {
 	gm, gk := 1-m.had(), sg*(1-k.had())
 	was := m.ground
 	m.ground = (gm*m.ground + gk*k.ground) / (gm + gk)
-	for i := range m.now { // [Г] приняв кончившегося, части едут с Г целиком — как прежде
-		m.now[i] += m.ground - was
+	if w.stay && m.kind == matter {
+		w.join(m, k, gk/gm, was)
+	} else {
+		for i := range m.now { // [Г] приняв кончившегося, части едут с Г целиком — как прежде
+			m.now[i] += m.ground - was
+		}
 	}
 	for i := range m.licks {
 		m.licks[i].size /= W
@@ -810,14 +855,16 @@ func (w *world) deliver(s *sab) {
 		k := &sab{born: w.act, from: w.act, floor: s.floor + 1, kind: kind, up: s, size: size / rest, out: true, parts: parts, batch: s.births + 1, nowOK: true,
 			path: fmt.Sprintf("%s/%d%+d", s.path, s.births+1, side)}
 		w.start(k, y, y)
-		if kind == matter && len(parts) >= 3 {
+		if kind == matter { // места частей ведутся у всех; обход — с трёх частей
 			k.weight, k.span, k.fade = size, parts[len(parts)-1].y-parts[0].y, 1
 			if w.check {
 				for _, l := range parts {
 					k.now = append(k.now, l.y)
 				}
 			}
-			k.excess()
+			if len(parts) >= 3 {
+				k.excess()
+			}
 		}
 		if k.past() {
 			halt("%s: рождается уже за порогом, место %.5f (8.94)", k.name(), y)
@@ -1115,6 +1162,8 @@ func main() {
 	flag.IntVar(&c.acts, "acts", c.acts, "")
 	flag.IntVar(&c.maxAlive, "max", c.maxAlive, "")
 	flag.IntVar(&c.cut, "cut", 0, "")
+	flag.IntVar(&c.lid, "lid", 0, "")
+	flag.Float64Var(&c.till, "till", 0, "")
 	flag.BoolVar(&c.rest, "rest", false, "")
 	flag.BoolVar(&c.stay, "stay", false, "")
 	flag.BoolVar(&c.sib, "sib", false, "")
@@ -1168,6 +1217,9 @@ func (w *world) report(why string) string {
 	}
 	b += fmt.Sprintf("  вложенных %d, материй %d, с обходом %d, концов %d; начали второй круг %d материй; наибольшая доля круга за акт %.4f\n", len(w.kids), mat, orb, w.ends, w.second, w.fast)
 	b += fmt.Sprintf("  наименьший вклад %.4f: %s; наименьшее место части с избытком %.4f; размах частей: наименьший %.4f, середина %.4f\n", w.low, w.lowTxt, w.lowPart, quant(spans, 0), quant(spans, .5))
+	if w.joined > 0 {
+		b += fmt.Sprintf("  Г кончившегося — новой частью: вошло %d, обход с этого начался у %d; размах частей после — середина %.4f, наибольший %.4f\n", w.joined, w.woke, quant(w.joinSpan, .5), quant(w.joinSpan, 1))
+	}
 	var fades []float64
 	for _, k := range w.kids {
 		if k.on > 0 {

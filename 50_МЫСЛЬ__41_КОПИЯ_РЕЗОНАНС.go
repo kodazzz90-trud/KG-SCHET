@@ -447,8 +447,14 @@ func lifeTest(out *bufio.Writer, c cfg) {
 
 // motherTest —два этажа, долго: первая материя, её величина, её дети и то, что от них приходит, против того, что она различает сама.
 func motherTest(out *bufio.Writer, c cfg) {
-	c.walk, c.tempo, c.lid, c.maxAlive = true, "а", 2, 0
-	c.acts = int(40 / c.raz)
+	c.walk, c.tempo, c.maxAlive = true, "а", 0
+	if c.lid == 0 {
+		c.lid = 2
+	}
+	if c.till == 0 {
+		c.till = 40
+	}
+	c.acts = int(c.till / c.raz)
 	next := 0.0
 	var first *sab
 	say := func(w *world) {
@@ -491,7 +497,7 @@ func motherTest(out *bufio.Writer, c cfg) {
 		}
 	}
 	w := newWorld(c)
-	fmt.Fprintf(out, "Раз %v, этажей 2\n", c.raz)
+	fmt.Fprintf(out, "Раз %v, этажей %d\n", c.raz, c.lid)
 	why := w.run()
 	if first != nil {
 		say(w)
