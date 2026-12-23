@@ -1,0 +1,1370 @@
+// КОПИЯ, НЕ ЯДРО
+//
+// 50_МЫСЛЬ__39_КОПИЯ_ДЕНЬ.go — к `50_МЫСЛЬ__37_ЗАДАНИЕ_ДЕНЬ.md`, части 2–4; числа и выводы — `50_МЫСЛЬ__38_ОТЧЁТ_ДЕНЬ.md`.
+//
+// Ночная копия (`36`), доведённая до правил 8.137–8.145: место сабита — из его частей, конец вложенного, Поле внутри матери, обход, круг слышен.
+// Отдельным файлом, чтобы числа ночного отчёта остались воспроизводимы. Правила — те же, что в `50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go`, запись — float64.
+//
+// Только на копии: темп круга (-tempo), круг не слышен (-mute), зеркала с этажа -cut не вносить [Г, только для счёта], замеры.
+//
+// Запуск (go run 50_МЫСЛЬ__39_КОПИЯ_ДЕНЬ.go …):
+//
+//	-mode роды   -raz 0.01 -floors 6                    все роды строками ядра (сверка)
+//	-mode далеко -raz 0.01 -cut 4 -max 20000 -tempo а   один прогон далеко: круги, вклад, доли круга за СЕЙЧАС
+//	-mode согл   -raz 0.01 -cut 4 -max 20000 -tempo а   часть 4: слышен и не слышен рядом
+package main
+
+import (
+	"bufio"
+	"flag"
+	"fmt"
+	"math"
+	"math/rand"
+	"os"
+	"sort"
+	"sync"
+)
+
+const (
+	space  = 0
+	matter = 1
+	mirror = -1
+)
+
+func kindName(k int) string {
+	return map[int]string{space: "пространство", matter: "материя", mirror: "зеркало"}[k]
+}
+
+type lick struct {
+	size, y float64
+	side    int
+}
+
+// link — звено Навы, ещё не сабит.
+type link struct {
+	face, p      float64
+	above, below bool
+}
+
+type sab struct {
+	id, born, floor   int // этаж — по рождению
+	kind              int
+	up                *sab
+	size              float64 // величина в мере матери; у носителя — что осталось от его звена
+	face, p, moved    float64
+	base, ground      float64 // место рождения; место Г сейчас (8.137)
+	trace             float64
+	out, low          bool
+	licks, parts      []lick
+	stone             float64
+	births, from      int    // родов; акт, с которого идёт нынешняя жизнь
+	batch             int    // какими по счёту родами матери рождён
+	path              string // чей, от каких родов и с какой стороны: одинаков в прогонах «слышен» и «не слышен»
+	gone              bool
+	nkids             int
+	step, stepP       float64
+	got, gave, in     float64
+	far, upw, outw    float64
+	S, place, T, part float64
+	all               float64 // своё и всех внутри, по весу
+
+	// Обход: phase — доля нынешнего круга, turn — пройдено с рождения, on — часть с избытком в порядке обхода (0 — обхода нет), dy — её место минус место Г.
+	phase, turn, dy     float64
+	weight, span, tempo float64 // сумма величин частей; размах; доля круга за последний акт
+	on                  int
+	nowTurn             float64 // turn у последних родов матери
+	nowOK               bool    // прожил при этой матери её СЕЙЧАС с начала
+	lifeTurn            float64 // turn у последних своих родов
+
+	aGot, aField, aIn float64 // с начала нынешней жизни: пришло, ответ Поля Навы, ответ внутри матери
+}
+
+type cfg struct {
+	raz      float64
+	tempo    string // темп круга: а — Раз·(П − З); б — то же / П; в — то же / размах; г — то же / (2·размах) [Г, моё]
+	mute     bool   // круг не слышен
+	floors   int
+	acts     int
+	log      func(string)
+	maxAlive int
+	cut      int // [Г, только для счёта] зеркала этого этажа и глубже в список не вносить; 0 — вносить всех
+	each     func(w *world)
+}
+
+type world struct {
+	cfg
+	links []link
+	car   *sab
+	kids  []*sab
+	act   int
+	ids   int
+	ends  int
+
+	floorAct map[int]int
+	bornKids int
+	alien1   float64 // доля чужого у первой материи, первая жизнь
+
+	low      float64 // наименьший вклад материи
+	lowTxt   string
+	lowPart  float64   // наименьшее место части с избытком
+	nowTurns []turnLog // сколько круга прошёл ребёнок за одно СЕЙЧАС матери; этаж ребёнка
+	ownTurns []turnLog // то же за своё СЕЙЧАС; номер жизни
+	second   int       // материй, прошедших первый круг
+	fast     float64   // наибольшая доля круга за акт
+}
+
+// turnLog — сколько круга прошло за одно СЕЙЧАС: n — этаж ребёнка или номер жизни, since — акты · Раз от первых родов, first — первое СЕЙЧАС после рождения.
+type turnLog struct {
+	turn  float64
+	n     int
+	since float64
+	first bool
+}
+
+// since — сколько прошло от первых родов, акты · Раз.
+func (w *world) since() float64 { return float64(w.act-w.floorAct[1]) * w.raz }
+
+type stop struct{ msg string }
+
+func (s stop) Error() string { return s.msg }
+
+func halt(format string, a ...any) { panic(stop{fmt.Sprintf(format, a...)}) }
+
+func abs(x float64) float64 { return math.Abs(x) }
+
+func sign(x float64) int {
+	switch {
+	case x > 0:
+		return 1
+	case x < 0:
+		return -1
+	}
+	return 0
+}
+
+func toShare(x float64) float64 { return (1 + x) / 2 }
+
+func (s *sab) over() float64 { return 2*s.p - 1 + abs(s.moved) }
+
+func (s *sab) differed() float64 {
+	if s.kind == matter {
+		return s.face - s.moved
+	}
+	return s.face
+}
+
+func (s *sab) center() float64 { return 1 + s.moved - s.face }
+
+func (s *sab) past() bool { return s.face >= s.center() }
+
+func (s *sab) had() float64 {
+	t := 0.0
+	for _, l := range s.licks {
+		t += l.size
+	}
+	return t
+}
+
+func (s *sab) lean(from float64) float64 {
+	t := 0.0
+	for _, l := range s.licks {
+		t += l.size * (l.y - from)
+	}
+	return t
+}
+
+// sum — место Г весом Г и места различий весом их величин (8.137).
+func (s *sab) sum() float64 { return (1-s.had())*s.ground + s.lean(0) }
+
+func toward(y float64, side, kind int, keep float64) float64 {
+	edge := float64(side)
+	if kind == matter && side < 0 || kind == mirror && side > 0 {
+		edge = 0
+	}
+	return edge + (y-edge)*keep
+}
+
+func kindSide(kind int) int {
+	if kind == mirror {
+		return -1
+	}
+	return 1
+}
+
+func (s *sab) name() string {
+	if s.floor == 0 {
+		return "носитель (пространство)"
+	}
+	return fmt.Sprintf("потомок %d (этаж %d, %s, родился на акте %d)", s.id, s.floor, kindName(s.kind), s.born)
+}
+
+func (s *sab) ended(raz float64) bool {
+	switch s.kind {
+	case mirror:
+		return s.p-s.moved/2 < raz
+	case matter:
+		return 1-s.p-s.moved/2 < raz
+	}
+	return false
+}
+
+func (s *sab) exchange() {
+	if s.kind == space {
+		return
+	}
+	had := abs(s.moved)
+	own := s.face - had
+	if s.kind == mirror {
+		own = 1 - s.face
+	}
+	x := abs(s.over())*own - had
+	s.p -= x / 2
+	if s.kind == mirror {
+		s.moved -= x
+	} else {
+		s.moved += x
+		s.face += x
+	}
+}
+
+// start — Г встаёт на место x, место рождения — born (8.137).
+func (w *world) start(s *sab, x, born float64) {
+	s.face = w.raz
+	side := kindSide(s.kind)
+	if s.kind == space {
+		if side = -sign(x); side == 0 {
+			halt("пространство родилось точно на равенстве")
+		}
+	}
+	at := x
+	if s.kind == mirror {
+		at = born
+	}
+	s.licks = []lick{{s.face, toward(at, side, s.kind, 1-w.raz), side}}
+	s.base, s.ground = born, x
+	s.p = toShare(s.sum())
+	if s.kind == space {
+		s.stone += s.p - toShare(x)
+	}
+	s.moved = 0
+	s.exchange()
+}
+
+func (s *sab) home() float64 { return toShare(s.base) + s.trace }
+
+// carry — сдвиг целого зеркала несёт одна его Г (8.137).
+func (s *sab) carry(dx float64) { s.ground += dx / (1 - s.had()) }
+
+func (w *world) swingP(s *sab) float64 {
+	raz := w.raz
+	if s.kind == space {
+		return s.stone
+	}
+	q := toShare(s.over())
+	if s.kind == mirror {
+		if q >= .5 {
+			halt("%s: зеркало не ниже равенства", s.name())
+		}
+		nq := q - raz*(.5-q)
+		if q < s.home() {
+			nq = q + raz*q
+		}
+		s.p += nq - q
+		s.carry(2 * (nq - q))
+		return nq - q
+	}
+	if q <= .5 {
+		halt("%s: материя не выше равенства", s.name())
+	}
+	base := toShare(s.base)
+	fwd, back := q+raz*(1-q), q-raz*(q-.5)
+	var nq float64
+	up := false
+	if s.out {
+		if z := 1 - fwd; z < raz || z < fwd-base {
+			nq, s.out = back, false
+		} else {
+			nq, up = fwd, true
+			if s.low && fwd >= base {
+				s.low = false
+			}
+		}
+	} else if 2*back-1 < raz || back-.5 < base-back {
+		nq, s.out, s.low, up = fwd, true, true, true
+	} else {
+		nq = back
+	}
+	part := func(y float64) float64 {
+		if up {
+			return y + raz*(1-y)
+		}
+		return y - raz*y
+	}
+	s.ground = part(s.ground)
+	for i := range s.licks {
+		s.licks[i].y = part(s.licks[i].y)
+	}
+	s.p += nq - q
+	return nq - q
+}
+
+// swingLink — качание шага 6: false — ближе к нижнему краю, шаг вверх.
+func swingLink(x, raz float64) float64 {
+	if x < 1-x {
+		return x + raz*x
+	}
+	return x - raz*(1-x)
+}
+
+// spread — круги одной оси, как в ядре (8.22, 8.75, 8.130). st — камни звеньев (последний — носителя, если он есть), pick — камень вложенного.
+func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
+	m, raz := len(st), w.raz
+	c := m - 1
+	scale := func(j int) float64 {
+		if w.car != nil && j == c {
+			return w.car.size
+		}
+		return 1
+	}
+	above, below := make([]float64, m), make([]float64, m)
+	for j := 1; j < m; j++ {
+		above[j] = (above[j-1] + st[j-1]) * raz / w.links[j-1].face
+	}
+	pick := func(k *sab) float64 {
+		if pz {
+			return k.stepP
+		}
+		return k.step
+	}
+	top := w.car
+	if top != nil {
+		top.S, top.upw, top.T, top.nkids = 0, 0, 0, 0
+	}
+	for _, k := range w.kids {
+		k.S, k.upw, k.T, k.nkids = 0, 0, 0, 0
+	}
+	for i := len(w.kids) - 1; i >= 0; i-- {
+		k := w.kids[i]
+		k.place = (1 + k.S) * k.size
+		k.up.S += k.place
+		k.up.nkids++
+		k.outw = (pick(k) + k.upw) * raz * k.size
+		k.up.upw += k.outw
+	}
+	if top != nil {
+		below[c] = top.upw
+	}
+	for j := m - 2; j >= 0; j-- {
+		below[j] = (below[j+1] + st[j+1]) * raz * w.links[j].face * scale(j+1)
+	}
+	geo := func(n int) float64 { return raz * (1 - math.Pow(raz, float64(n))) / (1 - raz) }
+	got, gave = make([]float64, m), make([]float64, m)
+	for k := 0; k < m; k++ {
+		g := geo(k) + geo(m-1-k)
+		if len(w.kids) > 0 && k == c {
+			g += raz
+		}
+		gave[k] = g * st[k]
+		got[k] = above[k] + below[k]
+	}
+	if len(w.kids) > 0 {
+		for _, k := range w.kids {
+			k.part = 0
+			if k.up.nkids > 1 {
+				k.part = k.outw / (k.up.S - k.place)
+				k.up.T += k.part
+			}
+		}
+		top.in, top.far = above[c], geo(c)
+		for _, k := range w.kids {
+			b := k.up
+			stone := st[c]
+			if b != top {
+				stone = pick(b)
+			}
+			k.in = stone*raz/b.S + b.in
+			k.far = 1 + b.far
+			if b.nkids > 1 {
+				k.in += raz * (b.T - k.part)
+				k.far += raz
+			}
+			k.far *= raz
+			k.got = k.in + k.upw
+			per := k.far
+			if k.nkids > 0 {
+				per += raz
+			}
+			k.gave = per * pick(k)
+		}
+	}
+	return got, gave
+}
+
+func (w *world) trade(s *sab, got, gave float64) {
+	net := got - gave
+	s.p += net
+	dx := 2 * net
+	switch s.kind {
+	case space:
+		dx /= s.had()
+		for i := range s.licks {
+			s.licks[i].y += dx
+		}
+	case matter:
+		s.ground += dx
+		for i := range s.licks {
+			s.licks[i].y += dx
+		}
+	case mirror:
+		s.carry(dx)
+		s.trace += w.raz * got
+	}
+	s.exchange()
+}
+
+func (w *world) held(s *sab) {
+	if s.kind == mirror && s.over() >= 0 || s.kind == matter && s.over() <= 0 {
+		halt("%s: после кругов вышел из своей половины", s.name())
+	}
+}
+
+// settle — итог акта внутри сабита: одно новое различие, прежние уходят к краям; место целого — из частей (8.117, 8.137).
+func (w *world) settle(s *sab) {
+	had := s.had()
+	x, g := s.differed()-had, 1-had
+	if x < 0 {
+		halt("%s: новое различие меньше нуля (%.3g; своё %.3g, ответ внутри матери за жизнь %.3g) (8.117)", s.name(), x, s.step, s.aIn)
+	}
+	if x >= g {
+		halt("%s: новому различию не хватило своей Г", s.name())
+	}
+	beyond := func(when string) {
+		for _, l := range s.licks {
+			if abs(l.y) >= 1 {
+				halt("%s: различие вышло за полную П или З %s (место %.5f, величина %.5f) (8.113, 8.131)", s.name(), when, l.y, l.size)
+			}
+		}
+		if abs(s.ground) >= 1 {
+			halt("%s: место Г вышло за полную П или З %s (%.5f) (A10, 8.137)", s.name(), when, s.ground)
+		}
+	}
+	beyond("от волны")
+	at, side := s.over(), 0
+	switch s.kind {
+	case space:
+		if side = -sign(at); side == 0 {
+			halt("%s: целое точно на равенстве", s.name())
+		}
+	case matter:
+		side = -sign(s.lean(at))
+	case mirror:
+		at = s.base
+		side = -sign(s.lean(at))
+	}
+	if side == 0 {
+		side = kindSide(s.kind)
+	}
+	was := s.sum()
+	keep := (g - x) / g
+	for i := range s.licks {
+		l := &s.licks[i]
+		l.y = toward(l.y, l.side, s.kind, keep)
+	}
+	if x > 0 {
+		s.licks = append(s.licks, lick{x, toward(at, side, s.kind, 1-w.raz), side})
+	}
+	now := s.sum()
+	s.p += (now - was) / 2
+	if s.kind == space {
+		s.stone = (now - was) / 2
+	}
+	s.exchange()
+	if gap := s.over() - now; abs(gap) > 1e-9 {
+		halt("%s: П − З и места частей разошлись на %.3g — ошибка копии (8.137)", s.name(), gap)
+	}
+	beyond("после своего ухода")
+}
+
+// voice — вклад сабита в суммы Поля (8.145): у материи с обходом — с местом части, где избыток, вместо места Г, весом Г.
+func (w *world) voice(s *sab) float64 {
+	x := 2*s.p - 1
+	if w.mute || s.kind != matter || s.on == 0 {
+		return x
+	}
+	return x + s.dy*(1-s.had())
+}
+
+func (w *world) heard(s *sab, v float64) {
+	if s.kind != matter || s.on == 0 {
+		return
+	}
+	if v < w.low {
+		w.low, w.lowTxt = v, fmt.Sprintf("%s, часть %d из %d, место Г %.4f, пройдено кругов %.2f, на акте %d", s.name(), s.on, len(s.parts), s.ground, s.turn, w.act)
+	}
+	w.lowPart = min(w.lowPart, s.ground+s.dy)
+	if v <= 0 && !w.mute {
+		halt("%s: вклад материи не выше равенства (%.5f; часть %d из %d, место Г %.4f, пройдено кругов %.2f) (A07 ш. 2, 8.145)", s.name(), v, s.on, len(s.parts), s.ground, s.turn)
+	}
+}
+
+// fieldInside — ответ Поля внутри каждой матери от отхода целого от её места (8.139, 8.145).
+func (w *world) fieldInside() {
+	if w.car == nil || len(w.kids) == 0 {
+		return
+	}
+	w.car.S, w.car.all = 0, w.voice(w.car)
+	for _, k := range w.kids {
+		k.S, k.all = 0, w.voice(k)
+	}
+	for i := len(w.kids) - 1; i >= 0; i-- { // дети в списке позже матери
+		k := w.kids[i]
+		k.up.S += k.size * (1 + k.S)
+		k.up.all += k.size * k.all
+	}
+	for _, k := range w.kids {
+		a := w.raz * (k.up.all/(1+k.up.S) - w.voice(k.up))
+		k.face -= a
+		k.aIn -= a
+	}
+}
+
+// excess — где избыток: часть с начала круга по весу (8.143).
+func (s *sab) excess() {
+	left := s.phase * s.weight
+	n := len(s.parts)
+	for i := range n {
+		j := i
+		if s.parts[0].side < 0 {
+			j = n - 1 - i
+		}
+		if left -= s.parts[j].size; left < 0 || i == n-1 {
+			s.on, s.dy = i+1, s.parts[j].y-s.base
+			return
+		}
+	}
+}
+
+// rate — доля круга за акт: темп.
+func (w *world) rate(s *sab) float64 {
+	x := w.raz * (2*s.p - 1)
+	switch w.tempo {
+	case "б": // П после взятия: взятое сошло с П на Пр (8.87)
+		return x / (s.p - s.moved/2)
+	case "б2": // П как доля оси П/З: взятое поровну вычтено из записи p
+		return x / s.p
+	case "б3": // П до взятия
+		return x / (s.p + s.moved/2)
+	case "в":
+		return x / s.span
+	case "г":
+		return x / (2 * s.span)
+	}
+	return x
+}
+
+func (w *world) orbit() {
+	for _, s := range w.kids {
+		if s.on == 0 || s.born == w.act {
+			continue
+		}
+		x := w.rate(s)
+		if x <= 0 {
+			halt("%s: доля круга за акт %.3g — не больше нуля", s.name(), x)
+		}
+		w.fast = max(w.fast, x)
+		if s.turn < 1 && s.turn+x >= 1 {
+			w.second++
+		}
+		s.tempo = x
+		s.turn += x
+		s.phase += x
+		s.phase -= math.Floor(s.phase)
+		s.excess()
+	}
+}
+
+// absorb — конец вложенного: входит в мать целиком (8.137).
+func (w *world) absorb(k *sab) {
+	m := k.up
+	if m == w.car {
+		halt("кончился %s, мать — пространство", k.name())
+	}
+	totals := func() float64 {
+		for _, j := range w.kids {
+			j.S = 0
+		}
+		for i := len(w.kids) - 1; i >= 0; i-- {
+			j := w.kids[i]
+			j.up.S += j.size * (1 + j.S)
+		}
+		return m.size * (1 + m.S)
+	}
+	sg := k.size
+	W := 1 + sg
+	p0, pr0, l0 := totals(), m.had()+sg*k.had(), m.over()+sg*k.over()
+	gm, gk := 1-m.had(), sg*(1-k.had())
+	m.ground = (gm*m.ground + gk*k.ground) / (gm + gk)
+	for i := range m.licks {
+		m.licks[i].size /= W
+	}
+	for _, l := range k.licks {
+		m.licks = append(m.licks, lick{l.size * sg / W, l.y, l.side})
+	}
+	for _, j := range w.kids {
+		switch j.up {
+		case m:
+			j.size /= W
+		case k:
+			j.up, j.size, j.nowOK = m, j.size*sg/W, false
+		}
+	}
+	m.size *= W
+	m.aGot, m.aField, m.aIn = m.aGot/W, m.aField/W, m.aIn/W
+	m.moved /= W
+	m.face = m.had()
+	if m.kind == matter {
+		m.face += m.moved
+	}
+	m.p = toShare(m.sum()) - abs(m.moved)/2
+	m.exchange()
+	for i, j := range w.kids {
+		if j == k {
+			w.kids = append(w.kids[:i:i], w.kids[i+1:]...)
+			break
+		}
+	}
+	if sign(m.over()) != kindSide(m.kind) {
+		halt("%s: приняв %s, вышла из своей половины", m.name(), k.name())
+	}
+	if abs(totals()/p0-1) > 1e-9 || abs(m.had()*W/pr0-1) > 1e-9 || abs(m.over()*W-l0) > 1e-9 {
+		halt("%s вошёл в мать, и место, Пр или П − З не сошлись (8.137)", k.name())
+	}
+	w.ends++
+}
+
+func (w *world) deliver(s *sab) {
+	raz := w.raz
+	all, at := s.differed(), s.over()
+	rest := 1 - all
+	place := at
+	if s.kind == mirror {
+		place = 2*s.home() - 1
+	}
+	who := fmt.Sprintf("звено %d", len(w.links))
+	text := ""
+	if w.log != nil {
+		if s != w.car {
+			names := []string{"пространство", "ребёнок", "внук", "правнук", "праправнук"}
+			f := fmt.Sprintf("этаж %d", s.floor)
+			if s.floor < len(names) {
+				f = names[s.floor]
+			}
+			who = fmt.Sprintf("потомок %d (%s, %s", s.id, f, kindName(s.kind))
+			if s.up != w.car {
+				who += fmt.Sprintf(", мать — потомок %d", s.up.id)
+			}
+			who += ")"
+		}
+		text = fmt.Sprintf("акт %d, %s, роды %d-е — мать (%s): место рождения %.5f, сейчас %.5f (до взятия), Пр из различий %.5f, взятое %.5f, различий %d; дети:",
+			w.act, who, s.births+1, kindName(s.kind), s.base, at, all, abs(s.moved), len(s.licks))
+	}
+	var kids []*sab
+	lean := 0.0
+	for _, side := range []int{1, -1} {
+		var parts []lick
+		size, sum := 0.0, 0.0
+		for _, l := range s.licks {
+			if l.side == side {
+				parts = append(parts, l)
+				size += l.size
+				sum += l.size * l.y
+			}
+		}
+		if len(parts) == 0 {
+			continue
+		}
+		sort.Slice(parts, func(a, b int) bool { return parts[a].y < parts[b].y })
+		lean += sum
+		y := sum / size
+		kind := matter
+		if y < 0 {
+			kind = mirror
+		}
+		if w.log != nil {
+			text += fmt.Sprintf(" [%s: перевес %.5f, Пр %.5f от матери, частей %d]", kindName(kind), y, size/all, len(parts))
+		}
+		if s.kind != space && (kind != s.kind || y == 0) {
+			halt("%s: ребёнок рода «%s» (место %.5f) — род сменился (8.120)", s.name(), kindName(kind), y)
+		}
+		if s.kind == space && abs(y) < raz {
+			halt("ребёнок пространства ближе Раза к равенству")
+		}
+		k := &sab{born: w.act, from: w.act, floor: s.floor + 1, kind: kind, up: s, size: size / rest, out: true, parts: parts, batch: s.births + 1, nowOK: true,
+			path: fmt.Sprintf("%s/%d%+d", s.path, s.births+1, side)}
+		w.start(k, y, y)
+		if kind == matter && len(parts) >= 3 {
+			k.weight, k.span = size, parts[len(parts)-1].y-parts[0].y
+			k.excess()
+		}
+		if k.past() {
+			halt("%s: рождается уже за порогом, место %.5f (8.94)", k.name(), y)
+		}
+		kids = append(kids, k)
+	}
+	if w.log != nil {
+		w.log(text + fmt.Sprintf("; дети вместе минус мать: %.4f Раза", (lean/all-place)/raz))
+	}
+	if len(kids) == 2 && kids[0].size == kids[1].size {
+		halt("величины детей точно равны")
+	}
+	// Г матери на своём месте и дети на своих — мать до родов (8.137).
+	if gap := rest*s.ground + lean - at; abs(gap) > 1e-9 {
+		halt("%s: мать вместе с детьми — не мать до родов: %.3g (8.137)", s.name(), gap)
+	}
+	if s.kind == matter && s.floor == 1 && s.births == 0 && w.alien1 == 0 {
+		w.alien1 = (s.aGot + abs(s.aField) + abs(s.aIn)) / all
+	}
+	s.aGot, s.aField, s.aIn = 0, 0, 0
+	if s.on > 0 {
+		w.ownTurns = append(w.ownTurns, turnLog{s.turn - s.lifeTurn, s.births + 1, w.since(), s.births == 0})
+		s.lifeTurn = s.turn
+	}
+	s.from = w.act
+	s.births++
+
+	w.start(s, s.ground, s.base)
+	for _, k := range w.kids {
+		if k.up == s {
+			k.size /= rest
+			if k.on > 0 {
+				if k.nowOK {
+					w.nowTurns = append(w.nowTurns, turnLog{k.turn - k.nowTurn, k.floor, w.since(), k.batch == s.births-1})
+				}
+				k.nowTurn, k.nowOK = k.turn, true
+			}
+		}
+	}
+	s.size *= rest
+	for _, k := range kids {
+		k.id = w.ids
+		w.ids++
+		if w.cut > 0 && k.kind == mirror && k.floor >= w.cut {
+			continue
+		}
+		w.kids = append(w.kids, k)
+	}
+	w.bornKids += len(kids)
+	if w.floorAct[s.floor+1] == 0 {
+		w.floorAct[s.floor+1] = w.act
+	}
+}
+
+func (w *world) hold() {
+	raz := w.raz
+	st, sp := make([]float64, 0, len(w.links)+1), make([]float64, 0, len(w.links)+1)
+	for i := range w.links {
+		l := &w.links[i]
+		f, p := swingLink(l.face, raz), swingLink(l.p, raz)
+		st = append(st, abs(f-l.face))
+		sp = append(sp, p-l.p)
+		l.face, l.p = f, p
+	}
+	own := func(s *sab) {
+		s.step = raz * (1 - s.differed())
+		s.stepP = w.swingP(s)
+	}
+	if w.car != nil {
+		own(w.car)
+		st, sp = append(st, w.car.step), append(sp, w.car.stepP)
+	}
+	for _, k := range w.kids {
+		own(k)
+	}
+	got, gave := w.spread(sp, true)
+	c := len(st) - 1
+	if w.car != nil {
+		w.car.got, w.car.gave = got[c], gave[c]
+	}
+	for i := range w.links {
+		w.links[i].p += got[i] - gave[i]
+	}
+	if w.car != nil {
+		w.trade(w.car, w.car.got, w.car.gave)
+	}
+	for _, k := range w.kids {
+		w.trade(k, k.got, k.gave)
+	}
+	got, gave = w.spread(st, false)
+	if w.car != nil {
+		w.car.got, w.car.gave = got[c], gave[c]
+	}
+	cast := func(s *sab) {
+		s.face += s.got - s.gave
+		s.aGot += s.got
+	}
+	gone := 0
+	for _, k := range w.kids {
+		cast(k)
+		if k.ended(raz) {
+			k.gone = true
+			gone++
+			continue
+		}
+		w.held(k)
+	}
+	for i := range w.links {
+		l := &w.links[i]
+		l.face += got[i] - gave[i]
+		l.note()
+	}
+	if w.car != nil {
+		cast(w.car)
+	}
+
+	// Ответ Поля на сумму всей Навы (A21, 8.27).
+	F, S := 1.0, 0.0
+	for i := range w.links {
+		S += (2*w.links[i].p - 1) * F
+		F *= w.links[i].face
+	}
+	if w.car != nil {
+		F *= w.car.size
+		S += (2*w.car.p - 1) * F
+		w.car.T = F
+		for _, k := range w.kids {
+			k.T = k.up.T * k.size
+			v := w.voice(k)
+			w.heard(k, v)
+			S += v * k.T
+		}
+	}
+	a := raz * S
+	for i := range w.links {
+		w.links[i].face -= a
+	}
+	answer := func(s *sab) {
+		s.face -= a
+		s.aField -= a
+	}
+	if w.car != nil {
+		answer(w.car)
+	}
+	for _, k := range w.kids {
+		answer(k)
+	}
+	w.fieldInside()
+
+	if w.car == nil {
+		for i := range w.links {
+			if l := w.links[i]; l.face >= 1-l.face {
+				w.event(i)
+			}
+		}
+		if w.car != nil {
+			return
+		}
+		l := w.links[len(w.links)-1]
+		l.face += raz * l.face
+		l.note()
+		w.links = append(w.links, l)
+		if l.face >= 1-l.face {
+			w.event(len(w.links) - 1)
+		}
+		return
+	}
+	each := func(s *sab) {
+		s.face += s.step
+		w.settle(s)
+	}
+	each(w.car)
+	for _, k := range w.kids {
+		each(k)
+	}
+	if gone > 0 { // конец вложенного: после его последнего различия, до родов; сначала глубокие
+		for i := len(w.kids) - 1; i >= 0; i-- {
+			if k := w.kids[i]; k.gone {
+				w.absorb(k)
+			}
+		}
+	}
+	nk := len(w.kids)
+	if w.car.past() {
+		w.deliver(w.car)
+	}
+	for i := 0; i < nk; i++ {
+		if w.kids[i].past() {
+			w.deliver(w.kids[i])
+		}
+	}
+	w.orbit()
+}
+
+func (l *link) note() {
+	l.above = l.above || l.p > .5
+	l.below = l.below || l.p < .5
+}
+
+func (w *world) event(i int) {
+	if i != len(w.links)-1 {
+		halt("первым инвертирует звено %d, а глубже есть ещё", i)
+	}
+	l := w.links[i]
+	if !(l.above && l.below) {
+		halt("первый сабит — не пространство")
+	}
+	w.links = w.links[:i]
+	w.car = &sab{id: -1, born: w.act, from: w.act, kind: space, size: 1, out: true}
+	w.start(w.car, 2*l.p-1, 2*l.p-1)
+}
+
+func newWorld(c cfg) *world {
+	return &world{cfg: c, links: []link{{face: c.raz, p: .5}}, floorAct: map[int]int{}, low: 9, lowPart: 9}
+}
+
+// run — прогон до остановки, до этажа, до предела вложенных или до числа актов. Возвращает, почему кончил.
+func (w *world) run() (why string) {
+	defer func() {
+		if r := recover(); r != nil {
+			s, ok := r.(stop)
+			if !ok {
+				panic(r)
+			}
+			why = fmt.Sprintf("ВСТАЛО на акте %d: %s", w.act, s.msg)
+		}
+	}()
+	for w.act < w.acts {
+		w.act++
+		w.hold()
+		if w.each != nil {
+			w.each(w)
+		}
+		if w.floors > 0 && w.floorAct[w.floors] > 0 {
+			return fmt.Sprintf("дошло до этажа %d на акте %d", w.floors, w.act)
+		}
+		if w.maxAlive > 0 && len(w.kids) > w.maxAlive {
+			return fmt.Sprintf("акт %d: вложенных больше %d — предел прогона", w.act, w.maxAlive)
+		}
+	}
+	return fmt.Sprintf("прошло %d актов — предел прогона", w.act)
+}
+
+func parallel(n int, f func(i int)) {
+	var wg sync.WaitGroup
+	lim := make(chan bool, 4)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			lim <- true
+			f(i)
+			<-lim
+		}()
+	}
+	wg.Wait()
+}
+
+func mean(x []float64) (m, sd float64) {
+	if len(x) == 0 {
+		return math.NaN(), math.NaN()
+	}
+	for _, v := range x {
+		m += v
+	}
+	m /= float64(len(x))
+	for _, v := range x {
+		sd += (v - m) * (v - m)
+	}
+	return m, math.Sqrt(sd / float64(len(x)))
+}
+
+func newCfg() cfg { return cfg{raz: .01, tempo: "а", acts: 20000, maxAlive: 60000} }
+
+func main() {
+	c := newCfg()
+	mode := flag.String("mode", "далеко", "")
+	flag.Float64Var(&c.raz, "raz", c.raz, "")
+	flag.StringVar(&c.tempo, "tempo", c.tempo, "")
+	flag.BoolVar(&c.mute, "mute", false, "")
+	flag.IntVar(&c.floors, "floors", 0, "")
+	flag.IntVar(&c.acts, "acts", c.acts, "")
+	flag.IntVar(&c.maxAlive, "max", c.maxAlive, "")
+	flag.IntVar(&c.cut, "cut", 0, "")
+	flag.Parse()
+	out := bufio.NewWriter(os.Stdout)
+	defer out.Flush()
+	switch *mode {
+	case "роды":
+		c.log = func(s string) { fmt.Fprintln(out, s) }
+		w := newWorld(c)
+		why := w.run()
+		fmt.Fprintf(out, "Раз %v: %s; первые роды по поколениям:", c.raz, why)
+		for f := 1; w.floorAct[f] > 0; f++ {
+			fmt.Fprintf(out, " %d", w.floorAct[f])
+		}
+		fmt.Fprintf(out, "; доля чужого у первой материи %.4f; наименьший вклад %.5f\n", w.alien1, w.low)
+	case "далеко":
+		w := newWorld(c)
+		fmt.Fprint(out, w.report(w.run()))
+	case "согл":
+		accord(out, c)
+	}
+}
+
+// quant — доля q по порядку: среднее одно прячет хвост.
+func quant(x []float64, q float64) float64 {
+	if len(x) == 0 {
+		return math.NaN()
+	}
+	y := append([]float64{}, x...)
+	sort.Float64s(y)
+	return y[int(q*float64(len(y)-1))]
+}
+
+func (w *world) report(why string) string {
+	b := fmt.Sprintf("Раз %v, темп %s: %s\n", w.raz, w.tempo, why)
+	mat, orb := 0, 0
+	var spans []float64
+	for _, k := range w.kids {
+		if k.kind == matter {
+			mat++
+			if k.on > 0 {
+				orb++
+				spans = append(spans, k.span)
+			}
+		}
+	}
+	b += fmt.Sprintf("  вложенных %d, материй %d, с обходом %d, концов %d; начали второй круг %d материй; наибольшая доля круга за акт %.4f\n", len(w.kids), mat, orb, w.ends, w.second, w.fast)
+	b += fmt.Sprintf("  наименьший вклад %.4f: %s; наименьшее место части с избытком %.4f; размах частей: наименьший %.4f, середина %.4f\n", w.low, w.lowTxt, w.lowPart, quant(spans, 0), quant(spans, .5))
+	// Окно одно для всех Разов — до 3,9 (акты · Раз) от первых родов: иначе у мелкого Раза в счёт входят более поздние жизни.
+	line := func(name string, x []turnLog, what string) {
+		for _, only := range []bool{false, true} {
+			var all []float64
+			by := map[int][]float64{}
+			full := 0
+			for _, v := range x {
+				if v.since > window || only && !v.first {
+					continue
+				}
+				all = append(all, v.turn)
+				by[v.n] = append(by[v.n], v.turn)
+				if v.turn >= 1 {
+					full++
+				}
+			}
+			m, _ := mean(all)
+			which := "все"
+			if only {
+				which = "только первое после рождения"
+			}
+			b += fmt.Sprintf("  кругов за одно СЕЙЧАС %s, %s: замеров %d, среднее %.3f, середина %.3f, от %.3f до %.3f; целый круг и больше — у %d;",
+				name, which, len(all), m, quant(all, .5), quant(all, 0), quant(all, 1), full)
+			for f := 1; f <= 5; f++ {
+				if len(by[f]) > 0 {
+					m, _ := mean(by[f])
+					b += fmt.Sprintf(" [%s %d: %.3f, замеров %d]", what, f, m, len(by[f]))
+				}
+			}
+			b += "\n"
+		}
+	}
+	line("матери", w.nowTurns, "этаж ребёнка")
+	line("своё", w.ownTurns, "жизнь")
+	return b
+}
+
+const window = 3.9
+
+// ─────────── Часть 4. Согласованность: запись, ничего не двигает (A07 ш. 3) ───────────
+
+// voiceNow — одна звучащая материя в снимке.
+type voiceNow struct {
+	swing, phase, tempo float64 // качание: вес в матери · своя Г · (место части с избытком − место Г); доля круга; темп
+	floor, side, batch  int
+	life                int
+}
+
+// family — дети-материи одной матери в одном акте.
+type family struct {
+	path  string
+	kind  int // род матери
+	floor int
+	kids  []voiceNow
+}
+
+// snapshot — все матери, у которых звучат две материи и больше. Один акт, без усреднения по времени.
+func (w *world) snapshot() []family {
+	by := map[*sab]*family{}
+	var order []*sab
+	for _, k := range w.kids {
+		if k.on == 0 {
+			continue
+		}
+		f := by[k.up]
+		if f == nil {
+			f = &family{path: k.up.path, kind: k.up.kind, floor: k.up.floor}
+			by[k.up] = f
+			order = append(order, k.up)
+		}
+		side := k.parts[0].side
+		f.kids = append(f.kids, voiceNow{k.size * (1 - k.had()) * k.dy, k.phase, k.tempo, k.floor, side, k.batch, k.births})
+	}
+	var out []family
+	for _, m := range order {
+		if f := by[m]; len(f.kids) >= 2 {
+			out = append(out, *f)
+		}
+	}
+	return out
+}
+
+// chord — согласованность: |сумма качаний| / сумма |качаний|.
+func chord(k []voiceNow) float64 {
+	s, a := 0.0, 0.0
+	for _, v := range k {
+		s += v.swing
+		a += abs(v.swing)
+	}
+	if a == 0 {
+		return math.NaN()
+	}
+	return abs(s) / a
+}
+
+// together — держатся ли доли круга вместе: 1 — все в одном месте круга, 0 — равномерно разошлись.
+func together(k []voiceNow) float64 {
+	x, y := 0.0, 0.0
+	for _, v := range k {
+		x += math.Cos(2 * math.Pi * v.phase)
+		y += math.Sin(2 * math.Pi * v.phase)
+	}
+	return math.Hypot(x, y) / float64(len(k))
+}
+
+var ratios = []float64{1, 1. / 2, 2. / 3, 3. / 4}
+
+const near = .01 // [Г] «у простого отношения» — не дальше одной сотой от него
+
+// simple — сколько пар темпов стоит у 1:1, 1:2, 2:3, 3:4. Только для отчёта (8.118): в правило не входит.
+func simple(k []voiceNow) (hit [4]float64, n float64) {
+	for i := range k {
+		for j := range i {
+			r := k[i].tempo / k[j].tempo
+			if r > 1 {
+				r = 1 / r
+			}
+			n++
+			for q, x := range ratios {
+				if abs(r-x) <= near {
+					hit[q]++
+				}
+			}
+		}
+	}
+	return
+}
+
+type marks struct {
+	chord, together float64
+	hit             [4]float64
+}
+
+func measure(fs []family) (m marks) {
+	pairs := 0.0
+	for _, f := range fs {
+		m.chord += chord(f.kids)
+		m.together += together(f.kids)
+		h, n := simple(f.kids)
+		pairs += n
+		for q := range h {
+			m.hit[q] += h[q]
+		}
+	}
+	n := float64(len(fs))
+	m.chord /= n
+	m.together /= n
+	for q := range m.hit {
+		m.hit[q] /= pairs
+	}
+	return
+}
+
+// chance — ночная проверка на случай (`35`, 3г): 400 таких же наборов от разных матерей. «Такой же» — тот же этаж, та же сторона, те же по счёту
+// роды матери и столько же своих родов: иначе сравнивались бы ровесники с неровесниками.
+func chance(fs []family) string {
+	type stratum struct{ floor, side, batch, life int }
+	type owned struct {
+		v voiceNow
+		m int
+	}
+	pool := map[stratum][]owned{}
+	of := func(v voiceNow) stratum { return stratum{v.floor, v.side, v.batch, v.life} }
+	for i, f := range fs {
+		for _, v := range f.kids {
+			pool[of(v)] = append(pool[of(v)], owned{v, i})
+		}
+	}
+	mothers := map[stratum]int{}
+	for s, p := range pool {
+		seen := map[int]bool{}
+		for _, o := range p {
+			seen[o.m] = true
+		}
+		mothers[s] = len(seen)
+	}
+	var use []family
+	for _, f := range fs {
+		g := f
+		g.kids = nil
+		for _, v := range f.kids {
+			if mothers[of(v)] >= 5 { // [Г] меньше пяти матерей — сравнивать не с кем
+				g.kids = append(g.kids, v)
+			}
+		}
+		if len(g.kids) >= 2 {
+			use = append(use, g)
+		}
+	}
+	if len(use) < 10 {
+		return fmt.Sprintf("семей для сравнения %d — мало", len(use))
+	}
+	own := measure(use)
+	rnd := rand.New(rand.NewSource(1))
+	names := []string{"согласованность", "доли круга вместе", "темпы 1:1", "1:2", "2:3", "3:4"}
+	list := func(m marks) []float64 { return append([]float64{m.chord, m.together}, m.hit[:]...) }
+	all := make([][]float64, len(names))
+	more := make([]int, len(names))
+	for range 400 {
+		fake := make([]family, len(use))
+		for i, f := range use {
+			fake[i] = f
+			fake[i].kids = make([]voiceNow, len(f.kids))
+			for j, v := range f.kids {
+				p := pool[of(v)]
+				fake[i].kids[j] = p[rnd.Intn(len(p))].v
+			}
+		}
+		for q, x := range list(measure(fake)) {
+			all[q] = append(all[q], x)
+			if x >= list(own)[q] {
+				more[q]++
+			}
+		}
+	}
+	b := fmt.Sprintf("семей %d;", len(use))
+	for q, x := range list(own) {
+		m, sd := mean(all[q])
+		b += fmt.Sprintf(" %s %.4f, у случайных %.4f ± %.4f, случайных не меньше %d;", names[q], x, m, sd, more[q])
+	}
+	return b
+}
+
+// sides — две стороны у матери-материи: гасят ли друг друга суммы качаний детей от разных сторон.
+func sides(fs []family) string {
+	n, against := 0, 0
+	whole, each, lone := 0.0, 0.0, 0.0
+	var sum [2]float64
+	for _, f := range fs {
+		if f.kind != matter {
+			continue
+		}
+		var s, a [2]float64
+		for _, v := range f.kids {
+			i := 0
+			if v.side < 0 {
+				i = 1
+			}
+			s[i] += v.swing
+			a[i] += abs(v.swing)
+		}
+		if a[0] == 0 || a[1] == 0 {
+			continue
+		}
+		n++
+		if s[0]*s[1] < 0 {
+			against++
+		}
+		whole += abs(s[0]+s[1]) / (a[0] + a[1])
+		each += (abs(s[0]) + abs(s[1])) / (a[0] + a[1])
+		lone += abs(abs(s[0])-abs(s[1])) / (a[0] + a[1])
+		sum[0] += s[0] / (a[0] + a[1])
+		sum[1] += s[1] / (a[0] + a[1])
+	}
+	x := float64(n)
+	return fmt.Sprintf("матерей-материй с обеими сторонами %d; стороны против друг друга у %.3f; согласованность %.3f, внутри сторон порознь %.3f, осталось бы при полном гашении %.3f; среднее качание стороны к П %+.3f, от П %+.3f",
+		n, float64(against)/x, whole/x, each/x, lone/x, sum[0]/x, sum[1]/x)
+}
+
+func accord(out *bufio.Writer, c cfg) {
+	type job struct {
+		tempo string
+		raz   float64
+		mute  bool
+	}
+	var js []job
+	for _, t := range []string{"а", "в"} {
+		for _, r := range []float64{.034, .01, .0034} {
+			for _, m := range []bool{false, true} {
+				js = append(js, job{t, r, m})
+			}
+		}
+	}
+	times := []float64{2.6, 3.2, 3.8} // снимки: акты · Раз от первых родов; каждый сам по себе
+	shots := make([][][]family, len(js))
+	parallel(len(js), func(i int) {
+		k := c
+		k.tempo, k.raz, k.mute, k.maxAlive = js[i].tempo, js[i].raz, js[i].mute, 60000
+		at := 0
+		k.each = func(w *world) {
+			if w.floorAct[1] > 0 && at < len(times) && w.since() >= times[at] {
+				shots[i] = append(shots[i], w.snapshot())
+				at++
+				if at == len(times) {
+					w.acts = w.act
+				}
+			}
+		}
+		newWorld(k).run()
+	})
+	text := make([]string, len(js))
+	parallel(len(js), func(i int) {
+		j := js[i]
+		b := fmt.Sprintf("темп %s, Раз %v, круг %s:\n", j.tempo, j.raz, map[bool]string{false: "СЛЫШЕН", true: "не слышен"}[j.mute])
+		for s, fs := range shots[i] {
+			b += fmt.Sprintf("  снимок %.1f: %s\n", times[s], chance(fs))
+			b += "    " + sides(fs) + "\n"
+		}
+		text[i] = b
+	})
+	for i := range js {
+		fmt.Fprint(out, text[i])
+		if !js[i].mute {
+			continue
+		}
+		// Одни и те же матери в обоих прогонах: разность «слышен» минус «не слышен» и её погрешность.
+		for s := range min(len(shots[i]), len(shots[i-1])) {
+			mute := map[string]family{}
+			for _, f := range shots[i][s] {
+				mute[f.path] = f
+			}
+			var dc, dt, dp []float64
+			for _, f := range shots[i-1][s] {
+				g, ok := mute[f.path]
+				if !ok || len(g.kids) != len(f.kids) {
+					continue
+				}
+				dc = append(dc, chord(f.kids)-chord(g.kids))
+				dt = append(dt, together(f.kids)-together(g.kids))
+				for q := range f.kids {
+					d := abs(f.kids[q].phase - g.kids[q].phase)
+					dp = append(dp, min(d, 1-d))
+				}
+			}
+			mc, sc := mean(dc)
+			mt, st := mean(dt)
+			mp, _ := mean(dp)
+			n := math.Sqrt(float64(len(dc)))
+			fmt.Fprintf(out, "  ТЕ ЖЕ МАТЕРИ, снимок %.1f: %d; слышен минус не слышен — согласованность %+.4f ± %.4f, доли круга вместе %+.4f ± %.4f; доля круга одного и того же ребёнка разнится на %.4f\n",
+				times[s], len(dc), mc, sc/n, mt, st/n, mp)
+		}
+	}
+}
