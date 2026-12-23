@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<defs><marker id="o" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3.4" markerHeight="3.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e08e45"/></marker></defs>
+<rect width="1200" height="900" fill="#fbfaf6"/>
+<text x="600" y="66" font-size="44" text-anchor="middle" fill="#4d483e">Слышен ли круг снаружи?</text>
+<line x1="600" y1="110" x2="600" y2="860" stroke="#d9d2c1" stroke-width="5"/>
+<g id="ring">
+<circle cx="300" cy="300" r="165" fill="#f5e8d8" stroke="#a35f1f" stroke-width="7"/>
+<path d="M235 205 A115 115 0 0 1 365 205" fill="none" stroke="#e08e45" stroke-width="13" marker-end="url(#o)"/>
+<path d="M365 395 A115 115 0 0 1 235 395" fill="none" stroke="#e08e45" stroke-width="13" marker-end="url(#o)"/>
+<g fill="#d9d2c1" stroke="#8d8573" stroke-width="5"><circle cx="200" cy="300" r="26"/><circle cx="300" cy="300" r="34"/></g>
+<circle cx="402" cy="300" r="44" fill="#e08e45" stroke="#a35f1f" stroke-width="6"/>
+</g>
+<use href="#ring" x="600"/>
+<line x1="70" y1="650" x2="530" y2="650" stroke="#3b8f7c" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M670 715 L820 585 L820 715 L970 585 L970 715 L1120 585" fill="none" stroke="#e08e45" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="300" y="540" font-size="34" text-anchor="middle" fill="#6d675b">Полю</text>
+<text x="900" y="540" font-size="34" text-anchor="middle" fill="#6d675b">Полю</text>
+<text x="300" y="815" font-size="44" text-anchor="middle" fill="#2c6d5e">сейчас: ровно</text>
+<text x="900" y="815" font-size="44" text-anchor="middle" fill="#a35f1f">или: качается?</text>
+</svg>

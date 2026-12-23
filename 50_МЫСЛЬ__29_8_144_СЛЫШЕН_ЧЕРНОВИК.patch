@@ -1,0 +1,29 @@
+--- core.go
++++ core.go
+@@ -1495,7 +1495,7 @@
+ 	}
+ 	FK := n.nested(F[c])
+ 	for i := range n.kids {
+-		v := zero().Mul(shift(n.kids[i].p), FK[i])
++		v := zero().Mul(hear(n.kids[i], shift(n.kids[i].p), 1), FK[i])
+ 		n.feel(iShift, v.Sign() != 0) // влияние потомков на родителя (8.32): смещение потомка вошло в сумму
+ 		S.Add(S, v)
+ 	}
+@@ -1565,7 +1565,7 @@
+ 	shift := func(d Difference) *big.Float { return zero().Sub(zero().Mul(num(2), d.p), whole) }
+ 	off, all = make([]*big.Float, nk+1), make([]*big.Float, nk+1)
+ 	for i := range n.kids {
+-		all[i] = shift(n.kids[i])
++		all[i] = hear(n.kids[i], shift(n.kids[i]), 1)
+ 	}
+ 	all[nk] = shift(n.levels[len(n.levels)-1])
+ 	count := make([]int, nk+1)
+@@ -1587,7 +1587,7 @@
+ 			own = n.kids[i]
+ 		}
+ 		off[i] = zero().Quo(all[i], zero().Add(whole, S[i]))
+-		off[i].Sub(off[i], shift(own))
++		off[i].Sub(off[i], hear(own, shift(own), 2))
+ 	}
+ 	return off, all, S
+ }
