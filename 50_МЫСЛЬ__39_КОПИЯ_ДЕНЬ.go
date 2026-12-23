@@ -94,6 +94,8 @@ type cfg struct {
 	tempo    string // темп круга: а — Раз·(П − З); б — то же / П; в — то же / размах; г — то же / (2·размах) [Г, моё]
 	mute     bool   // круг не слышен
 	walk     bool   // поправка хранителя к 8.143: каждая часть делает шаг матери-целого от своего места (8.125); иначе едет вместе с Г
+	share    bool   // блок 3, п. 2 (`44`): каждая часть всегда прошла ту же долю своего пути, что вся материя — своего; ход -walk не нужен
+	mild     bool   // вклад материи не выше равенства не останавливает, а записывается (только для счёта)
 	rest     bool   // круг от ребёнка мерить остатком матери, как до 8.149; иначе — всем её местом
 	sib      bool   // братьям волна идёт полной, Раз·Раз, как до 8.149: делится на всё место только дошедшее до матери — другое чтение того же правила
 	stay     bool   // конец ребёнка у материи: его Г — новой частью, прежние не едут (`42`, п. 4); иначе части едут вместе с Г (8.147)
@@ -140,6 +142,10 @@ type world struct {
 	lone             bool
 	joined, woke     int // -stay: сколько Г вошло новой частью; у скольких матерей с этого начался обход
 	joinSpan         []float64
+	mildN            int    // -mild: сколько вкладов не выше равенства
+	mildTxt          string // -mild: первый из них
+	lowBorn          int    // материй, у которых есть часть, рождённая не выше равенства
+	lowBornY         float64
 	gapPay           float64 // -check: отдано минус дошло, доля отданного, в мере Навы; круги вложенных — ещё и отдельно
 	gapMean, gapPart float64 // -check: среднее частей по весу против места Г; места каждое само против короткой записи
 }
@@ -346,8 +352,34 @@ func (w *world) swingP(s *sab) float64 {
 	for i := range s.licks {
 		s.licks[i].y = part(s.licks[i].y)
 	}
+	w.keep(s)
 	s.p += nq - q
 	return nq - q
+}
+
+// keep — блок 3, п. 2: место каждой части из её места рождения и доли пути целого. f — пройденная доля: выше b — от (1 − b), ниже — от b;
+// отход части от места Г тогда — отход при рождении · (1 − f), поэтому запись одна на всех.
+func (w *world) keep(s *sab) {
+	if !w.share || s.kind != matter || len(s.parts) == 0 {
+		return
+	}
+	x, b := s.ground, s.base
+	if x <= 0 || x >= 1 {
+		halt("%s: место Г вне пути от равенства до края (%.5f)", s.name(), x)
+	}
+	f := (b - x) / b
+	if x >= b {
+		f = (x - b) / (1 - b)
+	}
+	s.fade = 1 - f
+	for i := range s.now { // -check: каждая сама, от своего места рождения
+		y := s.parts[i].y
+		if x >= b {
+			s.now[i] = y + f*(1-y)
+		} else {
+			s.now[i] = y * (1 - f)
+		}
+	}
 }
 
 // swingLink — качание шага 6: false — ближе к нижнему краю, шаг вверх.
@@ -501,6 +533,7 @@ func (w *world) trade(s *sab, got, gave float64) {
 		for i := range s.now {
 			s.now[i] += dx
 		}
+		w.keep(s)
 	case mirror:
 		s.carry(dx)
 		s.trace += w.raz * got
@@ -606,6 +639,12 @@ func (w *world) heard(s *sab, v float64) {
 			w.gapPart = max(w.gapPart, abs(s.now[i]-s.ground-(l.y-s.base)*s.fade))
 		}
 		w.gapMean = max(w.gapMean, abs(sum/s.weight-s.ground))
+	}
+	if v <= 0 && w.mild {
+		if w.mildN++; w.mildN == 1 {
+			w.mildTxt = fmt.Sprintf("%s, акт %d, вклад %.5f", s.name(), w.act, v)
+		}
+		return
 	}
 	if v <= 0 && !w.mute {
 		halt("%s: вклад материи не выше равенства (%.5f; часть %d из %d, место Г %.4f, пройдено кругов %.2f) (A07 ш. 2, 8.145)", s.name(), v, s.on, len(s.parts), s.ground, s.turn)
@@ -756,6 +795,7 @@ func (w *world) absorb(k *sab) {
 		for i := range m.now { // [Г] приняв кончившегося, части едут с Г целиком — как прежде
 			m.now[i] += m.ground - was
 		}
+		w.keep(m)
 	}
 	for i := range m.licks {
 		m.licks[i].size /= W
@@ -857,6 +897,10 @@ func (w *world) deliver(s *sab) {
 		w.start(k, y, y)
 		if kind == matter { // места частей ведутся у всех; обход — с трёх частей
 			k.weight, k.span, k.fade = size, parts[len(parts)-1].y-parts[0].y, 1
+			if parts[0].y <= 0 {
+				w.lowBorn++
+				w.lowBornY = min(w.lowBornY, parts[0].y)
+			}
 			if w.check {
 				for _, l := range parts {
 					k.now = append(k.now, l.y)
@@ -1164,6 +1208,8 @@ func main() {
 	flag.IntVar(&c.cut, "cut", 0, "")
 	flag.IntVar(&c.lid, "lid", 0, "")
 	flag.Float64Var(&c.till, "till", 0, "")
+	flag.BoolVar(&c.share, "share", false, "")
+	flag.BoolVar(&c.mild, "mild", false, "")
 	flag.BoolVar(&c.rest, "rest", false, "")
 	flag.BoolVar(&c.stay, "stay", false, "")
 	flag.BoolVar(&c.sib, "sib", false, "")
@@ -1227,7 +1273,7 @@ func (w *world) report(why string) string {
 		}
 	}
 	b += fmt.Sprintf("  ход частей «%s»: проверок мест %d, не выше равенства %d (самое низкое %.4f); от отхода при рождении осталось — середина %.3f, наименьшее %.3f",
-		map[bool]string{false: "едет с Г", true: "шаг"}[w.walk], w.looked, w.below, w.lowAny, quant(fades, .5), quant(fades, 0))
+		w.how(), w.looked, w.below, w.lowAny, quant(fades, .5), quant(fades, 0))
 	if w.check {
 		b += fmt.Sprintf("; отдано минус дошло — не больше %.2g", w.gapPay)
 		b += fmt.Sprintf("; среднее по весу минус место Г — не больше %.2g, места каждое само против записи — не больше %.2g", w.gapMean, w.gapPart)
@@ -1268,6 +1314,16 @@ func (w *world) report(why string) string {
 	line("матери", w.nowTurns, "этаж ребёнка")
 	line("своё", w.ownTurns, "жизнь")
 	return b
+}
+
+func (c cfg) how() string {
+	switch {
+	case c.share:
+		return "доля своего пути"
+	case c.walk:
+		return "шаг"
+	}
+	return "едет с Г"
 }
 
 const window = 3.9

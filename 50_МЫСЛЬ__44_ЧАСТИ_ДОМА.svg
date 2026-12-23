@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860" font-family="DejaVu Sans, sans-serif"><rect width="1200" height="860" fill="#fbfaf7"/><text x="600" y="66" font-size="38" fill="#222" font-weight="700" text-anchor="middle">Материя ушла и вернулась. А её части?</text>
+<line x1="600" y1="110" x2="600" y2="820" stroke="#d5d9df" stroke-width="4"/><text x="300" y="140" font-size="36" fill="#222" font-weight="700" text-anchor="middle">сейчас</text>
+<text x="900" y="140" font-size="36" fill="#222" font-weight="700" text-anchor="middle">предлагается</text>
+<text x="50" y="195" font-size="30" fill="#555" font-weight="400" text-anchor="start">родилась</text>
+<line x1="50" y1="270" x2="550" y2="270" stroke="#b9bec6" stroke-width="6" stroke-linecap="round"/><circle cx="110" cy="270" r="25" fill="#2f7fb5" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="260" cy="270" r="25" fill="#d9542b" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="410" cy="270" r="25" fill="#4a9a57" stroke="#fbfaf7" stroke-width="3"/>
+<text x="650" y="195" font-size="30" fill="#555" font-weight="400" text-anchor="start">родилась</text>
+<line x1="650" y1="270" x2="1150" y2="270" stroke="#b9bec6" stroke-width="6" stroke-linecap="round"/><circle cx="710" cy="270" r="25" fill="#2f7fb5" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="860" cy="270" r="25" fill="#d9542b" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="1010" cy="270" r="25" fill="#4a9a57" stroke="#fbfaf7" stroke-width="3"/>
+<text x="50" y="405" font-size="30" fill="#555" font-weight="400" text-anchor="start">ушла</text>
+<line x1="50" y1="480" x2="550" y2="480" stroke="#b9bec6" stroke-width="6" stroke-linecap="round"/><circle cx="110" cy="480" r="34" fill="none" stroke="#2f7fb5" stroke-width="4" stroke-dasharray="7 7"/><circle cx="260" cy="480" r="34" fill="none" stroke="#d9542b" stroke-width="4" stroke-dasharray="7 7"/><circle cx="410" cy="480" r="34" fill="none" stroke="#4a9a57" stroke-width="4" stroke-dasharray="7 7"/><circle cx="350" cy="480" r="25" fill="#2f7fb5" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="405" cy="480" r="25" fill="#d9542b" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="460" cy="480" r="25" fill="#4a9a57" stroke="#fbfaf7" stroke-width="3"/>
+<text x="650" y="405" font-size="30" fill="#555" font-weight="400" text-anchor="start">ушла</text>
+<line x1="650" y1="480" x2="1150" y2="480" stroke="#b9bec6" stroke-width="6" stroke-linecap="round"/><circle cx="710" cy="480" r="34" fill="none" stroke="#2f7fb5" stroke-width="4" stroke-dasharray="7 7"/><circle cx="860" cy="480" r="34" fill="none" stroke="#d9542b" stroke-width="4" stroke-dasharray="7 7"/><circle cx="1010" cy="480" r="34" fill="none" stroke="#4a9a57" stroke-width="4" stroke-dasharray="7 7"/><circle cx="930" cy="480" r="25" fill="#2f7fb5" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="1005" cy="480" r="25" fill="#d9542b" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="1080" cy="480" r="25" fill="#4a9a57" stroke="#fbfaf7" stroke-width="3"/>
+<text x="50" y="615" font-size="30" fill="#555" font-weight="400" text-anchor="start">вернулась</text>
+<line x1="50" y1="690" x2="550" y2="690" stroke="#b9bec6" stroke-width="6" stroke-linecap="round"/><circle cx="110" cy="690" r="34" fill="none" stroke="#2f7fb5" stroke-width="4" stroke-dasharray="7 7"/><circle cx="260" cy="690" r="34" fill="none" stroke="#d9542b" stroke-width="4" stroke-dasharray="7 7"/><circle cx="410" cy="690" r="34" fill="none" stroke="#4a9a57" stroke-width="4" stroke-dasharray="7 7"/><circle cx="242" cy="690" r="25" fill="#2f7fb5" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="260" cy="690" r="25" fill="#d9542b" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="277" cy="690" r="25" fill="#4a9a57" stroke="#fbfaf7" stroke-width="3"/>
+<text x="650" y="615" font-size="30" fill="#555" font-weight="400" text-anchor="start">вернулась</text>
+<line x1="650" y1="690" x2="1150" y2="690" stroke="#b9bec6" stroke-width="6" stroke-linecap="round"/><circle cx="710" cy="690" r="34" fill="none" stroke="#2f7fb5" stroke-width="4" stroke-dasharray="7 7"/><circle cx="860" cy="690" r="34" fill="none" stroke="#d9542b" stroke-width="4" stroke-dasharray="7 7"/><circle cx="1010" cy="690" r="34" fill="none" stroke="#4a9a57" stroke-width="4" stroke-dasharray="7 7"/><circle cx="710" cy="690" r="25" fill="#2f7fb5" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="860" cy="690" r="25" fill="#d9542b" stroke="#fbfaf7" stroke-width="3"/>
+<circle cx="1010" cy="690" r="25" fill="#4a9a57" stroke="#fbfaf7" stroke-width="3"/>
+<text x="300" y="800" font-size="29" fill="#b03a1a" font-weight="700" text-anchor="middle">слиплись — голос гаснет</text>
+<text x="900" y="800" font-size="29" fill="#2d7a3b" font-weight="700" text-anchor="middle">каждая дома — голос звучит</text>
+</svg>
