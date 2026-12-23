@@ -87,6 +87,11 @@ type sab struct {
 	last     int       // актов в последней своей жизни, от родов до родов
 	where    float64   // место при последних родах, до взятия
 	song     []float64 // качание по актам нынешнего СЕЙЧАС матери (для отчёта)
+	loud     float64   // `50`: насколько громче обычного качание сейчас; 0 — обычное
+	agree    float64   // `50`: доля участия в согласии, сейчас
+	accord   float64   // `50`: мера кругов внутри этого сабита, сейчас
+	self     []float64 // `50`: как круг, сдвинутый на долю обхода, ложится сам на себя; форма дана рождением
+	self0    float64   // `50`: средний квадрат отхода по кругу при рождении
 }
 
 type cfg struct {
@@ -108,11 +113,14 @@ type cfg struct {
 	maxAlive int
 	cut      int // [Г, только для счёта] зеркала этого этажа и глубже в список не вносить; 0 — вносить всех
 	each     func(w *world)
-	lid      int                    // [Г, только для счёта] глубже этого этажа детей в список не вносить; 0 — вносить
-	till     float64                // долгий счёт: до скольких (акты · Раз) от начала Навы; 0 — по счёту
-	still    bool                   // ответа Поля внутри матери (8.139) нет — только для сравнения (`41`, жизнь)
-	answer   func(w *world)         // третья связь (`41`): после ответов Поля, до нового различия
-	onBirth  func(w *world, m *sab) // роды матери m: прежние дети уже в новой мере, новых ещё нет
+	lid      int                     // [Г, только для счёта] глубже этого этажа детей в список не вносить; 0 — вносить
+	till     float64                 // долгий счёт: до скольких (акты · Раз) от начала Навы; 0 — по счёту
+	still    bool                    // ответа Поля внутри матери (8.139) нет — только для сравнения (`41`, жизнь)
+	answer   func(w *world)          // третья связь (`41`): после ответов Поля, до нового различия
+	onBirth  func(w *world, m *sab)  // роды матери m: прежние дети уже в новой мере, новых ещё нет
+	before   func(w *world)          // `50`: начало акта — мера кругов по тому, что есть
+	extra    func(w *world, pz bool) // `50`: круг между согласными сильнее; после обычных кругов, до сверки «отдано = дошло»
+	back     bool                    // `50`, блок 5, п. 3: кончившийся возвращается матери прежними её различиями весь — и Пр, и Г; Г матери и части не трогаются
 }
 
 // modes — счёты из других файлов копии (`41`).
@@ -498,6 +506,9 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 			k.gave = per * pick(k)
 		}
 	}
+	if w.extra != nil && len(w.kids) > 0 {
+		w.extra(w, pz)
+	}
 	if w.check { // отдано = дошло, в мере Навы (A19, 8.149)
 		f, out, in := 1.0, 0.0, 0.0
 		for j := range m {
@@ -621,7 +632,7 @@ func (w *world) voice(s *sab) float64 {
 }
 
 // off — место части с избытком минус место Г, сейчас.
-func (s *sab) off() float64 { return s.dy * s.fade }
+func (s *sab) off() float64 { return s.dy * s.fade * (1 + s.loud) }
 
 func (w *world) heard(s *sab, v float64) {
 	if s.kind != matter || s.on == 0 {
@@ -812,6 +823,30 @@ func (w *world) join(m, k *sab, ratio, was float64) {
 	}
 }
 
+// asWas — Г кончившегося прежними различиями матери (блок 5, п. 3): каждая часть со своей долей его Г (в его мере), своей стороной и с того места, где стоит
+// сейчас. Место части: отход от места Г при рождении · (1 − f); у материи — 8.152, у зеркала так же, пути — до полной З и до равенства [Г].
+func (w *world) asWas(k *sab) (out []lick) {
+	x, b, all := k.ground, k.base, 0.0
+	edge := 1.0
+	if k.kind == mirror {
+		edge = -1
+	}
+	f := (b - x) / b // к равенству
+	if (x-b)*edge >= 0 {
+		f = (x - b) / (edge - b)
+	}
+	if f < 0 || f >= 1 {
+		halt("%s кончился, и место его Г вне пути (%.5f при месте рождения %.5f)", k.name(), x, b)
+	}
+	for _, l := range k.parts {
+		all += l.size
+	}
+	for _, l := range k.parts {
+		out = append(out, lick{(1 - k.had()) * l.size / all, x + (l.y-b)*(1-f), l.side})
+	}
+	return out
+}
+
 // absorb — конец вложенного: входит в мать целиком (8.137).
 func (w *world) absorb(k *sab) {
 	m := k.up
@@ -833,8 +868,15 @@ func (w *world) absorb(k *sab) {
 	p0, pr0, l0 := totals(), m.had()+sg*k.had(), m.over()+sg*k.over()
 	gm, gk := 1-m.had(), sg*(1-k.had())
 	was := m.ground
-	m.ground = (gm*m.ground + gk*k.ground) / (gm + gk)
-	if w.stay && m.kind == matter {
+	var home []lick
+	if w.back {
+		home = w.asWas(k)
+		pr0 += gk
+	} else {
+		m.ground = (gm*m.ground + gk*k.ground) / (gm + gk)
+	}
+	if w.back {
+	} else if w.stay && m.kind == matter {
 		w.join(m, k, gk/gm, was)
 	} else {
 		for i := range m.now { // [Г] приняв кончившегося, части едут с Г целиком — как прежде
@@ -845,7 +887,7 @@ func (w *world) absorb(k *sab) {
 	for i := range m.licks {
 		m.licks[i].size /= W
 	}
-	for _, l := range k.licks {
+	for _, l := range append(home, k.licks...) {
 		m.licks = append(m.licks, lick{l.size * sg / W, l.y, l.side})
 	}
 	for _, j := range w.kids {
@@ -1036,6 +1078,9 @@ func (w *world) deliver(s *sab) {
 
 func (w *world) hold() {
 	raz := w.raz
+	if w.before != nil && w.car != nil {
+		w.before(w)
+	}
 	st, sp := make([]float64, 0, len(w.links)+1), make([]float64, 0, len(w.links)+1)
 	for i := range w.links {
 		l := &w.links[i]
@@ -1280,6 +1325,7 @@ func main() {
 	flag.BoolVar(&c.rest, "rest", false, "")
 	flag.BoolVar(&c.stay, "stay", false, "")
 	flag.BoolVar(&c.sib, "sib", false, "")
+	flag.BoolVar(&c.back, "back", false, "")
 	flag.Parse()
 	out := bufio.NewWriter(os.Stdout)
 	defer out.Flush()
