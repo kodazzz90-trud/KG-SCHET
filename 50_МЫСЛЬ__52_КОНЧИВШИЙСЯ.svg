@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1200" height="900" fill="#fbfaf6"/>
+  <text x="600" y="62" font-size="44" font-weight="700" fill="#3b3a36" text-anchor="middle">Ребёнок кончился внутри матери</text>
+  <line x1="600" y1="100" x2="600" y2="780" stroke="#d8d2c4" stroke-width="4"/>
+
+  <!-- слева: как сейчас -->
+  <text x="300" y="140" font-size="40" font-weight="700" fill="#6b675d" text-anchor="middle">сейчас</text>
+  <circle cx="300" cy="460" r="255" fill="#eef4f7" stroke="#2f6f8f" stroke-width="8"/>
+  <circle cx="300" cy="460" r="112" fill="#2f6f8f"/>
+  <path d="M300 348 A112 112 0 0 1 406 424 L300 460 Z" fill="#b8402f"/>
+  <text x="300" y="508" font-size="34" font-weight="700" fill="#fff" text-anchor="middle">глубина</text>
+  <g fill="#7fb0c6"><circle cx="135" cy="360" r="24"/><circle cx="125" cy="520" r="24"/><circle cx="215" cy="635" r="24"/><circle cx="385" cy="640" r="24"/></g>
+  <circle cx="475" cy="520" r="20" fill="#b8402f"/><circle cx="485" cy="395" r="16" fill="#b8402f"/>
+  <text x="300" y="770" font-size="36" fill="#3b3a36" text-anchor="middle">его глубина — в её глубину</text>
+
+  <!-- справа: предлагается -->
+  <text x="900" y="140" font-size="40" font-weight="700" fill="#b8402f" text-anchor="middle">предлагается</text>
+  <circle cx="900" cy="460" r="255" fill="#eef4f7" stroke="#2f6f8f" stroke-width="8"/>
+  <circle cx="900" cy="460" r="112" fill="#2f6f8f"/>
+  <text x="900" y="471" font-size="34" font-weight="700" fill="#fff" text-anchor="middle">глубина</text>
+  <g fill="#7fb0c6"><circle cx="735" cy="360" r="24"/><circle cx="725" cy="520" r="24"/><circle cx="815" cy="635" r="24"/><circle cx="985" cy="640" r="24"/></g>
+  <g fill="#b8402f"><circle cx="1000" cy="290" r="34"/><circle cx="1068" cy="352" r="30"/><circle cx="1097" cy="430" r="26"/><circle cx="1075" cy="520" r="20"/><circle cx="1085" cy="575" r="16"/></g>
+  <text x="900" y="770" font-size="36" fill="#3b3a36" text-anchor="middle">весь — в её различия</text>
+
+  <circle cx="395" cy="850" r="20" fill="#b8402f"/><text x="428" y="863" font-size="36" fill="#b8402f" font-weight="700">то, что было ребёнком</text>
+</svg>

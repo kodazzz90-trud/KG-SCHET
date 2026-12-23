@@ -19,6 +19,10 @@ import (
 
 func init() {
 	modes["ночь"] = nightLong
+	modes["чья"] = func(out *bufio.Writer, c cfg) {
+		nightWays = []string{"без третьей связи", "свой возврат", "свой возврат, только детям", "свой возврат, только матери"}
+		nightLong(out, c)
+	}
 	modes["своё"] = sameOwn
 	modes["место"] = placeText
 	modes["рисунок"] = placeDraw
@@ -138,8 +142,14 @@ func linked(c *cfg, name string, from float64) *book {
 	case "свой возврат, участие чужое":
 		call, share = "Поле, участие чужое", ownShare
 	}
+	switch name { // проверка: чья прибавка что делает — детей или матери
+	case "свой возврат, только детям":
+		call, share = "Поле", ownShare
+	case "свой возврат, только матери":
+		call, share = "без третьей связи", ownShare
+	}
 	b := act5(c, call, from)
-	b.smooth, b.both = share, name == "свой возврат" || name == "свой возврат, участие чужое"
+	b.smooth, b.both = share, strings.HasPrefix(name, "свой возврат") && name != "свой возврат, только детям"
 	return b
 }
 
@@ -589,6 +599,9 @@ type famRec struct {
 	level [8]float64 // мера по возрасту матери, отрезками по 5 (акты · Раз)
 	many  [8]float64
 	n     [8]float64
+	own   [8]float64 // доля круга матери в весе всех кругов
+	kin   [8]float64 // во сколько дети вместе тяжелее остатка матери, логарифм
+	birth [8]float64 // родов у матери к этому возрасту
 	was   float64
 	seen  bool
 	step  float64 // насколько мера меняется за акт
@@ -644,6 +657,23 @@ func nightRun(c cfg, name string) *nightBook {
 		f.level[b] += best
 		f.many[b] += float64(len(ch.rs))
 		f.n[b]++
+		if ch.rs[0] == ch.m {
+			all, mine := 0.0, 0.0
+			for i, s := range ch.rs {
+				size := s.size
+				if i == 0 {
+					size = 1
+				}
+				a := size * (1 - s.had()) * s.fade
+				all += a * a * s.self0
+				if i == 0 {
+					mine = all
+				}
+			}
+			f.own[b] += mine / all
+			f.kin[b] += math.Log(ch.m.S)
+			f.birth[b] += float64(ch.m.births)
+		}
 		if f.seen {
 			f.step += abs(best - f.was)
 			f.acts++
@@ -835,7 +865,7 @@ func nightLong(out *bufio.Writer, c cfg) {
 	c.check, c.mild = true, true
 	ways := nightWays
 	if c.raz < .02 { // «круги» и «при родах» уходят вместе с Разом (`49`, раздел 4) — при мелком Разе не считаются
-		ways = ways[:4]
+		ways = ways[:min(4, len(ways))]
 	}
 	rs := make([]*nightBook, len(ways))
 	text := make([]string, len(rs))
@@ -894,6 +924,19 @@ func nightLong(out *bufio.Writer, c cfg) {
 			}
 		}
 		fmt.Fprintf(b, " только росла у %d, только падала у %d, гуляла у %d; ход меры за единицу (акты · Раз): середина %.3f\n", up, down, flat, quant(st, .5))
+		fmt.Fprint(b, "  материи-матери по возрасту — доля её круга в весе всех / дети тяжелее её остатка, раз / родов:")
+		for k := range lvl {
+			o, q, h, z := 0.0, 0.0, 0.0, 0.0
+			for _, m := range n.fams {
+				if f := n.fam[m]; m.kind == matter && f.n[k] > 0 {
+					o, q, h, z = o+f.own[k]/f.n[k], q+f.kin[k]/f.n[k], h+f.birth[k]/f.n[k], z+1
+				}
+			}
+			if z > 0 {
+				fmt.Fprintf(b, " %.3f/%.1f/%.1f;", o/z, math.Exp(q/z), h/z)
+			}
+		}
+		fmt.Fprintln(b)
 		var own, pair []*spell
 		less, low := 0, 9.0
 		var gift, giftAbs, on []float64
