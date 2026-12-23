@@ -5,7 +5,7 @@
 // Ночная копия (`36`), доведённая до правил 8.137–8.145: место сабита — из его частей, конец вложенного, Поле внутри матери, обход, круг слышен.
 // Отдельным файлом, чтобы числа ночного отчёта остались воспроизводимы. Правила — те же, что в `50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go`, запись — float64.
 //
-// Только на копии: темп круга (-tempo), круг не слышен (-mute), зеркала с этажа -cut не вносить [Г, только для счёта], замеры.
+// Только на копии: поправка хранителя к 8.143 — каждая часть шагает от своего места (-walk; -check — сверка), темп круга (-tempo), круг не слышен (-mute), зеркала с этажа -cut не вносить [Г, только для счёта], замеры.
 //
 // Запуск (go run 50_МЫСЛЬ__39_КОПИЯ_ДЕНЬ.go …):
 //
@@ -70,7 +70,9 @@ type sab struct {
 
 	// Обход: phase — доля нынешнего круга, turn — пройдено с рождения, on — часть с избытком в порядке обхода (0 — обхода нет), dy — её место минус место Г.
 	phase, turn, dy     float64
-	weight, span, tempo float64 // сумма величин частей; размах; доля круга за последний акт
+	fade                float64   // во сколько уменьшился отход каждой части от места Г (поправка к 8.143): ход «едет» — 1, ход «шаг» — множитель (1 − Раз) за акт
+	now                 []float64 // -check: места частей, посчитанные каждое само — своим шагом и волной
+	weight, span, tempo float64   // сумма величин частей; размах; доля круга за последний акт
 	on                  int
 	nowTurn             float64 // turn у последних родов матери
 	nowOK               bool    // прожил при этой матери её СЕЙЧАС с начала
@@ -83,6 +85,8 @@ type cfg struct {
 	raz      float64
 	tempo    string // темп круга: а — Раз·(П − З); б — то же / П; в — то же / размах; г — то же / (2·размах) [Г, моё]
 	mute     bool   // круг не слышен
+	walk     bool   // поправка хранителя к 8.143: каждая часть делает шаг матери-целого от своего места (8.125); иначе едет вместе с Г
+	check    bool   // места частей — ещё и каждое само, сверка со средним и с короткой записью
 	floors   int
 	acts     int
 	log      func(string)
@@ -111,6 +115,10 @@ type world struct {
 	ownTurns []turnLog // то же за своё СЕЙЧАС; номер жизни
 	second   int       // материй, прошедших первый круг
 	fast     float64   // наибольшая доля круга за акт
+
+	looked, below    int     // проверок мест частей; из них не выше равенства
+	lowAny           float64 // самое низкое место части
+	gapMean, gapPart float64 // -check: среднее частей по весу против места Г; места каждое само против короткой записи
 }
 
 // turnLog — сколько круга прошло за одно СЕЙЧАС: n — этаж ребёнка или номер жизни, since — акты · Раз от первых родов, first — первое СЕЙЧАС после рождения.
@@ -300,7 +308,18 @@ func (w *world) swingP(s *sab) float64 {
 		}
 		return y - raz*y
 	}
+	was := s.ground
 	s.ground = part(s.ground)
+	if w.walk { // y → y + Раз · (край − y): отход y − Г у всех частей меняется одинаково
+		s.fade *= 1 - raz
+	}
+	for i := range s.now {
+		if w.walk {
+			s.now[i] = part(s.now[i])
+		} else {
+			s.now[i] += s.ground - was
+		}
+	}
 	for i := range s.licks {
 		s.licks[i].y = part(s.licks[i].y)
 	}
@@ -415,6 +434,9 @@ func (w *world) trade(s *sab, got, gave float64) {
 		for i := range s.licks {
 			s.licks[i].y += dx
 		}
+		for i := range s.now {
+			s.now[i] += dx
+		}
 	case mirror:
 		s.carry(dx)
 		s.trace += w.raz * got
@@ -491,8 +513,11 @@ func (w *world) voice(s *sab) float64 {
 	if w.mute || s.kind != matter || s.on == 0 {
 		return x
 	}
-	return x + s.dy*(1-s.had())
+	return x + s.off()*(1-s.had())
 }
+
+// off — место части с избытком минус место Г, сейчас.
+func (s *sab) off() float64 { return s.dy * s.fade }
 
 func (w *world) heard(s *sab, v float64) {
 	if s.kind != matter || s.on == 0 {
@@ -501,7 +526,23 @@ func (w *world) heard(s *sab, v float64) {
 	if v < w.low {
 		w.low, w.lowTxt = v, fmt.Sprintf("%s, часть %d из %d, место Г %.4f, пройдено кругов %.2f, на акте %d", s.name(), s.on, len(s.parts), s.ground, s.turn, w.act)
 	}
-	w.lowPart = min(w.lowPart, s.ground+s.dy)
+	w.lowPart = min(w.lowPart, s.ground+s.off())
+	for _, l := range s.parts { // части ниже равенства — все, не только та, где избыток
+		y := s.ground + (l.y-s.base)*s.fade
+		w.looked++
+		if y <= 0 {
+			w.below++
+			w.lowAny = min(w.lowAny, y)
+		}
+	}
+	if s.now != nil {
+		sum := 0.0
+		for i, l := range s.parts {
+			sum += l.size * s.now[i]
+			w.gapPart = max(w.gapPart, abs(s.now[i]-s.ground-(l.y-s.base)*s.fade))
+		}
+		w.gapMean = max(w.gapMean, abs(sum/s.weight-s.ground))
+	}
 	if v <= 0 && !w.mute {
 		halt("%s: вклад материи не выше равенства (%.5f; часть %d из %d, место Г %.4f, пройдено кругов %.2f) (A07 ш. 2, 8.145)", s.name(), v, s.on, len(s.parts), s.ground, s.turn)
 	}
@@ -554,10 +595,12 @@ func (w *world) rate(s *sab) float64 {
 		return x / s.p
 	case "б3": // П до взятия
 		return x / (s.p + s.moved/2)
-	case "в":
+	case "в": // размах частей сейчас
+		return x / (s.span * s.fade)
+	case "в0": // размах при рождении
 		return x / s.span
 	case "г":
-		return x / (2 * s.span)
+		return x / (2 * s.span * s.fade)
 	}
 	return x
 }
@@ -603,7 +646,11 @@ func (w *world) absorb(k *sab) {
 	W := 1 + sg
 	p0, pr0, l0 := totals(), m.had()+sg*k.had(), m.over()+sg*k.over()
 	gm, gk := 1-m.had(), sg*(1-k.had())
+	was := m.ground
 	m.ground = (gm*m.ground + gk*k.ground) / (gm + gk)
+	for i := range m.now { // [Г] приняв кончившегося, части едут с Г целиком — как прежде
+		m.now[i] += m.ground - was
+	}
 	for i := range m.licks {
 		m.licks[i].size /= W
 	}
@@ -703,7 +750,12 @@ func (w *world) deliver(s *sab) {
 			path: fmt.Sprintf("%s/%d%+d", s.path, s.births+1, side)}
 		w.start(k, y, y)
 		if kind == matter && len(parts) >= 3 {
-			k.weight, k.span = size, parts[len(parts)-1].y-parts[0].y
+			k.weight, k.span, k.fade = size, parts[len(parts)-1].y-parts[0].y, 1
+			if w.check {
+				for _, l := range parts {
+					k.now = append(k.now, l.y)
+				}
+			}
 			k.excess()
 		}
 		if k.past() {
@@ -985,6 +1037,8 @@ func main() {
 	flag.Float64Var(&c.raz, "raz", c.raz, "")
 	flag.StringVar(&c.tempo, "tempo", c.tempo, "")
 	flag.BoolVar(&c.mute, "mute", false, "")
+	flag.BoolVar(&c.walk, "walk", false, "")
+	flag.BoolVar(&c.check, "check", false, "")
 	flag.IntVar(&c.floors, "floors", 0, "")
 	flag.IntVar(&c.acts, "acts", c.acts, "")
 	flag.IntVar(&c.maxAlive, "max", c.maxAlive, "")
@@ -1035,6 +1089,18 @@ func (w *world) report(why string) string {
 	}
 	b += fmt.Sprintf("  вложенных %d, материй %d, с обходом %d, концов %d; начали второй круг %d материй; наибольшая доля круга за акт %.4f\n", len(w.kids), mat, orb, w.ends, w.second, w.fast)
 	b += fmt.Sprintf("  наименьший вклад %.4f: %s; наименьшее место части с избытком %.4f; размах частей: наименьший %.4f, середина %.4f\n", w.low, w.lowTxt, w.lowPart, quant(spans, 0), quant(spans, .5))
+	var fades []float64
+	for _, k := range w.kids {
+		if k.on > 0 {
+			fades = append(fades, k.fade)
+		}
+	}
+	b += fmt.Sprintf("  ход частей «%s»: проверок мест %d, не выше равенства %d (самое низкое %.4f); от отхода при рождении осталось — середина %.3f, наименьшее %.3f",
+		map[bool]string{false: "едет с Г", true: "шаг"}[w.walk], w.looked, w.below, w.lowAny, quant(fades, .5), quant(fades, 0))
+	if w.check {
+		b += fmt.Sprintf("; среднее по весу минус место Г — не больше %.2g, места каждое само против записи — не больше %.2g", w.gapMean, w.gapPart)
+	}
+	b += "\n"
 	// Окно одно для всех Разов — до 3,9 (акты · Раз) от первых родов: иначе у мелкого Раза в счёт входят более поздние жизни.
 	line := func(name string, x []turnLog, what string) {
 		for _, only := range []bool{false, true} {
@@ -1106,7 +1172,7 @@ func (w *world) snapshot() []family {
 			order = append(order, k.up)
 		}
 		side := k.parts[0].side
-		f.kids = append(f.kids, voiceNow{k.size * (1 - k.had()) * k.dy, k.phase, k.tempo, k.floor, side, k.batch, k.births})
+		f.kids = append(f.kids, voiceNow{k.size * (1 - k.had()) * k.off(), k.phase, k.tempo, k.floor, side, k.batch, k.births})
 	}
 	var out []family
 	for _, m := range order {
