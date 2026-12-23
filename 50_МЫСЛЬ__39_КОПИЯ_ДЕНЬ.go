@@ -65,6 +65,7 @@ type sab struct {
 	step, stepP       float64
 	got, gave, in     float64
 	far, upw, outw    float64
+	mes               float64 // величина в мере Навы, для сверки кругов
 	S, place, T, part float64
 	all               float64 // своё и всех внутри, по весу
 
@@ -93,6 +94,9 @@ type cfg struct {
 	tempo    string // темп круга: а — Раз·(П − З); б — то же / П; в — то же / размах; г — то же / (2·размах) [Г, моё]
 	mute     bool   // круг не слышен
 	walk     bool   // поправка хранителя к 8.143: каждая часть делает шаг матери-целого от своего места (8.125); иначе едет вместе с Г
+	rest     bool   // круг от ребёнка мерить остатком матери, как до 8.149; иначе — всем её местом
+	sib      bool   // братьям волна идёт полной, Раз·Раз, как до 8.149: делится на всё место только дошедшее до матери — другое чтение того же правила
+	stay     bool   // конец ребёнка у материи: его Г — новой частью, прежние не едут (`42`, п. 4); иначе части едут вместе с Г (8.147)
 	check    bool   // места частей — ещё и каждое само, сверка со средним и с короткой записью
 	floors   int
 	acts     int
@@ -132,6 +136,8 @@ type world struct {
 
 	looked, below    int     // проверок мест частей; из них не выше равенства
 	lowAny           float64 // самое низкое место части
+	lone             bool
+	gapPay           float64 // -check: отдано минус дошло, доля отданного, в мере Навы; круги вложенных — ещё и отдельно
 	gapMean, gapPart float64 // -check: среднее частей по весу против места Г; места каждое само против короткой записи
 }
 
@@ -351,6 +357,11 @@ func swingLink(x, raz float64) float64 {
 
 // spread — круги одной оси, как в ядре (8.22, 8.75, 8.130). st — камни звеньев (последний — носителя, если он есть), pick — камень вложенного.
 func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
+	if w.check && !w.lone && len(w.kids) > 0 { // сперва одни камни вложенных: за камнями звеньев и пространства их в сумме не видно
+		w.lone = true
+		w.spread(make([]float64, len(st)), pz)
+		w.lone = false
+	}
 	m, raz := len(st), w.raz
 	c := m - 1
 	scale := func(j int) float64 {
@@ -381,8 +392,20 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 		k.place = (1 + k.S) * k.size
 		k.up.S += k.place
 		k.up.nkids++
-		k.outw = (pick(k) + k.upw) * raz * k.size
+	}
+	whole := func(b *sab) float64 { // чем мерится круг снизу: всем местом матери (8.149) или её остатком, как до 8.149
+		if w.rest {
+			return 1
+		}
+		return 1 + b.S
+	}
+	for i := len(w.kids) - 1; i >= 0; i-- { // вторым проходом: места всех братьев уже известны
+		k := w.kids[i]
+		k.outw = (pick(k) + k.upw) * raz * k.size / whole(k.up)
 		k.up.upw += k.outw
+		if w.sib {
+			k.outw *= whole(k.up)
+		}
 	}
 	if top != nil {
 		below[c] = top.upw
@@ -421,13 +444,37 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 				k.in += raz * (b.T - k.part)
 				k.far += raz
 			}
-			k.far *= raz
+			k.far *= raz / whole(b)
+			if w.sib && b.nkids > 1 {
+				k.far += raz * raz * (1 - 1/whole(b))
+			}
 			k.got = k.in + k.upw
 			per := k.far
 			if k.nkids > 0 {
 				per += raz
 			}
 			k.gave = per * pick(k)
+		}
+	}
+	if w.check { // отдано = дошло, в мере Навы (A19, 8.149)
+		f, out, in := 1.0, 0.0, 0.0
+		for j := range m {
+			f *= scale(j)
+			out, in = out+gave[j]*f, in+got[j]*f
+			if j < len(w.links) {
+				f *= w.links[j].face
+			}
+		}
+		if top != nil {
+			top.mes = f
+		}
+		sum := abs(out)
+		for _, k := range w.kids {
+			k.mes = k.up.mes * k.size
+			out, in, sum = out+k.gave*k.mes, in+k.got*k.mes, sum+abs(k.gave*k.mes)
+		}
+		if sum > 0 {
+			w.gapPay = max(w.gapPay, abs(out-in)/sum)
 		}
 	}
 	return got, gave
@@ -1068,6 +1115,9 @@ func main() {
 	flag.IntVar(&c.acts, "acts", c.acts, "")
 	flag.IntVar(&c.maxAlive, "max", c.maxAlive, "")
 	flag.IntVar(&c.cut, "cut", 0, "")
+	flag.BoolVar(&c.rest, "rest", false, "")
+	flag.BoolVar(&c.stay, "stay", false, "")
+	flag.BoolVar(&c.sib, "sib", false, "")
 	flag.Parse()
 	out := bufio.NewWriter(os.Stdout)
 	defer out.Flush()
@@ -1127,6 +1177,7 @@ func (w *world) report(why string) string {
 	b += fmt.Sprintf("  ход частей «%s»: проверок мест %d, не выше равенства %d (самое низкое %.4f); от отхода при рождении осталось — середина %.3f, наименьшее %.3f",
 		map[bool]string{false: "едет с Г", true: "шаг"}[w.walk], w.looked, w.below, w.lowAny, quant(fades, .5), quant(fades, 0))
 	if w.check {
+		b += fmt.Sprintf("; отдано минус дошло — не больше %.2g", w.gapPay)
 		b += fmt.Sprintf("; среднее по весу минус место Г — не больше %.2g, места каждое само против записи — не больше %.2g", w.gapMean, w.gapPart)
 	}
 	b += "\n"
