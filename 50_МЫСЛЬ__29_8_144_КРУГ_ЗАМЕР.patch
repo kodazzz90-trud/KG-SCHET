@@ -1,0 +1,22 @@
+--- core.go
++++ core.go
+@@ -2665,6 +2665,9 @@
+ 	}
+ 	n.invs++
+ 	for j := range b.kids {
++		if skipKid(floor+1, b.kids[j].sabit.kind) {
++			continue
++		}
+ 		b.kids[j].sabit.gen = s.gen + 1
+ 		n.kids = append(n.kids, b.kids[j])
+ 		n.kidSize = append(n.kidSize, zero().Quo(b.piece[j], b.rest)) // величина в новой мере матери
+@@ -3184,6 +3187,9 @@
+ 			fmt.Printf("остановка на акте %d (уровней %d): %v\n", i+1, len(n.levels), err)
+ 			os.Exit(1)
+ 		}
++		if farLook(n, i+1) {
++			break
++		}
+ 		if deep > 0 && n.floorAct[deep] > 0 {
+ 			stop, lived = fmt.Errorf("акт %d: дошли до этажа %d (%s) — конец прогона по KG_FLOORS, не правило ядра", i+1, deep, floorName(deep)), i+1
+ 			break
