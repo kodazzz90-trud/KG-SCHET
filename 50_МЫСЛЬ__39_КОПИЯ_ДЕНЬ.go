@@ -95,6 +95,8 @@ type cfg struct {
 	mute     bool   // круг не слышен
 	walk     bool   // поправка хранителя к 8.143: каждая часть делает шаг матери-целого от своего места (8.125); иначе едет вместе с Г
 	share    bool   // блок 3, п. 2 (`44`): каждая часть всегда прошла ту же долю своего пути, что вся материя — своего; ход -walk не нужен
+	catch    bool   // 8.152 (`47`): сторону различия закрепляют роды — по месту, где они его застали; иначе — начальная
+	catchBy  string // -catch, зеркало: от чего мерить — "" от основания (как в ядре), "след" — вместе со следом, "сейчас" — от места сейчас
 	mild     bool   // вклад материи не выше равенства не останавливает, а записывается (только для счёта)
 	rest     bool   // круг от ребёнка мерить остатком матери, как до 8.149; иначе — всем её местом
 	sib      bool   // братьям волна идёт полной, Раз·Раз, как до 8.149: делится на всё место только дошедшее до матери — другое чтение того же правила
@@ -137,8 +139,13 @@ type world struct {
 	second   int       // материй, прошедших первый круг
 	fast     float64   // наибольшая доля круга за акт
 
-	looked, below    int     // проверок мест частей; из них не выше равенства
-	lowAny           float64 // самое низкое место части
+	born, astray     map[int]int // различий к родам, по роду матери; из них не на своей начальной стороне (8.152)
+	astrayFar        float64     // дальше всего от места матери, в Разах
+	homes, homesOut  int         // -stay -share: новых частей; из них дом за краем или за равенством
+	homesFar         float64     // дом дальше всего за краем
+	baseMove         []float64   // -stay -share: насколько сдвинулось место рождения матери
+	looked, below    int         // проверок мест частей; из них не выше равенства
+	lowAny           float64     // самое низкое место части
 	lone             bool
 	joined, woke     int // -stay: сколько Г вошло новой частью; у скольких матерей с этого начался обход
 	joinSpan         []float64
@@ -738,6 +745,44 @@ func (w *world) join(m, k *sab, ratio, was float64) {
 		pos float64
 	}
 	side := m.parts[0].side
+	if w.share { // `47`, п. 4: дом новой части — откуда она, пройдя ту же долю пути, пришла бы на своё место; дом матери — среднее домов по весу
+		f, up := (m.base-was)/m.base, was >= m.base
+		if up {
+			f = (was - m.base) / (1 - m.base)
+		}
+		home := k.ground / (1 - f)
+		if up {
+			home = (k.ground - f) / (1 - f)
+		}
+		w.homes++
+		if out := max(home-1, -home); out >= 0 {
+			w.homesOut++
+			w.homesFar = max(w.homesFar, out)
+		}
+		x, old := m.weight*ratio, m.base
+		m.parts = append(append([]lick{}, m.parts...), lick{size: x, y: home, side: side})
+		sort.SliceStable(m.parts, func(a, b int) bool { return m.parts[a].y < m.parts[b].y })
+		m.base = (m.base*m.weight + home*x) / (m.weight + x)
+		m.weight += x
+		m.span = m.parts[len(m.parts)-1].y - m.parts[0].y
+		w.baseMove = append(w.baseMove, m.base-old)
+		if w.check {
+			m.now = make([]float64, len(m.parts))
+		}
+		if m.base <= 0 || m.base >= 1 {
+			halt("%s: приняв %s, дом матери за краем или за равенством (%.5f)", m.name(), k.name(), m.base)
+		}
+		w.keep(m)
+		w.joined++
+		if len(m.parts) >= 3 {
+			if m.on == 0 {
+				m.turn, m.phase = 0, 0
+				w.woke++
+			}
+			m.excess()
+		}
+		return
+	}
 	var all []spot
 	for _, l := range m.parts {
 		all = append(all, spot{l, was + (l.y-m.base)*m.fade})
@@ -860,6 +905,26 @@ func (w *world) deliver(s *sab) {
 		}
 		text = fmt.Sprintf("акт %d, %s, роды %d-е — мать (%s): место рождения %.5f, сейчас %.5f (до взятия), Пр из различий %.5f, взятое %.5f, различий %d; дети:",
 			w.act, who, s.births+1, kindName(s.kind), s.base, at, all, abs(s.moved), len(s.licks))
+	}
+	from := map[int]float64{space: 0, matter: at, mirror: s.base}[s.kind]
+	if s.kind == mirror && w.catchBy != "" {
+		from = map[string]float64{"след": place, "сейчас": at}[w.catchBy]
+	}
+	for i := range s.licks {
+		l := &s.licks[i]
+		w.born[s.kind]++
+		caught := sign(l.y - from)
+		if caught == l.side {
+			continue
+		}
+		w.astray[s.kind]++
+		w.astrayFar = max(w.astrayFar, abs(l.y-from)/raz)
+		if caught == 0 {
+			halt("%s: различие точно на месте, от которого мерится сторона (A01)", s.name())
+		}
+		if w.catch {
+			l.side = caught
+		}
 	}
 	var kids []*sab
 	lean := 0.0
@@ -1133,7 +1198,7 @@ func (w *world) event(i int) {
 }
 
 func newWorld(c cfg) *world {
-	return &world{cfg: c, links: []link{{face: c.raz, p: .5}}, floorAct: map[int]int{}, low: 9, lowPart: 9}
+	return &world{cfg: c, links: []link{{face: c.raz, p: .5}}, floorAct: map[int]int{}, low: 9, lowPart: 9, born: map[int]int{}, astray: map[int]int{}}
 }
 
 // run — прогон до остановки, до этажа, до предела вложенных или до числа актов. Возвращает, почему кончил.
@@ -1209,6 +1274,8 @@ func main() {
 	flag.IntVar(&c.lid, "lid", 0, "")
 	flag.Float64Var(&c.till, "till", 0, "")
 	flag.BoolVar(&c.share, "share", false, "")
+	flag.BoolVar(&c.catch, "catch", false, "")
+	flag.StringVar(&c.catchBy, "catchby", "", "")
 	flag.BoolVar(&c.mild, "mild", false, "")
 	flag.BoolVar(&c.rest, "rest", false, "")
 	flag.BoolVar(&c.stay, "stay", false, "")
