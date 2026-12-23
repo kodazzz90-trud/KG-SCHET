@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="820" fill="#fbfaf6"/>
+<text x="600" y="64" font-size="40" text-anchor="middle" fill="#222" font-weight="bold">Двое детей одной матери. Что слышно?</text>
+<line x1="600" y1="110" x2="600" y2="780" stroke="#d5d9de" stroke-width="4"/>
+<circle cx="170" cy="330" r="105" fill="none" stroke="#d5d9de" stroke-width="26"/>
+<circle cx="430" cy="330" r="105" fill="none" stroke="#d5d9de" stroke-width="26"/>
+<circle cx="260.9" cy="277.5" r="34" fill="#d9542b"/>
+<circle cx="520.9" cy="382.5" r="34" fill="#2f7fb5"/>
+<text x="300" y="545" font-size="44" text-anchor="middle" fill="#222" font-weight="bold">где они сейчас</text>
+<text x="300" y="640" font-size="34" text-anchor="middle" fill="#555">1:2 или вразнобой —</text>
+<text x="300" y="690" font-size="34" text-anchor="middle" fill="#555">разницы нет</text>
+<path d="M650 390 L890 220 L890 390 L1130 220 L1130 390" fill="none" stroke="#d9542b" stroke-width="16" stroke-linejoin="round"/>
+<path d="M650 440 L1130 270 L1130 440" fill="none" stroke="#2f7fb5" stroke-width="16" stroke-linejoin="round"/>
+<text x="770" y="205" font-size="36" text-anchor="middle" fill="#d9542b" font-weight="bold">два круга</text>
+<text x="800" y="480" font-size="36" text-anchor="middle" fill="#2f7fb5" font-weight="bold">один круг</text>
+<text x="900" y="545" font-size="44" text-anchor="middle" fill="#222" font-weight="bold">их целые круги</text>
+<text x="900" y="640" font-size="34" text-anchor="middle" fill="#555">1:2 ложится в лад —</text>
+<text x="900" y="690" font-size="34" text-anchor="middle" fill="#555">слышно сильнее</text>
+</svg>

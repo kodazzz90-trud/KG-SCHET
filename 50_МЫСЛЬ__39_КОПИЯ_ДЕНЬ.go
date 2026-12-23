@@ -79,6 +79,13 @@ type sab struct {
 	lifeTurn            float64 // turn у последних своих родов
 
 	aGot, aField, aIn float64 // с начала нынешней жизни: пришло, ответ Поля Навы, ответ внутри матери
+
+	// Третья связь (`41`).
+	pot, due float64   // накоплено за СЕЙЧАС матери; ждёт следующего акта
+	aRes     float64   // величина ответа третьей связи за жизнь
+	last     int       // актов в последней своей жизни, от родов до родов
+	where    float64   // место при последних родах, до взятия
+	song     []float64 // качание по актам нынешнего СЕЙЧАС матери (для отчёта)
 }
 
 type cfg struct {
@@ -93,7 +100,14 @@ type cfg struct {
 	maxAlive int
 	cut      int // [Г, только для счёта] зеркала этого этажа и глубже в список не вносить; 0 — вносить всех
 	each     func(w *world)
+	lid      int                    // [Г, только для счёта] глубже этого этажа детей в список не вносить; 0 — вносить
+	still    bool                   // ответа Поля внутри матери (8.139) нет — только для сравнения (`41`, жизнь)
+	answer   func(w *world)         // третья связь (`41`): после ответов Поля, до нового различия
+	onBirth  func(w *world, m *sab) // роды матери m: прежние дети уже в новой мере, новых ещё нет
 }
+
+// modes — счёты из других файлов копии (`41`).
+var modes = map[string]func(out *bufio.Writer, c cfg){}
 
 type world struct {
 	cfg
@@ -781,7 +795,7 @@ func (w *world) deliver(s *sab) {
 		w.ownTurns = append(w.ownTurns, turnLog{s.turn - s.lifeTurn, s.births + 1, w.since(), s.births == 0})
 		s.lifeTurn = s.turn
 	}
-	s.from = w.act
+	s.last, s.from, s.where = w.act-s.from, w.act, at
 	s.births++
 
 	w.start(s, s.ground, s.base)
@@ -797,9 +811,15 @@ func (w *world) deliver(s *sab) {
 		}
 	}
 	s.size *= rest
+	if w.onBirth != nil {
+		w.onBirth(w, s)
+	}
 	for _, k := range kids {
 		k.id = w.ids
 		w.ids++
+		if w.lid > 0 && k.floor > w.lid {
+			continue
+		}
 		if w.cut > 0 && k.kind == mirror && k.floor >= w.cut {
 			continue
 		}
@@ -904,7 +924,12 @@ func (w *world) hold() {
 	for _, k := range w.kids {
 		answer(k)
 	}
-	w.fieldInside()
+	if !w.still {
+		w.fieldInside()
+	}
+	if w.answer != nil && w.car != nil {
+		w.answer(w)
+	}
 
 	if w.car == nil {
 		for i := range w.links {
@@ -1061,6 +1086,10 @@ func main() {
 		fmt.Fprint(out, w.report(w.run()))
 	case "согл":
 		accord(out, c)
+	default:
+		if f := modes[*mode]; f != nil {
+			f(out, c)
+		}
 	}
 }
 
