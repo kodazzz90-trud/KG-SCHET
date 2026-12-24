@@ -542,11 +542,7 @@ func dejavu(out *bufio.Writer, c cfg) {
 				if w.act == sc.act+1 && x != 0 {
 					for _, s := range w.kids {
 						if s.path == sc.path {
-							y := x
-							if w.firm.pz {
-								y *= s.opened()
-							}
-							w.trade(s, y, 0)
+							w.trade(s, x, 0) // принято целиком: иначе с правилом до места она не дойдёт
 						}
 					}
 				}
