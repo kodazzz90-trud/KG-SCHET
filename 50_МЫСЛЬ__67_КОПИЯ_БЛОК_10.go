@@ -46,6 +46,9 @@ type kinBook struct {
 	by          map[int]float64 // прибавка по тому, на сколько поколений выше тот, кто её дал
 	now         []*hears
 	sum, n      map[int]float64 // числа согласия по тому же счёту и сколько их
+
+	deaf func(w *world, s *sab) bool               // `106`: прибавка до s не доходит
+	gave func(w *world, m, s *sab, a, num float64) // `106`: от m до s дошло a
 }
 
 // kin — третья связь (8.153, 8.154) в трёх чтениях: "а" — свой круг и дети; "б" — все внутри, прибавка детям; "в" — все внутри, прибавка каждому согласному;
@@ -118,6 +121,12 @@ func kin(c *cfg, how string) *kinBook {
 				b.n[v.back]++
 				if v.s.gone || how == "б" && v.back > 1 {
 					continue
+				}
+				if b.deaf != nil && b.deaf(w, v.s) {
+					continue
+				}
+				if b.gave != nil {
+					b.gave(w, m, v.s, a*v.num, v.num)
 				}
 				give(v.s, a*v.num)
 				b.usual += abs(a)
