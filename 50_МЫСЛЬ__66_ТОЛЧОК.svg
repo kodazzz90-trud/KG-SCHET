@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" font-family="DejaVu Sans, sans-serif">
+<defs><marker id="r" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c2453d"/></marker></defs>
+<rect width="1600" height="1000" fill="#fbfaf6"/>
+<text x="800" y="90" font-size="64" font-weight="bold" text-anchor="middle" fill="#444">только родилась</text>
+<line x1="150" y1="270" x2="420" y2="270" stroke="#c2453d" stroke-width="30" marker-end="url(#r)"/>
+<circle cx="720" cy="270" r="140" fill="none" stroke="#e9a13b" stroke-width="7" stroke-dasharray="14 14"/>
+<circle cx="736" cy="270" r="140" fill="#e9a13b"/>
+<circle cx="736" cy="270" r="122" fill="#6b4a17"/>
+<text x="1230" y="290" font-size="60" text-anchor="middle" fill="#444">почти стоит</text>
+<line x1="80" y1="490" x2="1520" y2="490" stroke="#cfd5dd" stroke-width="5"/>
+<text x="800" y="590" font-size="64" font-weight="bold" text-anchor="middle" fill="#444">перед родами</text>
+<line x1="150" y1="780" x2="420" y2="780" stroke="#c2453d" stroke-width="30" marker-end="url(#r)"/>
+<circle cx="720" cy="780" r="140" fill="none" stroke="#e9a13b" stroke-width="7" stroke-dasharray="14 14"/>
+<circle cx="1020" cy="780" r="140" fill="#e9a13b"/>
+<circle cx="1020" cy="780" r="66" fill="#6b4a17"/>
+<text x="1370" y="800" font-size="60" text-anchor="middle" fill="#444">сдвинулась</text>
+</svg>

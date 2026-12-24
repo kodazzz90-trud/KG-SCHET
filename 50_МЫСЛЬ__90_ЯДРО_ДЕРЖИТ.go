@@ -1,9 +1,10 @@
 // КОПИЯ, НЕ ЯДРО
 //
 // 50_МЫСЛЬ__90_ЯДРО_ДЕРЖИТ.go — ядро целиком (24.12.2026), со всеми проверками; добавлено только правило блока 12 (`50_МЫСЛЬ__66_ОТЧЁТ_ДЕНЬ_2.md`, 12.1, 13.1).
-// KG_DERZHIT — к чему применить, буквы вместе: а — волны П/З, б — волны Г/Пр, в — всё, что идёт внутрь, и общий ответ Поля, г — ответ Поля внутри матери,
-// д — ритм меняет принятая волна, з — зеркало держит З − П; пусто — как в ядре. KG_SLED=стороны — след зеркала двумя сторонами рядом; пусто — одной суммой.
-// Места правки помечены «ДЕРЖИТ». Дальше — текст ядра без изменений. Быстрая замена с тем же правилом — `50_МЫСЛЬ__91_БЫСТРОЕ_ДЕРЖИТ.go`.
+// KG_DERZHIT — к чему применить, буквы вместе: а — волны П/З, б — волны Г/Пр, в — волны, идущие внутрь (блок 14: только они), г — ответ Поля внутри матери,
+// п — общий ответ Поля, д — ритм меняет принятая волна, з — зеркало держит З − П; пусто — как в ядре. KG_SLED=стороны — след зеркала двумя сторонами рядом; пусто — одной суммой.
+// KG_SLYSHAT=все — мать слышит в согласии всех внутри себя, на любой глубине, и прибавку получает каждый согласный (блок 14, п. 3); пусто — слышит своих детей.
+// Места правки помечены «ДЕРЖИТ» и «СЛЫШАТ». Дальше — текст ядра без изменений. Быстрая замена с тем же правилом — `50_МЫСЛЬ__91_БЫСТРОЕ_ДЕРЖИТ.go`.
 //
 // 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go — ядро с нуля, по шагам, вместе с автором.
 //
@@ -938,12 +939,22 @@ func (s *Sabit) imprintBy(wave, part *big.Float) bool {
 // ПАМЯТЬ — «держит внутри»; A28 — зеркало держит, потому что З > П. Форма «насколько больше» — моё и хранителя, в тексте её нет.
 
 // firm — к чему правило применено (KG_DERZHIT).
-type firm struct{ pz, gpr, inside, field, rhythm, hold bool }
+type firm struct{ pz, gpr, inside, common, field, rhythm, hold bool }
 
 var firmly = firmOf(os.Getenv("KG_DERZHIT"))
 
+// hearAll — кого слышит мать: всех внутри себя, на любой глубине (KG_SLYSHAT=все); иначе — своих детей. Блок 14, п. 3 — ждёт слова автора. Опора: A24 —
+// «оба уровня усиливаются одновременно»; ПАМЯТЬ — «ранний уровень усиливает текущий»; A25; 8.150 — «все круги внутри одной матери». Против: 8.139.
+var hearAll = keyOf("KG_SLYSHAT", "все")
+
+// heard — число круга внутри предка b, не его матери.
+type heard struct {
+	b int
+	x float64
+}
+
 // bothSides — след зеркала: две суммы рядом (KG_SLED=стороны).
-var bothSides = sledOf(os.Getenv("KG_SLED"))
+var bothSides = keyOf("KG_SLED", "стороны")
 
 func firmOf(t string) (f firm) {
 	for _, r := range t {
@@ -954,6 +965,8 @@ func firmOf(t string) (f firm) {
 			f.gpr = true
 		case 'в':
 			f.inside = true
+		case 'п':
+			f.common = true
 		case 'г':
 			f.field = true
 		case 'д':
@@ -961,16 +974,18 @@ func firmOf(t string) (f firm) {
 		case 'з':
 			f.hold = true
 		default:
-			fmt.Printf("KG_DERZHIT: буквы %q нет; есть а, б, в, г, д, з\n", r)
+			fmt.Printf("KG_DERZHIT: буквы %q нет; есть а, б, в, п, г, д, з\n", r)
 			os.Exit(1)
 		}
 	}
 	return f
 }
 
-func sledOf(t string) bool {
-	if t != "" && t != "стороны" {
-		fmt.Printf("KG_SLED: %q нет; есть «стороны» или пусто\n", t)
+// keyOf — ключ из одного слова; иное — остановка.
+func keyOf(name, word string) bool {
+	t := os.Getenv(name)
+	if t != "" && t != word {
+		fmt.Printf("%s: %q нет; есть «%s» или пусто\n", name, t, word)
 		os.Exit(1)
 	}
 	return t != ""
@@ -997,7 +1012,9 @@ func (n *Nava) doors() {
 	top.sabit.open, top.sabit.pass = top.opened(), zero().Set(whole)
 	for i, d := range n.kids { // мать в списке раньше
 		up := n.mother(i)
-		d.sabit.open, d.sabit.pass = d.opened(), up.inward(up.pass)
+		if d.sabit.open, d.sabit.pass = d.opened(), up.pass; firmly.common {
+			d.sabit.pass = zero().Mul(up.pass, up.open)
+		}
 	}
 }
 
@@ -1409,6 +1426,7 @@ type Sabit struct {
 	tempo       *big.Float
 	ring        *ring
 	agree, lead float64
+	far         []heard // СЛЫШАТ: его числа внутри тех, внутри кого его мать
 	// Обмен в паре: moved — взятое, которое пара несёт сейчас: сколько перешло с оси П/З на ось Г/Пр (8.87), со знаком: материя +,
 	// зеркало −; доля зависит только от П/З сейчас (8.88, 8.94). Для отчёта: gave — отдано всего.
 	gave, moved *big.Float
@@ -1861,7 +1879,7 @@ func (n *Nava) couple() error {
 	common := a
 	apply := func(d *Difference) {
 		a := common
-		if d.sabit != nil && firmly.inside { // ДЕРЖИТ: снаружи доходит принятое всеми над ним
+		if d.sabit != nil && firmly.common { // ДЕРЖИТ: снаружи доходит принятое всеми над ним
 			a = zero().Mul(a, d.sabit.pass)
 		}
 		if s := d.sabit; s != nil {
@@ -2117,9 +2135,14 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 func (n *Nava) accord() {
 	n.tuned = 0
 	nk := len(n.kids)
-	choir := make([][]int, nk+1) // дети-материи с идущим кругом, по матерям; последняя — носитель
+	type voiced struct { // СЛЫШАТ: кто слышен и какова его величина в мере слышащей; direct — её ли это ребёнок
+		i      int
+		size   *big.Float
+		direct bool
+	}
+	choir := make([][]voiced, nk+1) // дети-материи с идущим кругом, по матерям; последняя — носитель
 	for i, d := range n.kids {
-		d.sabit.agree, d.sabit.lead = 0, 0
+		d.sabit.agree, d.sabit.lead, d.sabit.far = 0, 0, nil
 		if d.sabit.tempo == nil {
 			continue
 		}
@@ -2127,7 +2150,14 @@ func (n *Nava) accord() {
 		if b < 0 {
 			b = nk
 		}
-		choir[b] = append(choir[b], i)
+		choir[b] = append(choir[b], voiced{i, n.kidSize[i], true})
+		for size := n.kidSize[i]; hearAll && b < nk; { // СЛЫШАТ: и те, внутри кого его мать, и дальше
+			size = zero().Mul(size, n.kidSize[b])
+			if b = n.kidUp[b]; b < 0 {
+				b = nk
+			}
+			choir[b] = append(choir[b], voiced{i, size, false})
+		}
 	}
 	for b, ks := range choir {
 		var rs []*ring
@@ -2142,8 +2172,8 @@ func (n *Nava) accord() {
 		if own {
 			join(n.kids[b].sabit, whole)
 		}
-		for _, i := range ks {
-			join(n.kids[i].sabit, n.kidSize[i])
+		for _, v := range ks {
+			join(n.kids[v.i].sabit, v.size)
 		}
 		if len(rs) < 2 {
 			continue // согласовываться не с кем
@@ -2159,8 +2189,12 @@ func (n *Nava) accord() {
 			n.kids[b].sabit.lead = best[0]
 			best = best[1:]
 		}
-		for j, i := range ks {
-			n.kids[i].sabit.agree = best[j]
+		for j, v := range ks {
+			if s := n.kids[v.i].sabit; v.direct {
+				s.agree = best[j]
+			} else {
+				s.far = append(s.far, heard{b, best[j]})
+			}
 		}
 	}
 }
@@ -2210,6 +2244,12 @@ func (n *Nava) answerAccord(gone []int) error {
 		}
 		give(i, n.off[b], s.agree, false)
 		give(i, n.off[i], s.lead, true)
+		for _, h := range s.far { // СЛЫШАТ: и ответ каждой из них
+			if h.x > 0 && !ended[i] {
+				due++
+			}
+			give(i, n.off[h.b], h.x, false)
+		}
 	}
 	if due == 0 {
 		n.skipped[mAccord] = true
@@ -3790,13 +3830,13 @@ func selfCheck() error {
 	if err := accordCheck(); err != nil {
 		return err
 	}
-	key, both := firmly, bothSides // ДЕРЖИТ: примеры ядра — без правила, его примеры — свои; от ключей не зависят
-	firmly, bothSides = firm{}, false
+	key, both, ears := firmly, bothSides, hearAll // ДЕРЖИТ: примеры ядра — без правила, его примеры — свои; от ключей не зависят
+	firmly, bothSides, hearAll = firm{}, false, false
 	err0 := ruleCheck()
 	if err0 == nil {
 		err0 = firmCheck()
 	}
-	firmly, bothSides = key, both
+	firmly, bothSides, hearAll = key, both, ears
 	if err0 != nil {
 		return err0
 	}
@@ -4159,6 +4199,29 @@ func ruleCheck() error {
 	same("третья связь ребёнка", num(n.kids[1].sabit.agree), want[1])
 	same("третья связь второго ребёнка", num(n.kids[2].sabit.agree), want[2])
 
+	// СЛЫШАТ: пространство слышит и внуков, в своей мере; внуку прибавка — и от него. Третий ребёнок — сам по себе не пара: слышат их тут трое.
+	hearAll = true
+	for i, w := range []float64{.3 * .8 * (.6 / .7), .3 * .4 * .7 * (.5 / .7), .3 * .25 * .6 * (.2 / .3)} { // величина в мере пространства · вес Г · доля пути
+		e[i] = w * w * .01
+	}
+	above := tune([]*ring{x, x, x}, tempo, e)
+	n.accord()
+	is("слышат все: у самой матери — как прежде", math.Abs(n.kids[1].sabit.agree-want[1]) < 1e-12 && math.Abs(n.kids[0].sabit.lead-want[0]) < 1e-12)
+	same("слышат все: мать внутри пространства", num(n.kids[0].sabit.agree), above[0])
+	is("слышат все: у внука — ещё один", len(n.kids[1].sabit.far) == 1 && len(n.kids[2].sabit.far) == 1 && len(n.kids[0].sabit.far) == 0)
+	if bad == nil {
+		same("слышат все: внук внутри пространства", num(n.kids[1].sabit.far[0].x), above[1])
+		same("слышат все: второй внук", num(n.kids[2].sabit.far[0].x), above[2])
+		n.off = []*big.Float{num(.2), nil, nil, num(-.3)}
+		if err := n.answerAccord(nil); err != nil {
+			return err
+		}
+		same("слышат все: внуку — от матери и от пространства", n.kids[1].face, .2-r*.2*want[1]+r*.3*above[1])
+		same("слышат все: матери — от своих и от пространства", n.kids[0].face, .2-r*.2*want[0]+r*.3*above[0])
+	}
+	hearAll = false
+	n.accord()
+
 	// Обход идёт своим темпом.
 	n.kids, n.kidSize, n.kidUp = n.kids[:1], n.kidSize[:1], n.kidUp[:1]
 	s = ringed(1, .3, .4)
@@ -4252,7 +4315,7 @@ func firmCheck() error {
 		same("волна чужой оси — целиком", got[2], r/.4)
 	}
 	// Ответы Поля.
-	firmly = firm{inside: true, field: true}
+	firmly = firm{common: true, field: true}
 	n := nava()
 	if err := n.couple(); err != nil {
 		return err

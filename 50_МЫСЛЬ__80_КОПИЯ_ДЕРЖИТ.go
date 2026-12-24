@@ -12,11 +12,12 @@ import (
 	"fmt"
 )
 
-// firm12 — к чему правило применено (буквы — из задания `79`).
+// firm12 — к чему правило применено (буквы — из заданий `79` и `94`).
 type firm12 struct {
 	pz     bool // (а) волны П/З
 	gpr    bool // (б) волны Г/Пр
-	inside bool // (в) всё, что идёт внутрь, и общий ответ Поля
+	inside bool // (в) волны, идущие внутрь
+	common bool // (п) общий ответ Поля; до блока 14 — часть (в)
 	field  bool // (г) ответ Поля внутри матери — детям
 	rhythm bool // (д) ритм меняет принятая волна
 	hold   bool // (з) зеркало из принятого удерживает З − П (блок 9, п. 2)
@@ -38,7 +39,11 @@ func (w *world) doors() {
 	}
 	set(w.car, 1)
 	for _, k := range w.kids { // мать в списке раньше
-		set(k, k.up.pass*w.gate(k.up))
+		if pass := k.up.pass; w.firm.common {
+			set(k, pass*k.up.open)
+		} else {
+			set(k, pass)
+		}
 	}
 }
 
@@ -124,6 +129,8 @@ func firmOf(t string) (f firm12) {
 			f.gpr = true
 		case 'в':
 			f.inside = true
+		case 'п':
+			f.common = true
 		case 'г':
 			f.field = true
 		case 'д':
@@ -145,7 +152,7 @@ func init() {
 
 // firmTry — по одной букве и вместе: законы, остановки, первые роды, концы на рождённых, доля чужого, число согласия.
 func firmTry(out *bufio.Writer, c cfg) {
-	ways := []string{"", "з", "а", "б", "в", "г", "д", "абвдз", "абвгдз"}
+	ways := []string{"", "з", "а", "б", "в", "г", "д", "абвпдз", "абвпгдз"}
 	razs, acts := []float64{.034, .01, .0034}, []int{126, 555, 1880}
 	text := make([]string, len(ways)*len(razs))
 	parallel(len(text), func(i int) {

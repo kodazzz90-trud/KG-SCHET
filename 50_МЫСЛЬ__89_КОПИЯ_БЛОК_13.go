@@ -15,7 +15,7 @@ func init() { modes["концы поровну"] = endsEven }
 
 // endsEven — п. 0: концов на сотню при одном и том же числе рождённых, а не на одном акте.
 func endsEven(out *bufio.Writer, c cfg) {
-	ways := []string{"", "в", "абвдз", "абвгдз"}
+	ways := []string{"", "в", "абвпдз", "абвпгдз"}
 	marks := []int{5000, 10000, 20000, 40000, 60000, 90000, 120000}
 	text := make([]string, len(ways))
 	parallel(len(ways), func(i int) {

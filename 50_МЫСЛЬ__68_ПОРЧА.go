@@ -9,6 +9,7 @@
 package main
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"os/exec"
@@ -155,7 +156,7 @@ var wounds = []wound{
 	{"кончившийся: его дети в мере матери", "пропуск", "func (n *Nava) absorb(", "u, zero().Mul(n.kidSize[j], part)", "u, zero().Set(n.kidSize[j])"},
 }
 
-// firmWounds — порчи правила «держащий держит» (блок 13, п. 1): только для `90` и `91`, где оно есть. Ключ — снаружи: KG_DERZHIT=абвгдз KG_SLED=стороны.
+// firmWounds — порчи правила «держащий держит» (блок 13, п. 1): только для `90` и `91`, где оно есть. Ключ — снаружи: KG_DERZHIT=абвпгдз KG_SLED=стороны KG_SLYSHAT=все; с «абв» — ещё HURT_ACTS=23: на акте 24 при 0,1 встаёт и нетронутое.
 var firmWounds = []wound{
 	// Прежние порчи там, где строка из-за правила другая.
 	{"держит: след, прежняя", "вдвое", "func (s *Sabit) imprintBy(", "zero().Mul(part, wave)", "zero().Mul(num(2), zero().Mul(part, wave))"},
@@ -168,8 +169,8 @@ var firmWounds = []wound{
 	{"держит: насколько открыт", "знак", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Sub(d.face, d.tension().center)"},
 	{"держит: насколько открыт", "вдвое", "func (d Difference) opened(", "x.Sub(whole, x)", "x.Sub(whole, x.Quo(x, num(2)))"},
 	{"держит: насколько открыт", "чужая мера: без взятого", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Sub(whole, zero().Mul(num(2), d.differed()))"},
-	{"держит: меры на начало акта", "до вложенных снаружи — без матери", "func (n *Nava) doors(", "up.inward(up.pass)", "zero().Set(up.pass)"},
-	{"держит: меры на начало акта", "чужая мера: доля самого вместо матери", "func (n *Nava) doors(", "up.inward(up.pass)", "zero().Mul(up.pass, d.opened())"},
+	{"держит: меры на начало акта", "до вложенных снаружи — без матери", "func (n *Nava) doors(", "zero().Mul(up.pass, up.open)", "zero().Set(up.pass)"},
+	{"держит: меры на начало акта", "чужая мера: доля самого вместо матери", "func (n *Nava) doors(", "zero().Mul(up.pass, up.open)", "zero().Mul(up.pass, d.opened())"},
 	{"держит: внутрь", "пропуск", "func (s *Sabit) inward(", "zero().Mul(x, s.open)", "x"},
 	{"держит: внутрь", "чужая сторона: непринятое", "func (s *Sabit) inward(", "zero().Mul(x, s.open)", "zero().Mul(x, zero().Sub(whole, s.open))"},
 	{"держит: ответ внутри матери", "пропуск", "func (s *Sabit) hears(", "zero().Mul(x, s.open)", "x"},
@@ -201,6 +202,15 @@ var firmWounds = []wound{
 	{"держит: круги", "отдано детям — как прежде", "func (n *Nava) yield(", "zero().Quo(zero().Mul(raz, inner[i]), S[i])", "raz"},
 	{"держит: круги", "звенья отдают как прежде", "func (n *Nava) yield(", "gave[j] = zero().Sub(gave[j], x.Mul(x, step[j]))", "_ = x"},
 	{"держит: круги", "носитель отдаёт как прежде", "func (n *Nava) yield(", "gave[c] = zero().Add(gave[c], x.Mul(x, step[c]))", "_ = x"},
+	// Блок 14: ключ KG_SLYSHAT=все.
+	{"слышат: величина внука", "пропуск", "func (n *Nava) accord(", "size = zero().Mul(size, n.kidSize[b])", "_ = size"},
+	{"слышат: величина внука", "чужая мера: вдвое", "func (n *Nava) accord(", "size = zero().Mul(size, n.kidSize[b])", "size = zero().Mul(num(2), zero().Mul(size, n.kidSize[b]))"},
+	{"слышат: число", "чужое: число от матери", "func (n *Nava) accord(", "heard{b, best[j]}", "heard{b, best[0]}"},
+	{"слышат: число", "не записано", "func (n *Nava) accord(", "s.far = append(s.far, heard{b, best[j]})", "_ = best[j]"},
+	{"слышат: прибавка внуку", "пропуск", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "_ = h"},
+	{"слышат: прибавка внуку", "чужой отход: своей матери", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[b], h.x, false)"},
+	{"слышат: прибавка внуку", "знак", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[h.b], -h.x, false)"},
+	{"слышат: прибавка внуку", "вдвое", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[h.b], 2*h.x, false)"},
 }
 
 var birthAct = regexp.MustCompile(`первые — на акте (\d+)`)
@@ -229,9 +239,12 @@ func run(bin string, env ...string) (string, int) {
 	return string(out), code
 }
 
+// short — сколько актов идёт прогон при 0,1.
+var short = cmp.Or(os.Getenv("HURT_ACTS"), "40")
+
 // lives — три прогона с KG_CHECK=1: 0,1 до своей остановки (с концами), 0,034 до 6-го этажа, 0,01 до 3-го.
 func lives(bin string) (text [3]string, bad string) {
-	for i, e := range [][]string{{"KG_RAZ=0.1", "KG_TICKS=40"}, {"KG_RAZ=0.034", "KG_FLOORS=6", "KG_TICKS=200"}, {"KG_RAZ=0.01", "KG_FLOORS=3", "KG_TICKS=600"}} {
+	for i, e := range [][]string{{"KG_RAZ=0.1", "KG_TICKS=" + short}, {"KG_RAZ=0.034", "KG_FLOORS=6", "KG_TICKS=200"}, {"KG_RAZ=0.01", "KG_FLOORS=3", "KG_TICKS=600"}} {
 		t, code := run(bin, append(e, "KG_CHECK=1")...)
 		text[i] = t
 		if code != 0 && bad == "" {

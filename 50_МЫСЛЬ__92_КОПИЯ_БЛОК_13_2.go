@@ -30,10 +30,13 @@ func init() {
 
 // ─── п. 2 ───
 
+// storyWays — с какими буквами считать «свою историю»; блок 14 меняет.
+var storyWays = []string{"", "ад", "абвпгдз"}
+
 func ownStory(out *bufio.Writer, c cfg) {
 	c.lid = 2
 	for _, raz := range []float64{.01, .0034} {
-		for _, firm := range []string{"", "ад", "абвгдз"} {
+		for _, firm := range storyWays {
 			k := c
 			k.raz, k.firm = raz, firmOf(firm)
 			base := life11(k, nil, true, nil, 6)
