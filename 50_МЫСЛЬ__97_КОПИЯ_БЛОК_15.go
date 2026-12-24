@@ -8,6 +8,7 @@
 //	-mode "зеркало узнают"     п. 3, условие 4
 //	-mode "зеркало дежавю"     п. 3, условие 5
 //	-mode "атом 15"            п. 4
+//	-mode "атом 15, другие Разы"  проверка замеченного: расходятся ли прогоны слабее, где зеркала слышны
 package main
 
 import (
@@ -24,6 +25,7 @@ func init() {
 	modes["зеркало узнают"] = singKnown
 	modes["зеркало дежавю"] = singBefore
 	modes["атом 15"] = atom15
+	modes["атом 15, другие Разы"] = func(out *bufio.Writer, c cfg) { atomRazs = []float64{.02, .007}; atom15(out, c) }
 }
 
 // ─── п. 2 ───
@@ -599,6 +601,9 @@ func singBefore(out *bufio.Writer, c cfg) {
 }
 
 // ─── п. 4 ───
+
+// atomRazs — при каких Разах; для проверки замеченного — другие.
+var atomRazs = []float64{.034, .01, .0034}
 
 func atom15(out *bufio.Writer, c cfg) {
 	if c.till == 0 {
