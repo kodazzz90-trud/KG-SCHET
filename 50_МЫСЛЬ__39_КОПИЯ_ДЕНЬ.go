@@ -135,6 +135,7 @@ type cfg struct {
 	keeps     string          // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
 	keepsLife bool            // `65`: держит до своих родов; иначе — пока есть
 	pinned    bool            // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
+	lead      *lead11         // `73`, блок 11, п. 1: ход одного сабита записать или взять из записи [Г, только для замера]
 	touch     map[int]float64 // `65`: акт → волна П/З снаружи, пришедшая к пространству [Г, только для замера]
 
 	onEnd func(w *world, m *sab, before, after bool) // `53`: мать приняла кончившегося; была ли у порога до этого и после
@@ -198,6 +199,23 @@ func (w *world) since() float64 { return float64(w.act-w.floorAct[1]) * w.raz }
 type stop struct{ msg string }
 
 func (s stop) Error() string { return s.msg }
+
+// lead11 — `73`: запись хода материи по актам и повтор её. turn — направление (уход или возврат) берётся из записи; step — сами сдвиги
+// частей берутся из записи, а не от нынешнего места: сдвиг касания тогда не убывает.
+type lead11 struct {
+	who             string
+	rec, turn, step bool
+	went            map[int]went11
+	left            map[int][]float64
+	missed          int // актов, где записи не хватило: частей другое число
+}
+type went11 struct {
+	up, out, low bool
+	ground       float64
+	licks        []float64
+}
+
+func (l *lead11) of(s *sab) bool { return l != nil && s.path == l.who }
 
 func halt(format string, a ...any) { panic(stop{fmt.Sprintf(format, a...)}) }
 
@@ -395,6 +413,42 @@ func (w *world) swingP(s *sab) float64 {
 		nq, s.out, s.low, up = fwd, true, true, true
 	} else {
 		nq = back
+	}
+	if l := w.lead; l.of(s) && !l.rec {
+		g, ok := l.went[w.act]
+		if ok && l.turn {
+			up, s.out, s.low, nq = g.up, g.out, g.low, back
+			if up {
+				nq = fwd
+			}
+		}
+		if ok && l.step {
+			if len(g.licks) == len(s.licks) {
+				was := s.sum()
+				s.ground += g.ground
+				for i := range s.licks {
+					s.licks[i].y += g.licks[i]
+				}
+				w.keep(s)
+				d := (s.sum() - was) / 2
+				s.p += d
+				return d
+			}
+			l.missed++
+		}
+	}
+	rec := went11{up: up, out: s.out, low: s.low, ground: -s.ground}
+	if l := w.lead; l.of(s) && l.rec {
+		for _, x := range s.licks {
+			rec.licks = append(rec.licks, -x.y)
+		}
+		defer func() {
+			rec.ground += s.ground
+			for i := range rec.licks {
+				rec.licks[i] += s.licks[i].y
+			}
+			l.went[w.act] = rec
+		}()
 	}
 	part := func(y float64) float64 {
 		if up && slow {
@@ -773,7 +827,15 @@ func (w *world) settle(s *sab) {
 	}
 	for i := range s.licks {
 		l := &s.licks[i]
+		y := l.y
 		l.y = toward(l.y, l.side, s.kind, keep)
+		if q := w.lead; q.of(s) { // `73`
+			if q.rec {
+				q.left[w.act] = append(q.left[w.act], l.y-y)
+			} else if d := q.left[w.act]; q.step && len(d) == len(s.licks) {
+				l.y = y + d[i]
+			}
+		}
 	}
 	if x > 0 {
 		s.licks = append(s.licks, lick{x, toward(at, side, s.kind, 1-w.raz), side})
