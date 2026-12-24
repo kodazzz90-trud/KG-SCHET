@@ -18,6 +18,7 @@ import (
 func init() {
 	modes["в ногу"] = stepNumbers
 	modes["в ногу, братья"] = stepKin
+	modes["в ногу, кто"] = stepWho
 	modes["касание"] = roomTouch
 	modes["касания нет"] = roomCalm
 	hows := []string{"в", "в + все", "в + все, не тем", "в + ближе", "в + ближе, не тем"}
@@ -318,4 +319,62 @@ func roomCalm(out *bufio.Writer, c cfg) {
 		text[i] = t + fmt.Sprintf("; неполных приёмов %d; отдано минус дошло %.2g\n", w.tightN, w.gapPay)
 	})
 	fmt.Fprint(out, strings.Join(text, ""))
+}
+
+// stepWho — 16.2, проверка: кто из братьев расходится, когда равные слышны, — близкие или далёкие. Отбор — по прогону без связи, один для всех.
+func stepWho(out *bufio.Writer, c cfg) {
+	type run struct{ raz, till float64 }
+	runs := []run{{.034, 16}, {.02, 16}, {.01, 14}}
+	ways := []string{"без третьей связи", "", "все", "все, не тем"}
+	books := make([]*book, len(runs)*len(ways))
+	parallel(len(books), func(i int) {
+		r, way := runs[i/len(ways)], ways[i%len(ways)]
+		k := now9(c, keeping{})
+		k.raz, k.lid, k.floors, k.maxAlive, k.mild = r.raz, 3, 0, 0, true
+		k.share, k.catch, k.acts = true, true, int(r.till/r.raz)
+		if way == ways[0] {
+			books[i] = linked(&k, way, r.till/4)
+		} else {
+			books[i] = linked(&k, "свой возврат", r.till/4)
+			abreast(&k, way)
+		}
+		newWorld(k).run()
+	})
+	cuts := []float64{0, .03, .1, 99}
+	for i, r := range runs {
+		b := books[i*len(ways) : (i+1)*len(ways)]
+		for _, two := range [][2]int{{2, 3}, {2, 1}, {3, 1}} {
+			x, y := b[two[0]], b[two[1]]
+			fam := map[string][]string{}
+			for p, l := range b[0].life {
+				if a, z := x.life[p], y.life[p]; a != nil && z != nil && min(l.births, a.births, z.births) >= 4 {
+					fam[l.up] = append(fam[l.up], p)
+				}
+			}
+			fmt.Fprintf(out, "Раз %v, рознь «%s» минус «%s»:", r.raz, ways[two[0]], ways[two[1]])
+			for g := range 3 {
+				var d []float64
+				pairs := 0
+				far := func(b *book, p, q string) float64 { return abs(math.Log(b.life[p].pace() / b.life[q].pace())) }
+				for _, ps := range fam {
+					s, n := 0.0, 0.0
+					for i, p := range ps {
+						for _, q := range ps[:i] {
+							if z := far(b[0], p, q); z >= cuts[g] && z < cuts[g+1] {
+								s += far(x, p, q) - far(y, p, q)
+								n++
+							}
+						}
+					}
+					if n > 0 {
+						d = append(d, s/n)
+						pairs += int(n)
+					}
+				}
+				m, sd := mean(d)
+				fmt.Fprintf(out, " до %v — %+.5f ± %.5f (матерей %d, пар %d);", cuts[g+1], m, sd/math.Sqrt(float64(len(d))), len(d), pairs)
+			}
+			fmt.Fprintln(out)
+		}
+	}
 }
