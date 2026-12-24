@@ -86,8 +86,10 @@ func init() {
 // heard14 — ядро нынешнее, а третья связь — в чтении how (`67`): "а" — слышны дети, "в" — все, кто внутри, и прибавка каждому.
 func heard14(c cfg, how string) (cfg, *kinBook) {
 	k := now9(c, keeping{})
+	how, same, _ := strings.Cut(how, " + ") // `102`: «в + все», «в + ближе», и «…, не тем»
 	b := kin(&k, how)
 	curves(&k)
+	abreast(&k, same)
 	return k, b
 }
 

@@ -156,6 +156,31 @@ func linked(c *cfg, name string, from float64) *book {
 // ownShare — у каждого круга лучшее из (сила возврата · насколько он лёг на себя) по всем возвратам, где вернулся он сам. Отдаётся долей меры матери: мера — самое
 // большое из этих чисел, поэтому «мера · доля» и есть это число.
 func ownShare(rs []*sab, e []float64) []float64 {
+	p := ownNumber(rs, e, true)
+	best := 0.0
+	for _, x := range p {
+		best = max(best, x)
+	}
+	if best > 0 {
+		if rs[0].stray { // `102`: столько же, но не тем
+			q := ownNumber(rs, e, false)
+			more := make([]float64, len(p))
+			for j := range p {
+				more[j] = p[j] - q[j]
+			}
+			for j := range p {
+				p[j] = q[j] + more[(j+len(p)-1)%len(p)]
+			}
+		}
+		for j := range p {
+			p[j] /= best
+		}
+	}
+	return p
+}
+
+// ownNumber — сами числа; same — считать ли и прошедших столько же оборотов, как велено кругу (`102`).
+func ownNumber(rs []*sab, e []float64, same bool) []float64 {
 	mid, all := 0.0, 0.0
 	for i, r := range rs {
 		mid += r.tempo / float64(len(rs))
@@ -168,7 +193,7 @@ func ownShare(rs []*sab, e []float64) []float64 {
 	}
 	sort.Slice(order, func(a, b int) bool { return e[order[a]] > e[order[b]] })
 	lay := func(j int, s, k float64) float64 {
-		if n := math.Round(s*rs[j].tempo + 1e-9); n == k || n == 0 {
+		if n := math.Round(s*rs[j].tempo + 1e-9); n == k && !(same && abs(s*rs[j].tempo-k) < k*rs[j].same) || n == 0 {
 			return 0
 		}
 		return rs[j].lies(s * rs[j].tempo)
@@ -224,15 +249,6 @@ func ownShare(rs []*sab, e []float64) []float64 {
 			}
 		}
 		open = still
-	}
-	best := 0.0
-	for _, x := range p {
-		best = max(best, x)
-	}
-	if best > 0 {
-		for j := range p {
-			p[j] /= best
-		}
 	}
 	return p
 }

@@ -58,7 +58,11 @@ type sab struct {
 	holdG, holdPr     float64 // `65`: удержано пришедшее через Г: к Г и к Пр; только запись
 	stand             float64 // `57`: где стояла Г в начале нынешнего своего СЕЙЧАС — при рождении или последних родах
 	out, low          bool
-	whole, square     bool // `59`: заменённые допущения — порог, взятое
+	fit               float64   // `102`: какую долю пришедшей волны П/З он может принять, не выйдя за край
+	fits              []float64 // `102`: у пространства — на сколько сдвинется каждое различие, если не все на одно и то же
+	same              float64   // `102`: слышны ли прошедшие столько же оборотов — если разошлись за оборот меньше этого; 0 — нет
+	stray             bool      // `102`: проверка — то, что прибавили такие круги, отдаётся соседу по списку
+	whole, square     bool      // `59`: заменённые допущения — порог, взятое
 	licks, parts      []lick
 	stone             float64
 	births, from      int    // родов; акт, с которого идёт нынешняя жизнь
@@ -146,6 +150,7 @@ type cfg struct {
 	pinned    bool                                  // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
 	onLife    func(w *world, m *sab, alien float64) // `74`: роды m; доля чужого за кончившуюся жизнь
 	lead      *lead11                               // `73`, блок 11, п. 1: ход одного сабита записать или взять из записи [Г, только для замера]
+	room      string                                // `102`, блок 16, п. 3: принимает, пока есть куда — «а», «б»; с «п» — и до равенства; пусто — принимает всё
 	touch     map[int]float64                       // `65`: акт → волна П/З снаружи, пришедшая к пространству [Г, только для замера]
 
 	onEnd func(w *world, m *sab, before, after bool) // `53`: мать приняла кончившегося; была ли у порога до этого и после
@@ -156,12 +161,14 @@ var modes = map[string]func(out *bufio.Writer, c cfg){}
 
 type world struct {
 	cfg
-	links []link
-	car   *sab
-	kids  []*sab
-	act   int
-	ids   int
-	ends  int
+	fitting, quiet, tight bool // `102`: ищется, кто сколько примет; сверка без касания; кому-то есть куда не всё
+	tightN                int  // `102`: сколько приёмов оказалось неполными
+	links                 []link
+	car                   *sab
+	kids                  []*sab
+	act                   int
+	ids                   int
+	ends                  int
 
 	floorAct map[int]int
 	bornKids int
@@ -524,7 +531,10 @@ func swingLink(x, raz float64) float64 {
 
 // spread — круги одной оси, как в ядре (8.22, 8.75, 8.130). st — камни звеньев (последний — носителя, если он есть), pick — камень вложенного.
 func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
-	if w.check && !w.lone && len(w.kids) > 0 { // сперва одни камни вложенных: за камнями звеньев и пространства их в сумме не видно
+	if w.room != "" && !w.fitting && !w.lone && !w.quiet {
+		w.refit(st, pz)
+	}
+	if w.check && !w.lone && !w.fitting && len(w.kids) > 0 { // сперва одни камни вложенных: за камнями звеньев и пространства их в сумме не видно
 		w.lone = true
 		w.spread(make([]float64, len(st)), pz)
 		w.lone = false
@@ -544,7 +554,7 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 	for j := 1; j < m; j++ {
 		above[j] = (above[j-1] + st[j-1]) * raz / w.links[j-1].face
 	}
-	if pz && !w.lone && w.car != nil { // `65`: толчок снаружи; кто его отдал — вне счёта, поэтому сверка «отдано = дошло» в этот акт его не видит
+	if pz && !w.lone && !w.quiet && w.car != nil { // `65`: толчок снаружи; кто его отдал — вне счёта, поэтому сверка «отдано = дошло» в этот акт его не видит
 		above[c] += w.touch[w.act]
 	}
 	pick := func(k *sab) float64 {
@@ -596,6 +606,9 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 		gave[k] = g * st[k]
 		got[k] = above[k] + below[k]
 	}
+	if w.fitting && top != nil {
+		w.fitTo(top, got[c], gave[c])
+	}
 	if len(w.kids) > 0 {
 		for _, k := range w.kids {
 			k.part = 0
@@ -627,18 +640,24 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 				per += raz
 			}
 			k.gave = per * pick(k)
+			if w.fitting {
+				w.fitTo(k, k.got, k.gave)
+			}
 		}
+	}
+	if w.fitting {
+		return got, gave
 	}
 	if w.extra != nil && len(w.kids) > 0 {
 		w.extra(w, pz)
 	}
-	if w.firm != (firm12{}) && top != nil {
+	if (w.firm != (firm12{}) || w.tight) && top != nil {
 		w.yield(got, gave, st, pz, geo)
 	}
 	if w.soft && pz && len(w.kids) > 0 {
 		w.soften(got, gave, st, geo)
 	}
-	if w.check { // отдано = дошло, в мере Навы (A19, 8.149)
+	if w.check && !(pz && !w.lone && !w.quiet && w.touch[w.act] != 0 && w.room != "") { // отдано = дошло, в мере Навы (A19, 8.149); акт касания сверяет refit
 		f, out, in := 1.0, 0.0, 0.0
 		if w.lone { // `66`, 9.2: одни вложенные — в мере носителя: в мере Навы при 0,0034 она меньше 1e-308, и float64 её уже не держит
 			in = got[c]
@@ -736,6 +755,13 @@ func (w *world) trade(s *sab, got, gave float64) {
 	switch s.kind {
 	case space:
 		dx /= s.had()
+		if s.fits != nil { // `102`
+			for i, x := range s.fits {
+				s.licks[i].y += x - 2*gave/s.had()
+			}
+			s.fits = nil
+			break
+		}
 		for i := range s.licks {
 			s.licks[i].y += dx
 		}
@@ -1628,6 +1654,7 @@ func main() {
 	mode := flag.String("mode", "далеко", "")
 	flag.Float64Var(&c.raz, "raz", c.raz, "")
 	flag.StringVar(&c.tempo, "tempo", c.tempo, "")
+	flag.StringVar(&c.room, "room", "", "")
 	flag.BoolVar(&c.mute, "mute", false, "")
 	flag.BoolVar(&c.walk, "walk", false, "")
 	flag.BoolVar(&c.check, "check", false, "")

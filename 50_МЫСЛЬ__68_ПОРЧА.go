@@ -222,6 +222,14 @@ var firmWounds = []wound{
 	{"поле по обеим парам", "место Г — знак", "func (n *Nava) fieldInside(", "d.sabit.wavePZ(zero().Neg(a))", "d.sabit.wavePZ(a)"},
 	{"поле по обеим парам", "взятое не приведено", "func (n *Nava) fieldInside(", "exchange(d)", "_ = d"},
 	{"поле по обеим парам", "оставляет след у зеркала", "func (n *Nava) fieldInside(", "exchange(d)", "exchange(d)\n\t\t\tif mirror(*d) {\n\t\t\t\td.sabit.imprint(a)\n\t\t\t}"},
+	// Блок 16, п. 2: ключ KG_RAVNYE.
+	{"почти в ногу", "пропуск", "func tune(", "(c != k || abreast(turns, k))", "c != k"},
+	{"почти в ногу", "слышны при любом ключе", "func abreast(", `return equals == "все"`, "return true"},
+	{"почти в ногу", "«ближе» — всегда", "func abreast(", "return math.Abs(turns-k) < r*k", "return r > 0"},
+	{"почти в ногу", "«ближе» — наоборот", "func abreast(", "math.Abs(turns-k) < r*k", "math.Abs(turns-k) > r*k"},
+	{"почти в ногу", "порог вдвое", "func abreast(", "< r*k", "< 2*r*k"},
+	{"почти в ногу", "порог вполовину", "func abreast(", "< r*k", "< r*k/2"},
+	{"почти в ногу", "порог не на оборот", "func abreast(", "< r*k", "< r"},
 }
 
 // massWounds — порчи вписанного правила «материя сопротивляется» (8.160): для ядра и `69`.

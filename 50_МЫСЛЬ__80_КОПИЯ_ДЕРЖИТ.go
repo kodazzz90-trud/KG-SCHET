@@ -51,6 +51,9 @@ func (w *world) doors() {
 // gate — какая доля пришедшего к матери снаружи идёт дальше, её вложенным.
 func (w *world) gate(s *sab) float64 {
 	if w.firm.inside {
+		if w.tight { // `102`
+			return s.open * s.fit
+		}
 		return s.open
 	}
 	return 1
@@ -70,6 +73,9 @@ func (w *world) yield(got, gave, st []float64, pz bool, geo func(int) float64) {
 	take := func(s *sab) {
 		if s.take, s.inner = 1, 0; pz && w.firm.pz || !pz && w.firm.gpr {
 			s.take = s.open
+		}
+		if w.tight {
+			s.take *= s.fit
 		}
 	}
 	take(top)

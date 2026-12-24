@@ -5,6 +5,7 @@
 // п — общий ответ Поля, д — ритм меняет принятая волна, з — зеркало держит З − П, м — сопротивляется только материя (вместе с а, б, в).
 // Как в ядре сейчас — KG_DERZHIT=абвм (8.160); пусто — ядро до 8.160. Это живой двойник ядра для сверки (блок 17, п. 3): новое правило — сперва сюда и в `91`.
 // KG_POLE=обе — Поле внутри матери отвечает детям по обеим парам (блок 16, п. 1); пусто — только по Г/Пр.
+// KG_RAVNYE — слышны ли идущие почти в ногу: «все», «ближе» (блок 16, п. 2); пусто — нет, как в ядре.
 // KG_SLYSHAT=все — мать слышит в согласии всех внутри себя, на любой глубине, и прибавку получает каждый согласный (блок 14, п. 3); пусто — слышит своих детей.
 // Места правки помечены «ДЕРЖИТ» и «СЛЫШАТ». Дальше — текст ядра без изменений. Быстрая замена с тем же правилом — `50_МЫСЛЬ__91_БЫСТРОЕ_ДЕРЖИТ.go`.
 //
@@ -2096,6 +2097,19 @@ func (r *ring) lies(x float64) float64 {
 	return sum / r.square
 }
 
+// equals — слышны ли идущие почти в ногу: прошедшие столько же оборотов, что и замкнувшийся (KG_RAVNYE; блок 16, п. 2) — ждёт автора. Пусто — нет (8.153);
+// «все» — наравне с другими; «ближе» — только если за оборот разошлись меньше чем на Раз оборота [Г]: ближе Раза не различить. Опора: A01, A07 ш. 5,
+// ПАМЯТЬ. Против: A21, ряд от 1:2.
+var equals = os.Getenv("KG_RAVNYE")
+
+func abreast(turns, k float64) bool {
+	if equals == "ближе" {
+		r, _ := raz.Float64()
+		return math.Abs(turns-k) < r*k
+	}
+	return equals == "все"
+}
+
 // tune — число каждого круга: лучшее по возвратам, в которых вернулся он сам. e — вес круга. Перебор обрывается там, где лучшего уже не выйдет.
 func tune(rs []*ring, tempo, e []float64) []float64 {
 	const most = 2000
@@ -2124,7 +2138,7 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 			for j := range rs {
 				on[j] = 0
 				turns := k / tempo[i] * tempo[j]
-				if c := math.Round(turns + 1e-9); j != i && c != k && c != 0 {
+				if c := math.Round(turns + 1e-9); j != i && (c != k || abreast(turns, k)) && c != 0 {
 					on[j] = rs[j].lies(turns)
 					sum += e[j] * on[j]
 				}
@@ -3838,16 +3852,19 @@ func selfCheck() error {
 	if err := insideCheck(); err != nil {
 		return err
 	}
-	if err := accordCheck(); err != nil {
-		return err
+	key, ears, pole, eq := firmly, hearAll, poleBoth, equals // ДЕРЖИТ: примеры ядра — без правила, его примеры — свои; от ключей не зависят
+	firmly, hearAll, poleBoth, equals = firm{}, false, false, ""
+	err0 := accordCheck()
+	if err0 == nil {
+		err0 = ruleCheck()
 	}
-	key, ears, pole := firmly, hearAll, poleBoth // ДЕРЖИТ: примеры ядра — без правила, его примеры — свои; от ключей не зависят
-	firmly, hearAll, poleBoth = firm{}, false, false
-	err0 := ruleCheck()
 	if err0 == nil {
 		err0 = firmCheck()
 	}
-	firmly, hearAll, poleBoth = key, ears, pole
+	if err0 == nil {
+		err0 = equalsCheck()
+	}
+	firmly, hearAll, poleBoth, equals = key, ears, pole, eq
 	if err0 != nil {
 		return err0
 	}
@@ -3975,6 +3992,45 @@ func accordCheck() error {
 	two := func(x float64) float64 { return tune(rs[:2], []float64{.01, .01 * x}, []float64{1, 1})[0] }
 	if a, b, c := two(2), two(20), two(1.01); a <= b || a <= c {
 		return fmt.Errorf("третья связь: 1:2 (%.3f) слышно не сильнее, чем 1:20 (%.3f) и 100:101 (%.3f)", a, b, c)
+	}
+	return nil
+}
+
+// equalsCheck — примеры от руки к KG_RAVNYE. Круг из двух равных половин, сдвинутый на долю x < 1/2 оборота, ложится на себя на 1 − 4x. Темпы 100:101, вес
+// один: первый замкнулся — второй прошёл 1,01, сила возврата (1 − 4·0,01) / 1,005; второй замкнулся — первый прошёл 1/1,01.
+func equalsCheck() error {
+	old := raz
+	raz = num(.05)
+	defer func() { raz = old }()
+	h := &ring{cut: []float64{.5, 1}, dev: []float64{-.1, .1}, square: .01}
+	two := func(way string, x float64) []float64 {
+		equals = way
+		return tune([]*ring{h, h}, []float64{.01, .01 * x}, []float64{1, 1})
+	}
+	want := []float64{(1 - .04) / 1.005, (1 - 4*(1-1/1.01)) * 1.01 / 1.005}
+	for _, way := range []string{"все", "ближе"} {
+		got := two(way, 1.01)
+		for j := range want {
+			if math.Abs(got[j]-want[j]) > 1e-9 {
+				return fmt.Errorf("почти в ногу («%s»): круг %d — %.9f, а рукой — %.9f", way, j, got[j], want[j])
+			}
+		}
+	}
+	// Порог — на оборот, с обеих сторон от него: 3 % и 6 % на втором обороте при Разе 0,05.
+	equals = "ближе"
+	for _, x := range []float64{.96, .97, 1.03, 1.04} {
+		if !abreast(2*x, 2) {
+			return fmt.Errorf("почти в ногу: ближе Раза за оборот, а не слышен (%v)", x)
+		}
+	}
+	for _, x := range []float64{.94, 1.06} {
+		if abreast(2*x, 2) {
+			return fmt.Errorf("почти в ногу: дальше Раза за оборот, а слышен (%v)", x)
+		}
+	}
+	silent := two("", 1.06)[0]
+	if near, all := two("ближе", 1.06)[0], two("все", 1.06)[0]; near != silent || math.Abs(all-(1-.24)/1.03) > 1e-9 {
+		return fmt.Errorf("почти в ногу: 100:106 при Разе 0,05 — «ближе» %.6f, должно быть как в ядре, %.6f; «все» %.6f, рукой %.6f", near, silent, all, (1-.24)/1.03)
 	}
 	return nil
 }

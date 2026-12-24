@@ -86,7 +86,7 @@ func accordOf(rs []*sab, e []float64) (best float64, u []float64, who int, turns
 					break
 				}
 				left -= e[j]
-				if n := math.Round(s*r.tempo + 1e-9); n != k && n != 0 {
+				if n := math.Round(s*r.tempo + 1e-9); (n != k || abs(s*r.tempo-k) < k*r.same) && n != 0 {
 					x += e[j] * r.lies(s*r.tempo)
 				}
 			}
@@ -102,7 +102,7 @@ func accordOf(rs []*sab, e []float64) (best float64, u []float64, who int, turns
 	for j, r := range rs {
 		if j == who {
 			u[j] = 1
-		} else if n := math.Round(at*r.tempo + 1e-9); n != turns && n != 0 {
+		} else if n := math.Round(at*r.tempo + 1e-9); (n != turns || abs(at*r.tempo-turns) < turns*r.same) && n != 0 {
 			u[j] = max(0, r.lies(at*r.tempo))
 		}
 	}
