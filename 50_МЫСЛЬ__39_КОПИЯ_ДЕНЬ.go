@@ -92,6 +92,7 @@ type sab struct {
 	where    float64   // место при последних родах, до взятия
 	song     []float64 // качание по актам нынешнего СЕЙЧАС матери (для отчёта)
 	loud     float64   // `50`: насколько громче обычного качание сейчас; 0 — обычное
+	echo     float64   // `77`: на сколько сильнее зеркало отдаёт свой шаг: удержано с той стороны, откуда пришла последняя волна
 	agree    float64   // `50`: доля участия в согласии, сейчас
 	accord   float64   // `50`: мера кругов внутри этого сабита, сейчас
 	self     []float64 // `50`: как круг, сдвинутый на долю обхода, ложится сам на себя; форма дана рождением
@@ -132,11 +133,13 @@ type cfg struct {
 	mirG bool   // `57`, блок 7, п. 3: шаг зеркала мерит сама его Г
 	swap string // `59`, блок 8, п. 3: какое допущение заменено другим; пусто — ни одно
 
-	keeps     string          // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
-	keepsLife bool            // `65`: держит до своих родов; иначе — пока есть
-	pinned    bool            // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
-	lead      *lead11         // `73`, блок 11, п. 1: ход одного сабита записать или взять из записи [Г, только для замера]
-	touch     map[int]float64 // `65`: акт → волна П/З снаружи, пришедшая к пространству [Г, только для замера]
+	keeps     string                                // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
+	keepsLife bool                                  // `65`: держит до своих родов; иначе — пока есть
+	returns   bool                                  // `77`: зеркало возвращает
+	pinned    bool                                  // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
+	onLife    func(w *world, m *sab, alien float64) // `74`: роды m; доля чужого за кончившуюся жизнь
+	lead      *lead11                               // `73`, блок 11, п. 1: ход одного сабита записать или взять из записи [Г, только для замера]
+	touch     map[int]float64                       // `65`: акт → волна П/З снаружи, пришедшая к пространству [Г, только для замера]
 
 	onEnd func(w *world, m *sab, before, after bool) // `53`: мать приняла кончившегося; была ли у порога до этого и после
 }
@@ -539,7 +542,7 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 	}
 	pick := func(k *sab) float64 {
 		if pz {
-			return k.stepP
+			return k.stepP * (1 + k.echo) // `77`: «возвращает»; без правила echo — ноль
 		}
 		return k.step
 	}
@@ -589,7 +592,7 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 	if len(w.kids) > 0 {
 		for _, k := range w.kids {
 			k.part = 0
-			if k.up.nkids > 1 {
+			if k.up.nkids > 1 && w.swap != "братья" { // `74`: порча из `68`
 				k.part = k.outw / (k.up.S - k.place)
 				k.up.T += k.part
 			}
@@ -603,7 +606,7 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 			}
 			k.in = stone*raz/b.S + b.in
 			k.far = 1 + b.far
-			if b.nkids > 1 {
+			if b.nkids > 1 && w.swap != "братья" {
 				k.in += raz * (b.T - k.part)
 				k.far += raz
 			}
@@ -756,6 +759,14 @@ func (w *world) keepsOf(s *sab, dx float64) float64 {
 // mark — волна П/З оставляет в зеркале след; стороны отдельно, место двигает их разница.
 func (w *world) mark(s *sab, got, dx float64) {
 	d := w.keepsOf(s, dx) * got
+	if w.returns { // `77`, блок 11, п. 6: держало с этой же стороны — отдаст сильнее
+		if s.echo = s.holdZ; d > 0 {
+			s.echo = s.holdP
+		}
+	}
+	if w.swap == "след вдвое" { // `74`: порча из `68`
+		d *= 2
+	}
 	if d > 0 {
 		s.holdP += d
 	} else {
@@ -978,7 +989,13 @@ func (w *world) orbit() {
 		s.turn += x
 		s.phase += x
 		s.phase -= math.Floor(s.phase)
+		if w.swap == "обход стоит" { // `74`: снять 8.141
+			s.phase = 0
+		}
 		s.excess()
+		if w.swap == "обход в другую сторону" { // `74`: снять 8.143
+			s.dy = s.back11()
+		}
 	}
 }
 
@@ -1273,6 +1290,9 @@ func (w *world) deliver(s *sab) {
 	if s.kind == matter && s.floor == 1 && s.births == 0 && w.alien1 == 0 {
 		w.alien1 = (s.aGot + abs(s.aField) + abs(s.aIn)) / all
 	}
+	if w.onLife != nil { // `74`
+		w.onLife(w, s, (s.aGot+abs(s.aField)+abs(s.aIn))/all)
+	}
 	s.aGot, s.aField, s.aIn = 0, 0, 0
 	if s.on > 0 {
 		w.ownTurns = append(w.ownTurns, turnLog{s.turn - s.lifeTurn, s.births + 1, w.since(), s.births == 0})
@@ -1404,7 +1424,9 @@ func (w *world) hold() {
 			k.T = k.up.T * k.size
 			v := w.voice(k)
 			w.heard(k, v)
-			S += v * k.T
+			if w.swap != "вложенные не слышны" { // `74`: порча из `68`
+				S += v * k.T
+			}
 		}
 	}
 	a := raz * S

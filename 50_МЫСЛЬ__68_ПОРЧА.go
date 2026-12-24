@@ -3,6 +3,7 @@
 // 50_МЫСЛЬ__68_ПОРЧА.go — портит на копии каждое правило ядра по одному и смотрит, кто поймал. Числа — `50_МЫСЛЬ__66_ОТЧЁТ_ДЕНЬ_2.md`, 10.4.
 //
 //	go run 50_МЫСЛЬ__68_ПОРЧА.go 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go [часть имени]
+//	для быстрой замены (сперва собрать: go build -o порча 50_МЫСЛЬ__68_ПОРЧА.go): порча 50_МЫСЛЬ__69_ЯДРО_БЫСТРОЕ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go
 //
 // Ядро не трогает: порченый текст пишет во временную папку, собирает и гоняет там.
 package main
@@ -156,6 +157,9 @@ var wounds = []wound{
 
 var birthAct = regexp.MustCompile(`первые — на акте (\d+)`)
 
+// beside — остальные файлы того же ядра (у быстрой замены их два); порча — только в первом.
+var beside []string
+
 type result struct {
 	w     wound
 	who   string
@@ -201,16 +205,28 @@ func acts(text [3]string) string {
 }
 
 func main() {
+	for i := 2; i < len(os.Args) && strings.HasSuffix(os.Args[i], ".go"); i++ {
+		beside = append(beside, os.Args[i])
+	}
+	os.Args = append(os.Args[:2], os.Args[2+len(beside):]...)
 	src, err := os.ReadFile(os.Args[1])
 	if err != nil {
 		panic(err)
 	}
 	dir, _ := os.MkdirTemp("", "kg")
 	defer os.RemoveAll(dir)
+	for i, p := range beside { // go build берёт файлы только из одной папки
+		text, err := os.ReadFile(p)
+		if err != nil {
+			panic(err)
+		}
+		beside[i] = filepath.Join(dir, fmt.Sprintf("beside%d.go", i))
+		os.WriteFile(beside[i], text, 0o644)
+	}
 	build := func(name, text string) (string, error) {
 		f, bin := filepath.Join(dir, name+".go"), filepath.Join(dir, name)
 		os.WriteFile(f, []byte(text), 0o644)
-		out, err := exec.Command("go", "build", "-gcflags=-e", "-o", bin, f).CombinedOutput()
+		out, err := exec.Command("go", append([]string{"build", "-gcflags=-e", "-o", bin, f}, beside...)...).CombinedOutput()
 		if err != nil {
 			return "", fmt.Errorf("%s", out)
 		}
