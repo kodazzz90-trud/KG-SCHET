@@ -99,7 +99,7 @@ const step = "8.164 с ключами"
 func keys() string {
 	t := []rune(os.Getenv("KG_DERZHIT"))
 	slices.Sort(t)
-	return string(slices.Compact(t)) + nat // НАТ
+	return string(slices.Compact(t)) + nat + os.Getenv("KG_LAD") // НАТ, ЛАД
 }
 
 func num(x float64) *big.Float { return new(big.Float).SetPrec(prec).SetFloat64(x) }
@@ -596,6 +596,18 @@ func natOf(t string) string {
 		os.Exit(1)
 	}
 	return t
+}
+
+// laps — ЛАД (`99`, 21.1; в главном ядре нет, ждёт автора): KG_LAD=обороты — сила возврата есть единица, делённая на среднее число целых оборотов у
+// вернувшихся (`00_СЧЁТ`, ш. 6). Меньше одного оборота у вернувшегося нет, поэтому число не выходит за единицу само. Пусто — как в ядре.
+var laps = lapsOf(os.Getenv("KG_LAD"))
+
+func lapsOf(t string) bool {
+	if t != "" && t != "обороты" {
+		fmt.Printf("KG_LAD: %q нет; есть обороты\n", t)
+		os.Exit(1)
+	}
+	return t != ""
 }
 
 // newborn — НАТ: своё новое вместе с рождённым от лада.
@@ -2135,11 +2147,11 @@ func (r *ring) lies(x float64) float64 {
 func tune(rs []*ring, tempo, e []float64) []float64 {
 	const most = 2000
 	best := make([]float64, len(rs))
-	mid, all, fast := 0.0, 0.0, 0.0
+	mid, all, fast, slow := 0.0, 0.0, 0.0, math.Inf(1)
 	for i := range rs {
 		mid += tempo[i] / float64(len(rs))
 		all += e[i]
-		fast = max(fast, tempo[i])
+		fast, slow = max(fast, tempo[i]), min(slow, tempo[i])
 	}
 	on := make([]float64, len(rs))
 	for k := 1.0; k < most; k++ {
@@ -2147,25 +2159,39 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 		for _, b := range best {
 			low = min(low, b)
 		}
-		if fast/(k*mid) <= low {
+		over := func(t float64) float64 { // сила возврата, замкнутого темпом t, не больше этого
+			if laps { // ЛАД: у самого медленного из вернувшихся целых не меньше стольких
+				return 1 / max(1, k/t*slow-.5)
+			}
+			return t / (k * mid)
+		}
+		if over(fast) <= low {
 			break
 		}
 		for i := range rs {
-			top := tempo[i] / (k * mid) // сила возврата не больше этого
+			top := over(tempo[i])
 			if top <= low || all <= e[i] {
 				continue
 			}
-			sum := 0.0
+			sum, total, back := 0.0, k, 1.0 // total, back — ЛАД: целых оборотов у вернувшихся и сколько их
 			for j := range rs {
 				on[j] = 0
 				turns := k / tempo[i] * tempo[j]
 				if c := math.Round(turns + 1e-9); j != i && c != 0 {
 					on[j] = rs[j].lies(turns)
+					if laps && on[j] <= 0 { // ЛАД: не вернулся — в отношение не входит
+						on[j] = 0
+						continue
+					}
+					total, back = total+c, back+1
 					sum += e[j] * on[j]
 				}
 			}
 			if sum <= 0 {
 				continue // остальные легли мимо — возврата нет; без этого минус на минус дал бы ложное согласие
+			}
+			if laps { // ЛАД
+				top = back / total
 			}
 			on[i] = 1
 			v := sum / (all - e[i]) * top
@@ -4017,13 +4043,23 @@ func accordCheck() error {
 					if math.Round(turns) == 0 {
 						return 0
 					}
+					if laps { // ЛАД
+						return max(0, r.lies(turns))
+					}
 					return r.lies(turns)
 				}
-				sum := -e[i]
+				sum, power := -e[i], tempo[i]/(k*mid)
+				turned, came := 0.0, 0.0 // ЛАД: целых оборотов у вернувшихся и сколько их
 				for q := range rs {
 					sum += e[q] * back(q)
+					if back(q) > 0 {
+						turned, came = turned+math.Round(k/tempo[i]*tempo[q]), came+1
+					}
 				}
-				best = max(best, max(0, sum)/(all-e[i])*tempo[i]/(k*mid)*back(j))
+				if laps {
+					power = came / turned
+				}
+				best = max(best, max(0, sum)/(all-e[i])*power*back(j))
 			}
 		}
 		if math.Abs(best-short[j]) > 1e-12 {
@@ -4039,6 +4075,11 @@ func accordCheck() error {
 			return fmt.Errorf("третья связь: круги легли мимо, а круг %d получил согласие %.6f вместо 0,4 (8.156)", j, x)
 		}
 	}
+	if err := lapsCheck(h); err != nil { // ЛАД
+		return err
+	}
+	defer func(x bool) { laps = x }(laps)
+	laps = false // ряд ниже посчитан рукой для меры ядра
 	// Ряд (8.164): чем ближе к 1:1, тем глубже, дальше — 1:2, 2:3, 3:4; единицы не достигает никто. Круг h, сдвинутый на долю x < 1/2 оборота, ложится на
 	// себя на 1 − 4x. 100:101 — первый замкнулся, второй прошёл 1,01: (1 − 0,04) / 1,005; замкнулся второй, первый прошёл 1/1,01. Простые — темп / (k · средний).
 	last := 1.0
@@ -4053,6 +4094,31 @@ func accordCheck() error {
 			return fmt.Errorf("третья связь: темпы 1 и %.4f слышны не слабее, чем стоящие в ряду раньше (8.164)", x.turn)
 		}
 		last = min(got[0], got[1])
+	}
+	return nil
+}
+
+// lapsCheck — ЛАД рукой, на том же круге h; пояснение — в `50_МЫСЛЬ__108_ЯДРО_С_НАТ.go`.
+func lapsCheck(h *ring) error {
+	defer func(x bool) { laps = x }(laps)
+	laps = true
+	const near = 1 - 4*(1-1/1.01)
+	for _, c := range []struct{ tempo, want []float64 }{
+		{[]float64{.01, .0101}, []float64{.96, 1 - 4*(1-1/1.01)}},
+		{[]float64{.01, .02}, []float64{1 / 1.5, 1 / 1.5}},
+		{[]float64{.01, .015}, []float64{.4, .4}},
+		{[]float64{.01, .0303}, []float64{near * near / 2, near / 2}}, // лучшее — на третьем обороте быстрого: 3 и 1, в среднем 2
+		{[]float64{.01, .02, .025}, []float64{1. / 3, 1. / 3, 3. / 11}},
+	} {
+		rs, e := make([]*ring, len(c.tempo)), make([]float64, len(c.tempo))
+		for i := range rs {
+			rs[i], e[i] = h, 1
+		}
+		for i, x := range tune(rs, c.tempo, e) {
+			if math.Abs(x-c.want[i]) > 1e-6 {
+				return fmt.Errorf("третья связь, обороты вернувшихся: темпы %v, круг %d — %.6f, а рукой — %.6f", c.tempo, i, x, c.want[i])
+			}
+		}
 	}
 	return nil
 }

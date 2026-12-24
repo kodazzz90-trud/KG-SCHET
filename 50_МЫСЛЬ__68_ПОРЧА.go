@@ -281,6 +281,10 @@ var natWounds = []wound{
 	{"новое от лада", "без своих детей", "func newborn(", "\ttake(d.sabit.lead)\n", ""},
 	{"новое от лада", "без дальних", "func newborn(", "take(h.x)", "_ = h"},
 	{"новое от лада", "не доходит до хода", "func (n *Nava) hold(", "newborn(n.kids[i])", "ownNew(n.kids[i])"},
+	{"обороты вернувшихся", "и не вернувшиеся в счёт", "func tune(", "on[j] = 0\n\t\t\t\t\t\tcontinue", "on[j] = 0"},
+	{"обороты вернувшихся", "без замкнувшегося", "func tune(", "sum, total, back := 0.0, k, 1.0", "sum, total, back := 0.0, 0.0, 0.0"},
+	{"обороты вернувшихся", "не делится", "func tune(", "top = back / total", "top = 1"},
+	{"обороты вернувшихся", "рано бросает", "func tune(", "max(1, k/t*slow-.5)", "k"},
 }
 
 // short — сколько актов идёт прогон при 0,1.
