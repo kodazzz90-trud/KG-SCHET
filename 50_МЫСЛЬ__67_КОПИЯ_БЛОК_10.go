@@ -99,7 +99,14 @@ func kin(c *cfg, how string) *kinBook {
 			for j, v := range h.vs {
 				rs[j] = v.s
 				a := v.size * (1 - v.s.had()) * v.s.fade
-				e[j] = a * a * v.s.self0
+				e[j] = weigh21(a * a * v.s.self0) // `109`
+			}
+			if lad("р") || lad("с") { // `109`: другая мера лада
+				h.best = 0
+				for j, x := range ownNumber(rs, e, true) {
+					h.vs[j].num, h.best = x, max(h.best, x)
+				}
+				return
 			}
 			h.best, _, _, _ = accordOf(rs, e)
 			for j, u := range ownShare(rs, e) {

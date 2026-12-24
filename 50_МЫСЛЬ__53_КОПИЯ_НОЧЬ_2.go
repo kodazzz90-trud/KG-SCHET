@@ -183,6 +183,9 @@ func ownShare(rs []*sab, e []float64) []float64 {
 var beat20 = flag.Bool("beat", false, "блок 20, п. 3: число согласия — в оборотах самого быстрого круга; только проба")
 
 func ownNumber(rs []*sab, e []float64, same bool) []float64 {
+	if lad("р") || lad("с") { // `109`, блок 21
+		return number21(rs, e, true)
+	}
 	mid, all := 0.0, 0.0
 	for i, r := range rs {
 		mid += r.tempo / float64(len(rs))

@@ -498,8 +498,8 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 				gaps = append(gaps, s.gap)
 			}
 			ws := forks(k, how, at)
-			const looks = 9
-			names := [looks]string{"число согласия там, где слышны оба", "число согласия, всё вместе", "прибавка за окно, в Разах", "Пр в конце окна, в Разах", "следующие роды, акты · Раз", "близость темпов, в Разах", "число двоих наедине", "то же среди всех, если бы весили поровну", "доля Y среди прочих голосов"}
+			const looks = 10
+			names := [looks]string{9: "сходство структур (блок 21)", 0: "число согласия там, где слышны оба", "число согласия, всё вместе", "прибавка за окно, в Разах", "Пр в конце окна, в Разах", "следующие роды, акты · Раз", "близость темпов, в Разах", "число двоих наедине", "то же среди всех, если бы весили поровну", "доля Y среди прочих голосов"}
 			run := func(sc scene, dx, dy float64) (r [looks]float64, ok bool) {
 				q, b := cfg18(k, how)
 				q.acts = sc.t2 - 1
@@ -538,7 +538,7 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 							rs, one, all, hisX, hisY, at := []*sab{}, []float64{}, 0.0, 0.0, 0.0, 0
 							for _, v := range h.vs {
 								a := v.size * (1 - v.s.had()) * v.s.fade
-								e := a * a * v.s.self0
+								e := weigh21(a * a * v.s.self0)
 								all += e
 								switch v.s.path {
 								case sc.x:
@@ -566,6 +566,14 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 						b.curve()
 						p := ownNumber([]*sab{a, b}, []float64{1, 1}, true)
 						r[6] += p[0]
+						if t := w.act - from; t == 0 || t == window/2 || t == window-1 { // `109`: внутри обоих не меньше двух кругов
+							x, y := struct21(w, a, ""), struct21(w, b, "")
+							if len(x) < 2 || len(y) < 2 {
+								r[9] = math.NaN()
+							} else {
+								r[9] += alike21(x, y) / 3
+							}
+						}
 					}
 					if s := w.find(sc.x); s != nil && w.act == from+window-1 {
 						r[3] = s.face / raz
@@ -636,6 +644,9 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 				}
 				n++
 				for l := range looks {
+					if math.IsNaN(r.known[l]) {
+						continue
+					}
 					known[l], effect[l] = append(known[l], r.known[l]), append(effect[l], r.effect[l])
 				}
 			}
@@ -643,7 +654,7 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 			fmt.Fprintf(out, "Раз %v, «%s», Y — %s: сцен %d из %d взятых, найдено %d; разница мест, где взяты ритмы, — %.2f Раза в среднем, у дальней пары %.2f\n", raz, how, *kin18, n, len(all), found, gapM, append(gaps, 0)[max(0, len(gaps)-1)])
 			for l := range looks {
 				m, sd := mean(known[l])
-				se := sd / math.Sqrt(float64(max(1, n)))
+				se := sd / math.Sqrt(float64(max(1, len(known[l]))))
 				e, _ := mean(effect[l])
 				up, down := 0, 0
 				for _, x := range known[l] {
