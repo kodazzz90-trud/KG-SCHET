@@ -2514,8 +2514,34 @@ func (n *Nava) hold(act int) error {
 	if err := n.circlesCheck(mCirclesPZ, gotP, gaveP, kgotP, kgaveP); err != nil {
 		return err
 	}
+	// Проверка: круги П/З только переносят — П − З всей Навы от них не меняется (A19); след зеркала — Раз от пришедшей волны (8.78).
+	tilt := func() *big.Float {
+		sum := zero()
+		if !n.checking {
+			return sum
+		}
+		F, FK := n.sizes()
+		for k, d := range n.levels {
+			sum.Add(sum, zero().Mul(d.over(), F[k]))
+		}
+		for i, d := range n.kids {
+			sum.Add(sum, zero().Mul(d.over(), FK[i]))
+		}
+		return sum
+	}
+	tilted, marked := tilt(), true
 	pairs, pushed, traced := 0, 0, 0
 	trade := func(d *Difference, got, gave *big.Float) {
+		if mirror(*d) && n.checking {
+			was := zero()
+			if d.sabit.trace != nil {
+				was.Set(d.sabit.trace)
+			}
+			defer func() {
+				off := zero().Sub(zero().Sub(d.sabit.trace, was), zero().Mul(raz, got))
+				marked = marked && off.Abs(off).Cmp(tiny) <= 0
+			}()
+		}
 		net := zero().Sub(got, gave)
 		d.p = zero().Add(d.p, net)
 		if d.sabit != nil {
@@ -2539,6 +2565,13 @@ func (n *Nava) hold(act int) error {
 		// П/З: камень расходится «так же, как Пр» (автор, 8.5), но со своей стороной (8.71): к расширению — П больше,
 		// к сжатию — П меньше; камень теряет ровно отданное из своего шага.
 		trade(&n.levels[k], gotP[k], gaveP[k])
+	}
+	tilted.Sub(tilted, tilt())
+	if err := n.law(tilted.Abs(tilted).Cmp(tiny) <= 0, "акт %d: круги П/З сдвинули П − З всей Навы на %s (A19)", act, tilted.Text('g', 6)); err != nil {
+		return err
+	}
+	if err := n.law(marked, "акт %d: след зеркала — не Раз от пришедшей волны (8.78)", act); err != nil {
+		return err
 	}
 	if mirrors == 0 {
 		n.skipped[mTrace] = true // зеркала ещё нет
@@ -3413,6 +3446,9 @@ func selfCheck() error {
 	if err := accordCheck(); err != nil {
 		return err
 	}
+	if err := ruleCheck(); err != nil {
+		return err
+	}
 	// Обмен внутри пары (8.87): у материи Г и З не тронуты, у зеркала — Пр и П; сумма четырёх та же. Проверка кода.
 	for _, kind := range []string{"материя", "зеркало"} {
 		d := Difference{face: num(0.2), p: num(0.9), sabit: &Sabit{kind: kind}}
@@ -3539,6 +3575,255 @@ func accordCheck() error {
 		return fmt.Errorf("третья связь: 1:2 (%.3f) слышно не сильнее, чем 1:20 (%.3f) и 100:101 (%.3f)", a, b, c)
 	}
 	return nil
+}
+
+// ruleCheck — проверка кода правил, которых не ловила ни самопроверка, ни KG_CHECK (блок 10, п. 4; `50_МЫСЛЬ__68_ПОРЧА.go`): на каждое —
+// пример, посчитанный рукой прямо по словам правила. Не события КГ; величины взяты любые.
+func ruleCheck() error {
+	old := raz // крупный Раз — чтобы пример был виден
+	raz = num(0.05)
+	defer func() { raz = old }()
+	const r = .05
+	var bad error
+	same := func(what string, got *big.Float, want float64) {
+		if x, _ := got.Float64(); bad == nil && math.Abs(x-want) > 1e-12 {
+			bad = fmt.Errorf("правило «%s»: вышло %.12f, а рукой — %.12f", what, x, want)
+		}
+	}
+	is := func(what string, ok bool) {
+		if bad == nil && !ok {
+			bad = fmt.Errorf("правило «%s» нарушено", what)
+		}
+	}
+	lick := func(size, y float64, side int) *Lick { return &Lick{size: num(size), y: num(y), side: side} }
+	sab := func(kind string, base, ground float64, licks ...*Lick) *Sabit {
+		return &Sabit{kind: kind, base: num(base), ground: num(ground), stand: num(ground), own: zero(), got: zero(), out: true, licks: licks}
+	}
+	whole1 := func(s *Sabit) Difference { // сабит с этими различиями, взятого ещё нет
+		return Difference{face: zero().Sub(whole, s.depth()), p: toShare(s.sum()), sabit: s}
+	}
+
+	// Шаги звена, материи и зеркала.
+	a, _ := swing(Difference{face: num(.3)})
+	b, _ := swing(Difference{face: num(.6)})
+	same("шаг звена Г/Пр вверх", a.face, .3+r*.3)
+	same("шаг звена Г/Пр вниз", b.face, .6-r*.4)
+	up, _ := swingPZ(num(.3))
+	down, _ := swingPZ(num(.7))
+	same("шаг звена П/З вверх", up, .3+r*.3)
+	same("шаг звена П/З вниз", down, .7-r*.3)
+	for _, c := range []struct {
+		what    string
+		p, base float64
+		out     bool
+		want    float64
+		nout    bool
+	}{
+		{"материя уходит", .6, .65, true, .6 + r*.4, true},
+		{"материя возвращается", .7, .65, false, .7 - r*.2, false},
+		{"материя: наружный поворот — остаток З меньше ухода от места рождения", .87, .75, true, .87 - r*.37, false},
+		{"материя: наружный поворот — Раз до края", .955, .97, true, .955 - r*.455, false},
+		{"материя: внутренний поворот — до равенства ближе, чем от места рождения", .62, .75, false, .62 + r*.38, true},
+	} {
+		p, out, _, _, _, _ := swingMatter(num(c.p), num(c.base), c.out, false)
+		same(c.what, p, c.want)
+		is(c.what, out == c.nout)
+	}
+	up, _ = swingMirror(num(.2), num(.3))
+	down, _ = swingMirror(num(.35), num(.3))
+	same("зеркало дрожит вверх", up, .2+r*.2)
+	same("зеркало дрожит вниз", down, .35-r*.15)
+	z := sab("зеркало", -.4, -.4)
+	z.imprint(num(-.1))
+	same("след зеркала", z.trace, -r*.1)
+
+	// Различия внутри: первый шаг, рождение, один акт каждого рода.
+	is("сторона рода", kindSide("материя") == 1 && kindSide("зеркало") == -1)
+	same("первый шаг различия к П", newLick(num(.1), num(.2), 1, "материя").y, 1-.8*(1-r))
+	same("первый шаг различия к равенству", newLick(num(.1), num(.2), -1, "материя").y, .2*(1-r))
+	born := Difference{sabit: &Sabit{kind: "зеркало", own: zero(), got: zero()}}
+	if err := born.start(num(-.5), num(-.3)); err != nil {
+		return err
+	}
+	same("первое различие зеркала — у места рождения", born.sabit.licks[0].y, -1+.7*(1-r))
+	same("место рождения помнится", born.sabit.base, -.3)
+	same("место Г — где стоит", born.sabit.ground, -.5)
+	born = Difference{sabit: &Sabit{kind: "пространство", own: zero(), got: zero(), stone: num(.01)}}
+	if err := born.start(num(.2), num(.2)); err != nil {
+		return err
+	}
+	same("первое различие пространства — к чего не хватает", born.sabit.licks[0].y, -1+1.2*(1-r))
+	same("камень пространства копится", born.sabit.stone, .01+r*(-1+1.2*(1-r)-.2)/2)
+	for _, c := range []struct {
+		s              *Sabit
+		old, fresh, at float64
+		side           int
+	}{
+		{sab("материя", .4, .4, lick(.2, .3, 1)), 1 - .7*.875, 1 - (1-.38)*(1-r), .38, 1},
+		{sab("пространство", .4, .4, lick(.2, .3, 1)), 1 - .7*.875, -1 + (1+.38)*(1-r), .38, -1},
+		{sab("зеркало", -.4, -.5, lick(.2, -.45, -1)), -1 + .55*.875, -.4 * (1 - r), -.49, 1},
+	} {
+		d := whole1(c.s)
+		same("место целого: "+c.s.kind, d.over(), c.at)
+		d.face = zero().Add(d.face, num(.1))
+		if err := d.settle(0, "самопроверка"); err != nil {
+			return err
+		}
+		same("прежнее различие уходит: "+c.s.kind, c.s.licks[0].y, c.old)
+		same("новое различие: "+c.s.kind, c.s.licks[1].y, c.fresh)
+		is("сторона нового различия: "+c.s.kind, c.s.licks[1].side == c.side)
+		if c.s.kind == "пространство" {
+			same("камень пространства — от нового различия", c.s.stone, (.7*.4+.2*c.old+.1*c.fresh-c.at)/2)
+		}
+	}
+
+	// Круг материи: доля пути, ритм, обход, голос.
+	ringed := func(sign int, base, ground float64) *Sabit { // части .1, .3, .2 — по порядку мест
+		s := sab("материя", base, ground, lick(.2, .5, 1))
+		s.parts = []*Lick{lick(.1, .1, sign), lick(.3, .3, sign), lick(.2, .4, sign)}
+		for _, l := range s.parts {
+			s.at = append(s.at, zero().Set(l.y))
+		}
+		s.phase = num(.3)
+		return s
+	}
+	s := ringed(1, .3, .4)
+	d := whole1(s)
+	if _, err := swingP(&d, 0, "самопроверка"); err != nil {
+		return err
+	}
+	same("шаг материи несёт Г", s.ground, .4+r*.6)
+	same("шаг материи несёт части круга", s.at[0], .43-.2*(.57/.7))
+	s = ringed(1, .3, .4)
+	s.stand = num(.2)
+	same("ритм — от места Г в свои роды", s.rate(), r*.2)
+	s.at = []*big.Float{num(.1), num(.5), num(.6)}
+	on, hot := s.excess()
+	is("обход — от ближней к равенству, долями по величине", on == 2)
+	same("избыток — у части, где обход", hot, .5)
+	s.on = 2
+	is("часть с избытком", s.hotPart() == 1)
+	d = whole1(s)
+	same("голос материи — часть с избытком весом Г", voice(d), .8*.4+.2*.5+.8*(.5-.4))
+	s = ringed(-1, .3, .4)
+	on, hot = s.excess()
+	is("обход части со стороной к равенству — с другого конца", on == 1)
+	same("избыток с другого конца", hot, .4)
+	s.on = 1
+	is("часть с избытком с другого конца", s.hotPart() == 2)
+
+	// Конец — ближе Раза; сторона различия в роды.
+	is("конец", !ended(Difference{face: num(.2), p: num(1 - 1.5*r), sabit: sab("материя", .4, .4)}) &&
+		ended(Difference{face: num(.2), p: num(1 - .5*r), sabit: sab("материя", .4, .4)}) &&
+		!ended(Difference{face: num(.2), p: num(1.5 * r), sabit: sab("зеркало", -.4, -.4)}) &&
+		ended(Difference{face: num(.2), p: num(.5 * r), sabit: sab("зеркало", -.4, -.4)}))
+	d = Difference{face: num(.2), p: num(.7), sabit: sab("материя", .2, .4)}
+	is("роды материи: сторона — от места в миг родов", d.caught(lick(.1, .3, 1)) == -1)
+	d = Difference{face: num(.2), p: num(.25), sabit: sab("зеркало", -.4, -.5)}
+	is("роды зеркала: сторона — от места рождения", d.caught(lick(.1, -.45, 1)) == -1)
+	n := newNava()
+	birth, err := n.bear(whole1(sab("материя", .15, .4, lick(.1, .5, 1), lick(.05, .6, 1), lick(.05, .45, -1), lick(.1, .2, -1), lick(.03, .1, -1))),
+		0, "самопроверка")
+	if err != nil {
+		return err
+	}
+	is("роды: детей двое", len(birth.kids) == 2)
+	if bad == nil {
+		k := birth.kids[0].sabit
+		same("роды: величина ребёнка", birth.piece[0], .2)
+		same("роды: место ребёнка", k.base, .1025/.2)
+		same("роды: место второго ребёнка", birth.kids[1].sabit.base, .023/.13)
+		is("роды: частей у ребёнка", len(k.parts) == 3)
+		for i, y := range []float64{.45, .5, .6} {
+			same("роды: части — по порядку мест", k.parts[i].y, y)
+		}
+	}
+	was, err := ringed(1, .3, .4).asWas(0, "самопроверка")
+	if err != nil {
+		return err
+	}
+	same("кончившийся: величина прежнего различия", was[0].size, .8*.1/.6)
+	same("кончившийся: место прежнего различия", was[0].y, .4-.2*(.6/.7))
+	is("кончившийся: сторона прежнего различия", was[0].side == 1)
+
+	// Нава из четырёх: пространство; в нём материя (.3) и зеркало (.2); в материи — её ребёнок (.4).
+	n = newNava()
+	n.levels = []Difference{{face: num(.3), p: num(.55), sabit: sab("пространство", .1, .1)}}
+	n.kids = []Difference{{face: num(.2), p: num(.7), sabit: sab("материя", .4, .4)}, {face: num(.25), p: num(.2), sabit: sab("зеркало", -.6, -.6)},
+		{face: num(.15), p: num(.8), sabit: sab("материя", .6, .6)}}
+	n.kidSize, n.kidUp = []*big.Float{num(.3), num(.2), num(.4)}, []int{-1, -1, 0}
+	const all, own = 1.62, 1.4 // всё место пространства: 1 + .3·1.4 + .2; материи: 1 + .4
+	gotC, _, got, gave := n.spread([]*big.Float{zero()}, []*big.Float{zero(), zero(), num(1)})
+	same("круг ребёнка — матери", got[0], r*.4/own)
+	same("круг ребёнка — дальше, пространству", gotC[0], r*.4/own*r*.3/all)
+	same("круг ребёнка — дальше, брату матери", got[1], r*r*.4/own*r*.3/all/.2)
+	same("круг ребёнка — отдано", gave[2], r*(1+r*(1+r)/all)/own)
+	_, _, got, _ = n.spread([]*big.Float{zero()}, []*big.Float{num(1), zero(), zero()})
+	same("круг матери — ребёнку", got[2], r/.4)
+	if err := n.couple(); err != nil {
+		return err
+	}
+	const sum = .1 + .4*.3 - .6*.2 + .6*.3*.4 // П − З каждого его величиной
+	const offC, offA = sum/all - .1, (.4+.6*.4)/own - .4
+	same("Поле — носителю", n.levels[0].face, .3-r*sum)
+	same("Поле — материи, и внутри носителя", n.kids[0].face, .2-r*sum-r*offC)
+	same("Поле — зеркалу, и внутри носителя", n.kids[1].face, .25-r*sum-r*offC)
+	same("Поле — ребёнку, и внутри его матери", n.kids[2].face, .15-r*sum-r*offA)
+
+	// Третья связь: ответ согласным; рисунок и вес круга.
+	n.tuned = 1
+	n.kids[0].sabit.agree, n.kids[0].sabit.lead = .5, .25
+	face, _ := n.kids[0].face.Float64()
+	if err := n.answerAccord(nil); err != nil {
+		return err
+	}
+	same("прибавка согласным — их же ответа", n.kids[0].face, face-r*offC*.5-r*offA*.25)
+	for sign, want := range map[int]ring{
+		1:  {cut: []float64{.1 / .6, .4 / .6, 1}, dev: []float64{-.2, 0, .1}},
+		-1: {cut: []float64{.2 / .6, .5 / .6, 1}, dev: []float64{.1, 0, -.2}},
+	} {
+		x := ringed(sign, .3, .4).rings()
+		for i := range x.cut {
+			is("рисунок круга", math.Abs(x.cut[i]-want.cut[i]) < 1e-12 && math.Abs(x.dev[i]-want.dev[i]) < 1e-12)
+		}
+		same("рисунок круга: отклонение весом частей", num(x.square), (.1*.04+.2*.01)/.6)
+	}
+	tempo := []float64{.01, .0207, .0149}
+	n.kids = nil
+	for i, g := range []float64{.4, .5, .2} {
+		k := ringed(1, .3, g)
+		k.licks[0].size, k.tempo = num(.2+.1*float64(i)), num(tempo[i])
+		n.kids = append(n.kids, Difference{face: num(.2), p: num(.7), sabit: k})
+	}
+	n.kidSize, n.kidUp = []*big.Float{num(.3), num(.4), num(.25)}, []int{-1, 0, 0}
+	e := []float64{1 * .8 * (.6 / .7), .4 * .7 * (.5 / .7), .25 * .6 * (.2 / .3)} // величина в мере матери · вес Г · доля пути
+	for i := range e {
+		e[i] *= e[i] * .01
+	}
+	x := n.kids[0].sabit.rings()
+	want := tune([]*ring{x, x, x}, tempo, e)
+	n.accord()
+	is("третья связь: в примере согласие есть", want[0] > .01 && want[1] > .01 && want[2] > .01)
+	same("третья связь матери со своими детьми", num(n.kids[0].sabit.lead), want[0])
+	same("третья связь ребёнка", num(n.kids[1].sabit.agree), want[1])
+	same("третья связь второго ребёнка", num(n.kids[2].sabit.agree), want[2])
+
+	// Обход идёт своим темпом.
+	n.kids, n.kidSize, n.kidUp = n.kids[:1], n.kidSize[:1], n.kidUp[:1]
+	s = ringed(1, .3, .4)
+	n.kids[0].sabit = s
+	if err := n.orbit(5); err != nil {
+		return err
+	}
+	same("обход за акт", s.phase, .3+r*.4)
+	is("обход: где избыток", s.on == 2)
+	s.phase = num(.99)
+	if err := n.orbit(6); err != nil {
+		return err
+	}
+	same("обход: круг замкнулся — дальше с остатка", s.phase, .01)
+	is("обход: круг замкнулся", len(s.rounds) == 1 && s.on == 1)
+	return bad
 }
 
 // insideCheck — проверка кода внутреннего счёта (лист, Д; 8.126, 8.137): волна туда и обратно ничего не сдвигает; целое каждого рода — место Г

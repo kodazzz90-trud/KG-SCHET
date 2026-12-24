@@ -1,0 +1,291 @@
+// НЕ ЯДРО — проверка ядра (блок 10, п. 4)
+//
+// 50_МЫСЛЬ__68_ПОРЧА.go — портит на копии каждое правило ядра по одному и смотрит, кто поймал. Числа — `50_МЫСЛЬ__66_ОТЧЁТ_ДЕНЬ_2.md`, 10.4.
+//
+//	go run 50_МЫСЛЬ__68_ПОРЧА.go 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go [часть имени]
+//
+// Ядро не трогает: порченый текст пишет во временную папку, собирает и гоняет там.
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"sync"
+)
+
+// wound — порча: в функции fn первое old заменено на new.
+type wound struct{ rule, how, fn, old, new string }
+
+var wounds = []wound{
+	// Звенья Навы.
+	{"новое звено", "вдвое", "func next(", "zero().Mul(raz, prev.face)", "zero().Mul(num(2), zero().Mul(raz, prev.face))"},
+	{"качание звена Г/Пр", "знак", "func swing(d", "d.face = zero().Add(d.face, step)", "d.face = zero().Sub(d.face, step)"},
+	{"качание звена Г/Пр", "вдвое", "func swing(d", "step := zero().Mul(raz, coin)", "step := zero().Mul(num(2), zero().Mul(raz, coin))"},
+	{"качание звена П/З", "чужая сторона", "func swingPZ(", "if p.Cmp(z) < 0 {", "if p.Cmp(z) > 0 {"},
+	{"качание звена П/З", "чужая мера", "func swingPZ(", "zero().Mul(raz, z)", "zero().Mul(raz, p)"},
+	// Ход материи.
+	{"материя уходит", "вдвое", "func swingMatter(", "zero().Mul(raz, zero().Sub(whole, p))", "zero().Mul(num(2), zero().Mul(raz, zero().Sub(whole, p)))"},
+	{"материя уходит", "чужая мера: перевес вместо остатка", "func swingMatter(", "zero().Sub(whole, p)))", "zero().Sub(p, half)))"},
+	{"материя возвращается", "чужая мера: вся П", "func swingMatter(", "zero().Mul(raz, zero().Sub(p, half))", "zero().Mul(raz, p)"},
+	{"материя: поворот наружный", "пропуск", "func swingMatter(", "z.Cmp(raz) < 0 || z.Cmp(zero().Sub(fwd, base)) < 0", "z.Cmp(raz) < 0"},
+	{"материя: поворот внутренний", "пропуск", "func swingMatter(", " ||\n\t\tzero().Sub(back, half).Cmp(zero().Sub(base, back)) < 0", ""},
+	{"материя: части целого в ход", "чужая мера: вниз от половины", "func swingP(", "return zero().Sub(y, zero().Mul(raz, y))", "return zero().Sub(y, zero().Mul(raz, zero().Sub(y, half)))"},
+	{"материя: различия идут с целым", "пропуск", "func swingP(", "l.y = part(l.y)", "l.y = zero().Set(l.y)"},
+	{"материя: части круга идут с Г", "пропуск", "func swingP(", "\n\ts.along()", ""},
+	// Ход зеркала.
+	{"зеркало дрожит", "знак", "func swingMirror(", "p.Cmp(home) < 0", "p.Cmp(home) > 0"},
+	{"зеркало дрожит", "вдвое вверх", "func swingMirror(", "zero().Mul(raz, p)", "zero().Mul(num(2), zero().Mul(raz, p))"},
+	{"зеркало дрожит", "чужая мера вниз: вся П", "func swingMirror(", "zero().Mul(raz, zero().Sub(half, p))", "zero().Mul(raz, p)"},
+	{"место зеркала", "след пропущен", "func home(", "h.Add(h, s.trace)", "_ = h"},
+	{"след зеркала", "вдвое", "func (s *Sabit) imprint(", "zero().Mul(raz, wave)", "zero().Mul(num(2), zero().Mul(raz, wave))"},
+	{"след зеркала", "чужая мера: вся волна", "func (s *Sabit) imprint(", "zero().Mul(raz, wave)", "zero().Set(wave)"},
+	{"след зеркала", "чужая волна: пришедшее без отданного", "func (n *Nava) hold(", "d.sabit.imprint(got)", "d.sabit.imprint(net)"},
+	{"обход", "стоит", "func (n *Nava) orbit(", "s.phase = zero().Add(s.phase, x)", "_ = x"},
+	{"обход", "целый круг не снят", "func (n *Nava) orbit(", "s.phase.Sub(s.phase, whole)", "_ = whole"},
+	{"третья связь", "ответ и кончившемуся", "func (n *Nava) answerAccord(", "x == 0 || ended[i]", "x == 0"},
+	{"шаг зеркала несёт Г", "пропуск меры Г", "func (s *Sabit) carry(", "zero().Quo(dx, s.depth())", "zero().Set(dx)"},
+	// Своё новое, Пр, целое.
+	{"своё новое", "чужая мера: от различённого", "func ownNew(", "zero().Sub(whole, d.differed())", "d.differed()"},
+	{"своё новое", "вдвое", "func ownNew(", "return zero().Mul(raz, zero().Sub", "return zero().Mul(zero().Mul(num(2), raz), zero().Sub"},
+	{"своё новое", "взятое считается различённым", "func ownNew(", "d.differed()", "d.face"},
+	{"Пр без взятого", "пропуск", "func (d Difference) differed(", "return zero().Sub(d.face, d.moved())", "return zero().Set(d.face)"},
+	{"П − З до взятия", "пропуск взятого", "func (d Difference) over(", "return x.Add(x, zero().Abs(d.moved()))", "return x"},
+	{"место целого", "пропуск Г", "func (s *Sabit) sum(", "g.Mul(g, s.ground)", "zero()"},
+	// Различия.
+	{"край различия", "чужая сторона: край материи — полная З", "func toward(", `kind == "материя" && side < 0 || `, ""},
+	{"шаг нового различия", "пропуск", "func newLick(", "zero().Sub(whole, raz)", "zero().Set(whole)"},
+	{"шаг нового различия", "вдвое", "func newLick(", "zero().Sub(whole, raz)", "zero().Sub(whole, zero().Mul(num(2), raz))"},
+	{"сторона рода", "чужая сторона", "func kindSide(", `kind == "зеркало"`, `kind != "зеркало"`},
+	{"прежние различия уходят", "вдвое", "func (d *Difference) settle(", "zero().Quo(zero().Sub(g, x), g)", "zero().Quo(zero().Sub(g, zero().Mul(num(2), x)), g)"},
+	{"прежние различия уходят", "чужая мера: от целого", "func (d *Difference) settle(", "zero().Quo(zero().Sub(g, x), g)", "zero().Sub(whole, x)"},
+	{"сторона нового у пространства", "знак", "func (d *Difference) settle(", "side = -at.Sign()", "side = at.Sign()"},
+	{"сторона нового у материи", "знак", "func (d *Difference) settle(", "side = -s.lean(at).Sign()", "side = s.lean(at).Sign()"},
+	{"сторона нового у зеркала", "чужая мера: от места сейчас", "func (d *Difference) settle(", "at = s.base //", "//"},
+	{"сторона нового у зеркала", "знак", "func (d *Difference) settle(", "at = s.base // без дрожи и без следа\n\t\tside = -s", "at = s.base\n\t\tside = s"},
+	{"камень пространства — от нового", "пропуск", "func (d *Difference) settle(", "s.stone = shift", "_ = shift"},
+	// Начало жизни.
+	{"первое различие зеркала — у места рождения", "чужая мера", "func (d *Difference) start(", "at = born", "_ = born"},
+	{"место рождения", "чужая мера: где стоит Г", "func (d *Difference) start(", "zero().Set(born), zero().Set(x), zero().Set(x)", "zero().Set(x), zero().Set(x), zero().Set(x)"},
+	{"первая сторона пространства", "знак", "func (d *Difference) start(", "side = -x.Sign()", "side = x.Sign()"},
+	{"камень пространства копится", "пропуск", "func (d *Difference) start(", "zero().Add(s.stone, zero().Sub", "zero().Add(zero(), zero().Sub"},
+	// Волна и доля пути.
+	{"волна П/З у пространства", "чужая мера", "func (s *Sabit) wavePZ(", "dx.Quo(dx, all)", "_ = dx"},
+	{"волна П/З у материи", "части круга стоят", "func (s *Sabit) wavePZ(", "\n\t\ts.along()", ""},
+	{"доля пути", "чужая мера вниз", "func (s *Sabit) left(", "return zero().Quo(s.ground, s.base)", "return zero().Quo(zero().Sub(whole, s.ground), zero().Sub(whole, s.base))"},
+	{"доля пути", "вверх — пропуск", "func (s *Sabit) left(", "return zero().Quo(zero().Sub(whole, s.ground), zero().Sub(whole, s.base))", "return zero().Set(whole)"},
+	// Взятое в паре.
+	{"взятое", "вдвое", "func carried(", "zero().Mul(off, own)", "zero().Mul(num(2), zero().Mul(off, own))"},
+	{"взятое", "квадрат перевеса", "func carried(", "zero().Mul(off, own)", "zero().Mul(off, zero().Mul(off, own))"},
+	{"взятое у зеркала", "чужая модальность: Пр вместо Г", "func exchange(", "own = zero().Sub(whole, d.face)", "own = zero().Set(d.face)"},
+	{"взятое у материи", "Пр вместе со взятым", "func exchange(", "own := zero().Sub(d.face, had)", "own := zero().Set(d.face)"},
+	// Круги.
+	{"круг: мера — всё место", "чужая мера: остаток", "func (n *Nava) spread(", "return zero().Add(whole, S[b])", "return zero().Set(whole)"},
+	{"круг вверх", "вдвое", "func (n *Nava) spread(", "out[i].Mul(out[i], raz)", "out[i].Mul(out[i], zero().Mul(num(2), raz))"},
+	{"круг вниз", "вдвое", "func (n *Nava) spread(", "in[i] = zero().Mul(stone, raz)", "in[i] = zero().Mul(stone, zero().Mul(num(2), raz))"},
+	{"круг между братьями", "пропуск", "func (n *Nava) spread(", "if count[b] > 1 {\n\t\t\t\tin[i]", "if count[b] > 1<<30 {\n\t\t\t\tin[i]"},
+	{"круг между братьями", "пропуск с обеих сторон", "func (n *Nava) spread(", "b := brood(i); count[b] > 1", "b := brood(i); count[b] > 1<<30"},
+	{"круг вниз: место матери", "чужой камень", "func (n *Nava) spread(", "stone = kstep[b]", "stone = kstep[i]"},
+	{"круг между звеньями", "вдвое", "func (n *Nava) spread(", "t.Mul(t, raz)", "t.Mul(t, zero().Mul(num(2), raz))"},
+	{"место вложенных", "без вложенных в них", "func (n *Nava) places(", "place[i] = zero().Add(whole, S[i])", "place[i] = zero().Set(whole)"},
+	{"отданное", "знак", "func pay(", "d.face = zero().Sub(d.face, gave)", "d.face = zero().Add(d.face, gave)"},
+	{"обе оси по кругу", "П/З: отданное не снято", "func (n *Nava) hold(", "net := zero().Sub(got, gave)", "net := zero().Set(got)"},
+	{"обе оси по кругу", "П/З: чужой камень", "func (n *Nava) hold(", "n.spread(stepP, kstepP)", "n.spread(step, kstep)"},
+	// Поле.
+	{"Поле Навы", "вдвое", "func (n *Nava) couple(", "a := zero().Mul(raz, absS)", "a := zero().Mul(num(2), zero().Mul(raz, absS))"},
+	{"Поле Навы", "знак", "func (n *Nava) couple(", "sign := S.Sign()", "sign := -S.Sign()"},
+	{"Поле Навы", "вложенные не слышны", "func (n *Nava) couple(", "S.Add(S, v)", "_ = v"},
+	{"Поле Навы", "вложенные без своей величины", "func (n *Nava) couple(", "v.Mul(v, FK[i])", "_ = FK\n\t\tv.Mul(v, F[c])"},
+	{"Поле Навы", "до вложенных не доходит", "func (n *Nava) couple(", "apply(&n.kids[i])", "reached++; sabits++; offHalf++; _ = i"},
+	{"Поле внутри матери", "вдвое", "func (n *Nava) fieldInside(", "a := zero().Mul(raz, off[b])", "a := zero().Mul(num(2), zero().Mul(raz, off[b]))"},
+	{"Поле внутри матери", "знак", "func (n *Nava) fieldInside(", "a := zero().Mul(raz, off[b])", "a := zero().Neg(zero().Mul(raz, off[b]))"},
+	{"Поле внутри матери", "целое без её всего места", "func (n *Nava) away(", "zero().Quo(all[i], zero().Add(whole, S[i]))", "zero().Set(all[i])"},
+	{"Поле внутри матери", "место матери не вычтено", "func (n *Nava) away(", "off[i].Sub(off[i], voice(own))", "_ = own"},
+	{"Поле внутри матери", "вложенные без своей величины", "func (n *Nava) away(", "zero().Mul(all[i], n.kidSize[i])", "all[i]"},
+	{"голос круга", "пропуск", "func voice(", "s.on == 0", "s.on >= 0"},
+	{"голос круга", "знак", "func voice(", "y := zero().Sub(s.partNow(s.hotPart()), s.ground)", "y := zero().Sub(s.ground, s.partNow(s.hotPart()))"},
+	{"голос круга", "без веса Г", "func voice(", "y.Mul(y, s.depth())", "y"},
+	{"часть с избытком", "чужая сторона обхода", "func (s *Sabit) hotPart(", "s.parts[0].side < 0", "s.parts[0].side > 0"},
+	// Третья связь.
+	{"третья связь", "знак", "func (n *Nava) answerAccord(", "d.face = zero().Sub(d.face, a)\n\t\td.sabit.initLink()\n\t\td.sabit.tied.Sub(d.sabit.tied, a)", "d.face = zero().Add(d.face, a)\n\t\td.sabit.initLink()\n\t\td.sabit.tied.Add(d.sabit.tied, a)"},
+	{"третья связь", "вдвое", "func (n *Nava) answerAccord(", "a := zero().Mul(raz, off)", "a := zero().Mul(num(2), zero().Mul(raz, off))"},
+	{"третья связь", "чужой ответ: своих детей вместо матери", "func (n *Nava) answerAccord(", "give(i, n.off[b], s.agree, false)", "o := n.off[i]; if o == nil { o = n.off[b] }; give(i, o, s.agree, false)"},
+	{"третья связь: матери", "чужой ответ", "func (n *Nava) answerAccord(", "give(i, n.off[i], s.lead, true)", "give(i, n.off[b], s.lead, true)"},
+	{"третья связь: матери", "пропуск", "func (n *Nava) accord(", "n.kids[b].sabit.lead = best[0]", "_ = b"},
+	{"третья связь: вес круга", "без величины", "func (n *Nava) accord(", "join(n.kids[i].sabit, n.kidSize[i])", "join(n.kids[i].sabit, whole)"},
+	{"третья связь: вес круга", "без доли пути", "func (n *Nava) accord(", "s.left()", "whole"},
+	{"третья связь: вес круга", "без веса Г", "func (n *Nava) accord(", "zero().Mul(size, s.depth())", "zero().Set(size)"},
+	{"третья связь: рисунок", "места не от места рождения", "func (s *Sabit) rings(", "zero().Sub(l.y, s.base)", "zero().Set(l.y)"},
+	{"третья связь: рисунок", "чужая сторона обхода", "func (s *Sabit) rings(", "s.parts[0].side < 0", "s.parts[0].side > 0"},
+	{"третья связь: рисунок", "части без величин", "func (s *Sabit) rings(", "r.square += w * y * y", "_ = w\n\t\tr.square += y * y"},
+	{"третья связь: число", "без знака у двоих", "func tune(", "if sum <= 0 {", "if sum == 0 {"},
+	{"третья связь: число", "даль не ослабляет", "func tune(", "v := sum / (all - e[i]) * top", "v := sum / (all - e[i])"},
+	// Обход.
+	{"ритм", "чужая мера: Г сейчас", "func (s *Sabit) rate(", "s.stand", "s.ground"},
+	{"ритм", "чужая мера: место рождения", "func (s *Sabit) rate(", "s.stand", "s.base"},
+	{"ритм", "вдвое", "func (s *Sabit) rate(", "zero().Mul(raz, s.stand)", "zero().Mul(num(2), zero().Mul(raz, s.stand))"},
+	{"обход", "чужая сторона", "func (s *Sabit) excess(", "s.parts[0].side < 0", "s.parts[0].side > 0"},
+	{"обход", "части поровну, без величин", "func (s *Sabit) excess(", "left.Sub(left, s.parts[j].size)", "left.Sub(left, zero().Quo(all, num(float64(k))))"},
+	// Порог, конец, роды.
+	{"порог", "пропуск равенства", "func past(", ">= 0", "> 0"},
+	{"порог", "чужая мера: Пр вместе со взятым против половины", "func past(", "d.face.Cmp(d.tension().center) >= 0", "d.face.Cmp(half) >= 0"},
+	{"конец", "вдвое", "func ended(", "return zz.Cmp(raz) < 0", "return zz.Cmp(zero().Mul(num(2), raz)) < 0"},
+	{"роды: сторона по месту в миг родов", "пропуск", "func (n *Nava) bear(", "caught[i] = d.caught(l)", "caught[i] = l.side"},
+	{"роды: сторона у материи", "чужая мера: от места рождения", "func (d Difference) caught(", "l.y.Cmp(d.over())", "l.y.Cmp(d.sabit.base)"},
+	{"роды: сторона у зеркала", "чужая мера: от места сейчас", "func (d Difference) caught(", "l.y.Cmp(s.base)", "l.y.Cmp(d.over())"},
+	{"роды: место ребёнка", "без величин частей", "func (n *Nava) bear(", "y := zero().Quo(sum, size)", "y := zero().Set(parts[len(parts)/2].y)"},
+	{"роды: части ребёнка", "порядок обратный", "func (n *Nava) bear(", "parts[a].y.Cmp(parts[b].y) < 0", "parts[a].y.Cmp(parts[b].y) > 0"},
+	{"роды: величина ребёнка", "чужая мера", "func (n *Nava) deliver(", "zero().Quo(b.piece[j], b.rest)", "zero().Set(b.piece[j])"},
+	{"роды: прежние дети в новой мере", "пропуск", "func (n *Nava) deliver(", "n.kidSize[j] = zero().Quo(n.kidSize[j], b.rest)", "_ = j"},
+	{"роды: остаток матери", "пропуск", "func (n *Nava) deliver(", "n.kidSize[i] = zero().Mul(n.kidSize[i], b.rest)", "_ = i"},
+	{"роды: остаток носителя", "пропуск", "func (n *Nava) deliver(", "d.scale = scale", "_ = scale"},
+	{"роды: чей ребёнок", "чужая мать: пространство", "func (n *Nava) deliver(", "n.kidUp = append(n.kidUp, i)", "n.kidUp = append(n.kidUp, -1)"},
+	// Кончившийся.
+	{"кончившийся: прежние различия", "места не едут с Г", "func (s *Sabit) asWas(", "y.Add(y.Mul(y, left), s.ground)", "zero().Add(l.y, zero().Sub(y, y))"},
+	{"кончившийся: прежние различия", "без Г", "func (s *Sabit) asWas(", "size := zero().Mul(s.depth(), l.size)", "size := zero().Set(l.size)"},
+	{"кончившийся: прежние различия", "чужая сторона", "func (s *Sabit) asWas(", "side: l.side", "side: -l.side"},
+	{"кончившийся: его новые различия", "пропуск", "func (n *Nava) absorb(", "append(home, z.licks...)", "append(home[:0:0], home...)"},
+	{"кончившийся: величина", "чужая мера", "func (n *Nava) absorb(", "zero().Mul(l.size, part)", "zero().Mul(l.size, size)"},
+	{"кончившийся: мать в новой мере", "пропуск", "func (n *Nava) absorb(", "n.kidSize[u] = zero().Mul(n.kidSize[u], w)", "_ = w"},
+	{"кончившийся: другие дети в новой мере", "пропуск", "func (n *Nava) absorb(", "n.kidSize[j] = shrink(n.kidSize[j])", "_ = j"},
+	{"кончившийся: его дети в мере матери", "пропуск", "func (n *Nava) absorb(", "u, zero().Mul(n.kidSize[j], part)", "u, zero().Set(n.kidSize[j])"},
+}
+
+var birthAct = regexp.MustCompile(`первые — на акте (\d+)`)
+
+type result struct {
+	w     wound
+	who   string
+	first string
+	same  bool
+}
+
+func run(bin string, env ...string) (string, int) {
+	cmd := exec.Command("timeout", append([]string{"60"}, bin)...)
+	cmd.Env = append(os.Environ(), env...)
+	out, err := cmd.CombinedOutput()
+	code := 0
+	if err != nil {
+		code = 1
+		if e, ok := err.(*exec.ExitError); ok {
+			code = e.ExitCode()
+		}
+	}
+	return string(out), code
+}
+
+// lives — три прогона с KG_CHECK=1: 0,1 до своей остановки (с концами), 0,034 до 6-го этажа, 0,01 до 3-го.
+func lives(bin string) (text [3]string, bad string) {
+	for i, e := range [][]string{{"KG_RAZ=0.1", "KG_TICKS=40"}, {"KG_RAZ=0.034", "KG_FLOORS=6", "KG_TICKS=200"}, {"KG_RAZ=0.01", "KG_FLOORS=3", "KG_TICKS=600"}} {
+		t, code := run(bin, append(e, "KG_CHECK=1")...)
+		text[i] = t
+		if code != 0 && bad == "" {
+			bad = t[strings.LastIndex(strings.TrimSpace(t), "\n")+1:]
+		}
+	}
+	return
+}
+
+func acts(text [3]string) string {
+	t := ""
+	for _, x := range text {
+		for _, m := range birthAct.FindAllStringSubmatch(x, -1) {
+			t += m[1] + " "
+		}
+		t += "| "
+	}
+	return t
+}
+
+func main() {
+	src, err := os.ReadFile(os.Args[1])
+	if err != nil {
+		panic(err)
+	}
+	dir, _ := os.MkdirTemp("", "kg")
+	defer os.RemoveAll(dir)
+	build := func(name, text string) (string, error) {
+		f, bin := filepath.Join(dir, name+".go"), filepath.Join(dir, name)
+		os.WriteFile(f, []byte(text), 0o644)
+		out, err := exec.Command("go", "build", "-gcflags=-e", "-o", bin, f).CombinedOutput()
+		if err != nil {
+			return "", fmt.Errorf("%s", out)
+		}
+		return bin, nil
+	}
+	bin, err := build("core", string(src))
+	if err != nil {
+		panic(err)
+	}
+	clean, bad := lives(bin)
+	if bad != "" {
+		panic(bad)
+	}
+	want := acts(clean)
+	fmt.Println("нетронутое ядро, первые роды:", want)
+	var todo []wound
+	for _, w := range wounds {
+		if len(os.Args) < 3 || strings.Contains(w.rule+": "+w.how, os.Args[2]) {
+			todo = append(todo, w)
+		}
+	}
+	res := make([]result, len(todo))
+	var wg sync.WaitGroup
+	lim := make(chan bool, 4)
+	for i, w := range todo {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			lim <- true
+			defer func() { <-lim }()
+			r := result{w: w}
+			defer func() { res[i] = r }()
+			text := string(src)
+			at := strings.Index(text, "\n"+w.fn)
+			if at < 0 {
+				r.who = "НЕТ ФУНКЦИИ"
+				return
+			}
+			end := at + strings.Index(text[at+1:], "\n}\n") + 3
+			if strings.Index(text[at+1:], "\n") < strings.Index(text[at+1:], "{\n") || strings.HasSuffix(text[at+1:at+1+strings.Index(text[at+1:], "\n")], "}") {
+				end = at + 2 + strings.Index(text[at+1:], "\n")
+			}
+			if !strings.Contains(text[at:end], w.old) {
+				r.who = "НЕТ МЕСТА"
+				return
+			}
+			b, err := build(fmt.Sprintf("m%d", i), text[:at]+strings.Replace(text[at:end], w.old, w.new, 1)+text[end:])
+			if err != nil {
+				r.who = "НЕ СОБРАЛОСЬ: " + strings.TrimSpace(err.Error())
+				return
+			}
+			if t, code := run(b, "KG_RAZ=0.1", "KG_TICKS=1"); code != 0 && strings.Contains(t, "самопроверка") {
+				r.who = "самопроверка"
+				r.first = strings.TrimSpace(t)
+				return
+			}
+			got, bad := lives(b)
+			r.first, r.same = acts(got), got == clean
+			switch {
+			case bad != "":
+				r.who, r.first = "KG_CHECK", bad
+			case r.first != want:
+				r.who = "только первые роды"
+			case r.same:
+				r.who = "НИКТО, вывод тот же"
+			default:
+				r.who = "НИКТО"
+			}
+		}()
+	}
+	wg.Wait()
+	sum := map[string]int{}
+	for _, r := range res {
+		sum[strings.SplitN(r.who, ":", 2)[0]]++
+		fmt.Printf("%s — %s: %s; %.170s\n", r.w.rule, r.w.how, r.who, r.first)
+	}
+	fmt.Println(len(res), sum)
+}
