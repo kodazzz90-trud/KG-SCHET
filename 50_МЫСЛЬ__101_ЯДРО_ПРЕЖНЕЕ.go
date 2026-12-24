@@ -1,12 +1,7 @@
-// НЕ ЯДРО — файл-замена (блок 10, п. 5): то же ядро, только быстрее, и может сохранить себя и продолжить. В ядро — после слова автора.
+// ПРЕЖНЕЕ ЯДРО, ЗАМОРОЖЕНО. Правила — до шага 8.160 журнала (`29`) включительно; новых сюда не вписывать.
 //
-//	go build -o ядро 50_МЫСЛЬ__69_ЯДРО_БЫСТРОЕ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go
-//	KG_SAVE=файл — записать состояние в конце прогона и каждые десять минут; KG_LOAD=файл — продолжить с него; KG_TIME=1 — секунды по актам.
-//	Память: у 3 ГБ прибирает чаще; прогон один и памяти много — GOMEMLIMIT=10GiB. Предел мягкий: живому нужно больше — возьмёт больше.
-//
-// Правила не тронуты; места, где код другой, помечены «быстрее». Вывод обязан совпадать с ядром до последнего знака.
-//
-// 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go — ядро с нуля, по шагам, вместе с автором.
+// 50_МЫСЛЬ__101_ЯДРО_ПРЕЖНЕЕ.go — до вечера 24.12.2026 — `50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go`: ядро с нуля, по шагам, вместе с автором. Главное теперь —
+// быстрое, под тем же именем `50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go` (блок 17, п. 3, автор: да). Это — короче и проще читать; считает то же до знака.
 //
 // Слой ЯВЬ. Пояснения к шагам: `50_МЫСЛЬ__17_ШАГИ_1_3.md`, `50_МЫСЛЬ__18_ШАГ_4.md`,
 // `50_МЫСЛЬ__19_ШАГ_5.md`, `50_МЫСЛЬ__20_РАЗ.md`, `50_МЫСЛЬ__21_ДВА_ВАРИАНТА.md`,
@@ -47,6 +42,8 @@
 //	       Ритм круга — Раз · место Г материи при рождении или в последние свои роды: меняют его только свои роды, между ними он держится (8.157).
 //	Третья связь — ритмы (8.153–8.154): круги внутри одной матери; один замкнулся — вернулись те, кто сам прошёл целые обороты, и не столько же; Поле отвечает согласным
 //	       сильнее, каждому — его числом, и матери тоже, если её круг среди согласных. Форма меры — [Г].
+//	Масса (8.160): чужая волна, по обеим осям, входит в материю на долю 1 − (Г − Пр); не вошедшее остаётся у отдавшего, внутрь идёт только вошедшее.
+//	       Зеркало и пространство принимают волну целиком.
 //	Круг снизу (8.149): приход от ребёнка мерится всем местом матери — ею самой и всем, что в ней, — а не её остатком.
 //	Вложенные — у каждого сабита свои (`29` 8.130): родив, все три рода живут, как до родов (8.132), и рожают снова; дети с матерью не едут.
 //
@@ -67,7 +64,7 @@
 // Важно (строго по КГ, CLAUDE.md): в шагах 1–6 ВСЁ вписано устройством кода.
 // Ни одна проверка ниже — не находка ядра, а проверка того, что код говорит то же, что текст.
 //
-// Запуск: go run 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go
+// Запуск: go run 50_МЫСЛЬ__101_ЯДРО_ПРЕЖНЕЕ.go
 package main
 
 import (
@@ -75,10 +72,8 @@ import (
 	"math"
 	"math/big"
 	"os"
-	"runtime/debug"
 	"sort"
 	"strconv"
-	"time"
 )
 
 // ───────────────────────────── Запись чисел ─────────────────────────────
@@ -831,14 +826,13 @@ func (n *Nava) within(d Difference, act int, who string) error {
 		sum.Add(sum, l.size)
 	}
 	ok, _ := near(d.differed(), sum)
-	if err := n.law(ok, "акт %d, %s: различия вместе %s, а Пр без взятого %s (8.107, 8.124)", act, who, late{sum, 12}, late{d.differed(), 12}); err != nil { // быстрее: слова — только при ошибке
+	if err := n.law(ok, "акт %d, %s: различия вместе %s, а Пр без взятого %s (8.107, 8.124)", act, who, sum.Text('g', 12), d.differed().Text('g', 12)); err != nil {
 		return err
 	}
 	x := d.over()
-	place := s.sum()
-	gap := zero().Sub(x, place)
+	gap := zero().Sub(x, s.sum())
 	if err := n.law(gap.Abs(gap).Cmp(tiny) <= 0, "акт %d, %s: П − З %s, а место Г весом Г и доли дают %s (8.128, 8.137)", act, who,
-		late{x, 12}, late{place, 12}); err != nil { // быстрее
+		x.Text('g', 12), s.sum().Text('g', 12)); err != nil {
 		return err
 	}
 	if s.kind != "пространство" {
@@ -1397,6 +1391,8 @@ func past(d Difference) bool { return d.face.Cmp(d.tension().center) >= 0 }
 // Вложенные у каждого сабита свои, правила те же этажом ниже (`29` 8.130, автор): волна, пришедшая к месту сабита снаружи, делится между ним и
 // его детьми по величине (8.75) — в своей мере у всех, кто внутри, она одна; свой камень матери — детям через границу, Раз (8.18), одним кругом
 // на всех (8.22); волна из ребёнка — матери Раз, братьям через неё Раз·Раз, дальше вверх по матерям и по цепи — ещё по границе.
+//
+// Материя принимает только свою долю пришедшего, и внутрь, к её детям, идёт только вошедшее (`29` 8.160, автор; yield).
 //
 // Круг снизу мерится всем местом матери — ею самой и всем, что в ней, — а не её остатком (`29` 8.149, автор): доходит Раз · камень · вес ребёнка /
 // (1 + вес всего, что в ней), и дальше, братьям и вверх, идёт уже это; отдаёт ребёнок ровно столько, сколько дошло. То же у носителя и по П/З.
@@ -2585,7 +2581,7 @@ func (n *Nava) live(act int) error {
 		if paired(k) {
 			ok, _ := near(k.face, k.sabit.ledger())
 			if e := n.law(ok, "акт %d: Пр потомка %d (%s) = %s, а записи дают %s (A19)", act, i, k.sabit.kind,
-				late{k.face, 12}, late{k.sabit.ledger(), 12}); e != nil { // быстрее
+				k.face.Text('g', 12), k.sabit.ledger().Text('g', 12)); e != nil {
 				return e
 			}
 		}
@@ -2775,8 +2771,7 @@ func (n *Nava) hold(act int) error {
 	}
 	tilted, marked := tilt(), true
 	pairs, pushed, traced := 0, 0, 0
-	trade := func(d *Difference, got, gave *big.Float) (pairs, pushed, traced int, marked bool) { // быстрее: счёт — свой у каждого
-		marked = true
+	trade := func(d *Difference, got, gave *big.Float) {
 		if mirror(*d) && n.checking {
 			was := zero()
 			if d.sabit.trace != nil {
@@ -2796,35 +2791,20 @@ func (n *Nava) hold(act int) error {
 			traced++
 		}
 		if !paired(*d) {
-			return pairs, pushed, traced, marked
+			return
 		}
 		pairs++
 		if exchange(d) {
 			pushed++
 		}
-		return
 	}
-	type count struct {
-		pairs, pushed, traced int
-		marked                bool
-	}
-	add := func(c count) {
-		pairs, pushed, traced, marked = pairs+c.pairs, pushed+c.pushed, traced+c.traced, marked && c.marked
-	}
-	counts := make([]count, nk)
-	together(nk, func(i int) {
-		c := &counts[i]
-		c.pairs, c.pushed, c.traced, c.marked = trade(&n.kids[i], kgotP[i], kgaveP[i])
-	})
-	for _, c := range counts {
-		add(c)
+	for i := range n.kids {
+		trade(&n.kids[i], kgotP[i], kgaveP[i])
 	}
 	for k := range n.levels {
 		// П/З: камень расходится «так же, как Пр» (автор, 8.5), но со своей стороной (8.71): к расширению — П больше,
 		// к сжатию — П меньше; камень теряет ровно отданное из своего шага.
-		var c count
-		c.pairs, c.pushed, c.traced, c.marked = trade(&n.levels[k], gotP[k], gaveP[k])
-		add(c)
+		trade(&n.levels[k], gotP[k], gaveP[k])
 	}
 	tilted.Sub(tilted, tilt())
 	if err := n.law(tilted.Abs(tilted).Cmp(tiny) <= 0, "акт %d: круги П/З сдвинули П − З всей Навы на %s (A19)", act, tilted.Text('g', 6)); err != nil {
@@ -2872,16 +2852,12 @@ func (n *Nava) hold(act int) error {
 			n.worstPaid = gap
 		}
 		return n.law(ok, "акт %d, %s: списано %s, к остальным пришло %s — «сколько убыло, столько прибыло» (8.22, 8.104)",
-			act, who, late{gone, 12}, late{came, 12}) // быстрее
+			act, who, gone.Text('g', 12), came.Text('g', 12))
 	}
 	reached := make([]*big.Float, nk)
 	if n.checking {
-		b, heard := n.brood(), make([]bool, nk) // быстрее: волны вложенных — рядом, и считается только то, что не точный ноль
-		together(nk, func(i int) { reached[i], heard[i] = n.alone(i, kstep[i], F, FK, b) })
-		for i := range heard {
-			if kstep[i].Sign() != 0 {
-				n.feel(iCircles, heard[i])
-			}
+		for i := range n.kids {
+			reached[i] = n.reach(i, kstep[i], F, FK)
 		}
 	}
 	var gone []int // вложенные, кончившиеся в этом акте
@@ -3000,13 +2976,9 @@ func (n *Nava) hold(act int) error {
 		return nil
 	} else {
 		fed := 0 // у скольких в этом акте есть своя часть
-		var eachIn func(d *Difference, own, was, wasP *big.Float, who string, fed *int) error
 		each := func(d *Difference, own, was, wasP *big.Float, who string) error {
-			return eachIn(d, own, was, wasP, who, &fed)
-		}
-		eachIn = func(d *Difference, own, was, wasP *big.Float, who string, fed *int) error {
 			if own.Sign() > 0 {
-				*fed++
+				fed++
 				d.sabit.fed++
 				d.sabit.own.Add(d.sabit.own, own)
 				d.face = zero().Add(d.face, own)
@@ -3038,20 +3010,9 @@ func (n *Nava) hold(act int) error {
 		if a, b := n.levels[last], n.levels[max(last-1, 0)]; last > 0 && a.face.Cmp(b.face) == 0 && a.p.Cmp(b.p) == 0 {
 			return fmt.Errorf("уровень %d совпал с уровнем %d — равенство различия с собой (A01)", last, last-1)
 		}
-		// быстрее: каждый — на своём двойнике, рядом с другими; на место встают по порядку, до первой остановки — как и было.
-		twins, stops, news := make([]Difference, nk), make([]error, nk), make([]int, nk)
-		together(nk, func(i int) {
-			twins[i] = twin(n.kids[i])
-			stops[i] = eachIn(&twins[i], kstep[i], kwas[i], kwasP[i], n.name(i), &news[i])
-		})
 		for i := range nk {
-			s := n.kids[i].sabit
-			*s = *twins[i].sabit
-			n.kids[i] = twins[i]
-			n.kids[i].sabit = s
-			fed += news[i]
-			if stops[i] != nil {
-				return stops[i]
+			if err := each(&n.kids[i], kstep[i], kwas[i], kwasP[i], n.name(i)); err != nil {
+				return err
 			}
 		}
 		n.mark(mNew, true, "")
@@ -3290,9 +3251,22 @@ func (n *Nava) deliver(i, act int) error {
 	}
 	// Замер (8.139): двигают ли роды целое этого места. В мере места: до взятия и после.
 	mean := func() [2]*big.Float {
-		all, took, S := n.within1(i) // быстрее: только он сам и все, кто в нём; прежде считалась вся Нава на каждые роды
-		w := zero().Add(whole, S)
-		return [2]*big.Float{zero().Quo(zero().Add(all, took), w), zero().Quo(all, w)}
+		_, all, S := n.away()
+		took := make([]*big.Float, len(n.kids)) // взятое i и всех, кто в нём, в его мере
+		for j := len(n.kids) - 1; j >= i; j-- {
+			if took[j] == nil {
+				took[j] = zero()
+			}
+			took[j].Add(took[j], zero().Abs(n.kids[j].moved()))
+			if u := n.kidUp[j]; u >= i {
+				if took[u] == nil {
+					took[u] = zero()
+				}
+				took[u].Add(took[u], zero().Mul(took[j], n.kidSize[j]))
+			}
+		}
+		w := zero().Add(whole, S[i])
+		return [2]*big.Float{zero().Quo(zero().Add(all[i], took[i]), w), zero().Quo(all[i], w)}
 	}
 	var before [2]*big.Float
 	if i >= 0 {
@@ -4250,44 +4224,7 @@ func main() {
 	start := zero().Set(n.levels[0].face)
 	lived := ticks
 	var stop error
-	// Сохранить и продолжить (блок 10, п. 5): правил не касается.
-	if os.Getenv("GOGC") == "" {
-		debug.SetGCPercent(400) // быстрее: память прибирается реже
-	}
-	if os.Getenv("GOMEMLIMIT") == "" {
-		debug.SetMemoryLimit(3 << 30) // …но у трёх гигабайт — чаще: без предела четыре прогона рядом съели всю машину и были убиты
-	}
-	begin, file := 0, os.Getenv("KG_SAVE")
-	if v := os.Getenv("KG_LOAD"); v != "" {
-		s, err := raise(v)
-		if err != nil {
-			fmt.Println("не поднялось:", err)
-			os.Exit(1)
-		}
-		if s.raz.Cmp(raz) != 0 {
-			fmt.Printf("состояние записано при другом Разе (%s) — не продолжаю\n", s.raz.Text('g', 6))
-			os.Exit(1)
-		}
-		begin, start, s.nava.checking = s.act, s.start, n.checking
-		n = s.nava
-	}
-	kept := time.Now()
-	put := func(act int) {
-		if file == "" {
-			return
-		}
-		if err := keep(file, &saved{act, raz, start, n}); err != nil {
-			fmt.Println("не записалось:", err)
-			os.Exit(1)
-		}
-		kept = time.Now()
-	}
-	watch := clock{os.Getenv("KG_TIME") != "", time.Now()}
-	for i := begin; i < ticks; i++ {
-		watch.tick(i, len(n.kids))
-		if time.Since(kept) > 10*time.Minute {
-			put(i)
-		}
+	for i := 0; i < ticks; i++ {
 		if err := n.live(i + 1); err != nil {
 			if _, ok := err.(errNext); ok {
 				stop, lived = err, i+1
@@ -4300,9 +4237,6 @@ func main() {
 			stop, lived = fmt.Errorf("акт %d: дошли до этажа %d (%s) — конец прогона по KG_FLOORS, не правило ядра", i+1, deep, floorName(deep)), i+1
 			break
 		}
-	}
-	if stop == nil {
-		put(ticks)
 	}
 	fmt.Printf("Шаг 3. Удержание: %d актов; связность цела на всех уровнях.\n", lived)
 

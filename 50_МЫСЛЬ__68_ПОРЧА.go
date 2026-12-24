@@ -2,8 +2,9 @@
 //
 // 50_МЫСЛЬ__68_ПОРЧА.go — портит на копии каждое правило ядра по одному и смотрит, кто поймал. Числа — `50_МЫСЛЬ__66_ОТЧЁТ_ДЕНЬ_2.md`, 10.4.
 //
-//	go run 50_МЫСЛЬ__68_ПОРЧА.go 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go [часть имени]
-//	для быстрой замены (сперва собрать: go build -o порча 50_МЫСЛЬ__68_ПОРЧА.go): порча 50_МЫСЛЬ__69_ЯДРО_БЫСТРОЕ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go
+//	go build -o порча 50_МЫСЛЬ__68_ПОРЧА.go
+//	порча 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go [часть имени]
+//	порча 50_МЫСЛЬ__101_ЯДРО_ПРЕЖНЕЕ.go [часть имени]
 //
 // Ядро не трогает: порченый текст пишет во временную папку, собирает и гоняет там.
 package main
@@ -190,7 +191,6 @@ var firmWounds = []wound{
 	{"держит: след", "пропуск", "func (d Difference) keep(", "return zero().Neg(d.over())", "return raz"},
 	{"держит: след", "мера — после волны", "func (n *Nava) hold(", "d.sabit.imprintBy(got, part)", "d.sabit.imprintBy(got, d.keep())"},
 	{"держит: след", "по-старому", "func (n *Nava) hold(", "d.sabit.imprintBy(got, part)", "d.sabit.imprint(got)"},
-	{"держит: стороны следа", "место — сумма сторон", "func (s *Sabit) imprintBy(", "s.trace.Sub(s.traceUp, s.traceDown)", "s.trace.Add(s.traceUp, s.traceDown)"},
 	{"держит: круги", "не вызвано", "func (n *Nava) spread(", "n.yield(got, gave, kgot, kgave, step, kstep, place, S)", "_ = place"},
 	{"держит: круги", "внутрь снаружи — всё", "func (n *Nava) spread(", "n.mother(i).inward(from)", "zero().Set(from)"},
 	{"держит: круги", "чужая ось", "func (n *Nava) yield(", "n.onPZ && firmly.pz || !n.onPZ && firmly.gpr", "!n.onPZ && firmly.pz || n.onPZ && firmly.gpr"},
@@ -214,6 +214,14 @@ var firmWounds = []wound{
 	{"слышат: прибавка внуку", "чужой отход: своей матери", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[b], h.x, false)"},
 	{"слышат: прибавка внуку", "знак", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[h.b], -h.x, false)"},
 	{"слышат: прибавка внуку", "вдвое", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[h.b], 2*h.x, false)"},
+	// Блок 16, п. 1: ключ KG_POLE=обе.
+	{"поле по обеим парам", "пропуск", "func (n *Nava) fieldInside(", "if poleBoth {", "if false {"},
+	{"поле по обеим парам", "знак", "func (n *Nava) fieldInside(", "d.p = zero().Sub(d.p, a)", "d.p = zero().Add(d.p, a)"},
+	{"поле по обеим парам", "вдвое", "func (n *Nava) fieldInside(", "d.p = zero().Sub(d.p, a)", "d.p = zero().Sub(zero().Sub(d.p, a), a)"},
+	{"поле по обеим парам", "место Г стоит", "func (n *Nava) fieldInside(", "d.sabit.wavePZ(zero().Neg(a))", "_ = a"},
+	{"поле по обеим парам", "место Г — знак", "func (n *Nava) fieldInside(", "d.sabit.wavePZ(zero().Neg(a))", "d.sabit.wavePZ(a)"},
+	{"поле по обеим парам", "взятое не приведено", "func (n *Nava) fieldInside(", "exchange(d)", "_ = d"},
+	{"поле по обеим парам", "оставляет след у зеркала", "func (n *Nava) fieldInside(", "exchange(d)", "exchange(d)\n\t\t\tif mirror(*d) {\n\t\t\t\td.sabit.imprint(a)\n\t\t\t}"},
 }
 
 // massWounds — порчи вписанного правила «материя сопротивляется» (8.160): для ядра и `69`.
@@ -266,6 +274,8 @@ func run(bin string, env ...string) (string, int) {
 // short — сколько актов идёт прогон при 0,1.
 var short = cmp.Or(os.Getenv("HURT_ACTS"), "40")
 
+const late = "не уложилось во время"
+
 // lives — три прогона с KG_CHECK=1: 0,1 до своей остановки (с концами), 0,034 до 6-го этажа, 0,01 до 3-го.
 func lives(bin string) (text [3]string, bad string) {
 	for i, e := range [][]string{{"KG_RAZ=0.1", "KG_TICKS=" + short}, {"KG_RAZ=0.034", "KG_FLOORS=6", "KG_TICKS=200"}, {"KG_RAZ=0.01", "KG_FLOORS=3", "KG_TICKS=600"}} {
@@ -273,6 +283,9 @@ func lives(bin string) (text [3]string, bad string) {
 		text[i] = t
 		if code != 0 && bad == "" {
 			bad = t[strings.LastIndex(strings.TrimSpace(t), "\n")+1:]
+			if code == 124 { // прогон не уложился во время: это не поимка
+				bad = late
+			}
 		}
 	}
 	return
@@ -377,6 +390,10 @@ func main() {
 			got, bad := lives(b)
 			r.first, r.same = acts(got), got == clean
 			switch {
+			case bad == late:
+				r.who = "НЕ УСПЕЛО"
+			case strings.Contains(bad, dir):
+				r.who, r.first = "падение", bad
 			case bad != "":
 				r.who, r.first = "KG_CHECK", bad
 			case r.first != want:

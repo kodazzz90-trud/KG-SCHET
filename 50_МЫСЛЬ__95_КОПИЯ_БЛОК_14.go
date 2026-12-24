@@ -99,12 +99,18 @@ var alienKin bool
 // grannyHows — в каких чтениях слышат; в блоке 17 — "а" и "т".
 var grannyHows = []string{"а", "в"}
 
+// grannyRazs — при каких Разах; grannyAll — доли по сценам, всех Разов вместе.
+var (
+	grannyRazs = []float64{.034, .01}
+	grannyAll  = map[string][]float64{}
+)
+
 func granny(out *bufio.Writer, c cfg) {
 	type birth struct {
 		act  int
 		over float64
 	}
-	for _, raz := range []float64{.034, .01} {
+	for _, raz := range grannyRazs {
 		for _, how := range grannyHows {
 			k := c
 			k.raz, k.lid, k.floors, k.maxAlive, k.mild = raz, 3, 0, 0, true
@@ -203,6 +209,7 @@ func granny(out *bufio.Writer, c cfg) {
 				all.n += f.n
 				shares, fars = append(shares, f.act/f.n), append(fars, f.far/f.n)
 			}
+			grannyAll[how] = append(grannyAll[how], shares...)
 			m1, e1 := mean(shares)
 			m2, e2 := mean(fars)
 			d := math.Sqrt(float64(max(1, len(shares))))

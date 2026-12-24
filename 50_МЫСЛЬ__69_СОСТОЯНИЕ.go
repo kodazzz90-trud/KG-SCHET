@@ -1,9 +1,10 @@
-// НЕ ЯДРО — часть быстрой копии ядра (блок 10, п. 5)
+// ЯДРО, второй файл: сохранение и скорость (блок 10, п. 5; блок 17, п. 3)
 //
-// 50_МЫСЛЬ__69_СОСТОЯНИЕ.go — сохранить всю Наву в файл и поднять её с того же места. Собирается вместе с `50_МЫСЛЬ__69_ЯДРО_БЫСТРОЕ.go`:
+// 50_МЫСЛЬ__69_СОСТОЯНИЕ.go — сохранить всю Наву в файл и поднять её с того же места. Собирается вместе с `50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go`:
 //
-//	go build -o ядро 50_МЫСЛЬ__69_ЯДРО_БЫСТРОЕ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go
+//	go build -o ядро 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go
 //
+// В начале файла — какими правилами он сделан (rules); при других не поднимается.
 // Правил ядра здесь нет. Пишется всё, что есть у Навы, поле за полем, числа — двоичной записью без округления; общее остаётся общим: на что
 // в ядре указывали двое, то и в поднятой Наве одно.
 package main
@@ -12,6 +13,7 @@ import (
 	"bufio"
 	"encoding/binary"
 	"fmt"
+	"hash/fnv"
 	"io"
 	"math"
 	"math/big"
@@ -31,6 +33,17 @@ type saved struct {
 	raz   *big.Float
 	start *big.Float
 	nava  *Nava
+}
+
+// mark — начало каждого файла состояния; записанные до 24.12.2026, вечера, его не имеют и не поднимаются: какими правилами сделаны, в них не сказано.
+const mark = "КГ39 состояние\n"
+
+// rules — какими правилами считает эта программа: шаг журнала, ключи и отпечаток реестра механизмов. Отпечаток — на случай, если правило вписали, а step
+// сменить забыли; правку мимо реестра и шага он не заметит.
+func rules() string {
+	h := fnv.New64a()
+	fmt.Fprint(h, registry)
+	return fmt.Sprintf("шаг %s, ключи «%s», реестр %x", step, keys(), h.Sum64())
 }
 
 type known struct {
@@ -224,6 +237,8 @@ func keep(path string, s *saved) error {
 		return err
 	}
 	w := &writer{bufio.NewWriterSize(f, 1<<20), map[known]uint64{}}
+	w.WriteString(mark)
+	w.bytes([]byte(rules()))
 	w.put(reflect.ValueOf(s).Elem())
 	if err := w.Flush(); err != nil {
 		return err
@@ -248,6 +263,13 @@ func raise(path string) (s *saved, err error) {
 	}()
 	s = &saved{}
 	r := &reader{bufio.NewReaderSize(f, 1<<20), map[uint64]reflect.Value{}}
+	head := make([]byte, len(mark))
+	if _, err := io.ReadFull(r, head); err != nil || string(head) != mark {
+		return nil, fmt.Errorf("в файле не сказано, какими правилами он сделан, — не продолжаю")
+	}
+	if was := string(r.bytes()); was != rules() {
+		return nil, fmt.Errorf("состояние сделано другими правилами (%s), а здесь — %s; не продолжаю", was, rules())
+	}
 	r.get(reflect.ValueOf(s).Elem())
 	return s, nil
 }
