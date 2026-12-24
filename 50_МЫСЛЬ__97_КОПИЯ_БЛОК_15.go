@@ -609,7 +609,7 @@ func atom15(out *bufio.Writer, c cfg) {
 	if c.till == 0 {
 		c.till = 24
 	}
-	for _, raz := range []float64{.034, .01, .0034} {
+	for _, raz := range atomRazs {
 		for _, hear := range []bool{true, false} {
 			k := c
 			k.raz, k.lid, k.floors, k.maxAlive = raz, 1, 0, 0
