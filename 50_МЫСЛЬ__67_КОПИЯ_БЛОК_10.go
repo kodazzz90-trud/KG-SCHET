@@ -108,6 +108,27 @@ func kin(c *cfg, how string) *kinBook {
 				}
 			}
 		})
+		if w.nat == "" {
+			return
+		}
+		for _, k := range w.kids {
+			k.deep = 0
+		}
+		for _, h := range b.now { // блок 20: то же число, что у Поля
+			if len(h.vs) < 2 || h.best <= 0 {
+				continue
+			}
+			for _, v := range h.vs {
+				if b.deaf != nil && b.deaf(w, v.s) {
+					continue
+				}
+				if w.nat == "сумма" {
+					v.s.deep += v.num
+				} else {
+					v.s.deep = max(v.s.deep, v.num)
+				}
+			}
+		}
 	}
 	c.answer = func(w *world) {
 		for _, h := range b.now {

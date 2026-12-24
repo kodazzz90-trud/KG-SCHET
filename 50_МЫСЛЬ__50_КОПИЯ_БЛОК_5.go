@@ -66,6 +66,11 @@ func accordOf(rs []*sab, e []float64) (best float64, u []float64, who int, turns
 		mid += r.tempo / float64(len(rs))
 		all += e[i]
 	}
+	if *beat20 { // `53`, блок 20, п. 3
+		for _, r := range rs {
+			mid = max(mid, r.tempo)
+		}
+	}
 	at := 0.0
 	for i := range rs {
 		if all-e[i] <= 0 {

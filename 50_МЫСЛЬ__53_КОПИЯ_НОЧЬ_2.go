@@ -180,6 +180,8 @@ func ownShare(rs []*sab, e []float64) []float64 {
 }
 
 // ownNumber — сами числа; same — считать ли и прошедших столько же оборотов, как велено кругу (`102`).
+var beat20 = flag.Bool("beat", false, "блок 20, п. 3: число согласия — в оборотах самого быстрого круга; только проба")
+
 func ownNumber(rs []*sab, e []float64, same bool) []float64 {
 	mid, all := 0.0, 0.0
 	for i, r := range rs {
@@ -190,6 +192,9 @@ func ownNumber(rs []*sab, e []float64, same bool) []float64 {
 	var open, order []int // чьё число ещё может вырасти; все — от тяжёлого круга к лёгкому
 	for j, r := range rs {
 		open, order, fast = append(open, j), append(order, j), max(fast, r.tempo)
+	}
+	if *beat20 { // блок 20, п. 3: сила возврата — в оборотах самого быстрого, а не среднего
+		mid = fast
 	}
 	sort.Slice(order, func(a, b int) bool { return e[order[a]] > e[order[b]] })
 	lay := func(j int, s, k float64) float64 {

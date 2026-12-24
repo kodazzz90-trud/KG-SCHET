@@ -572,6 +572,40 @@ func ownNew(d Difference) *big.Float {
 	return zero().Mul(raz, zero().Sub(whole, d.differed()))
 }
 
+// nat — НАТ (`99`, блок 20; в главном ядре нет, ждёт автора): KG_NAT=глубже — в ладу вместе с прибавкой Поля рождается и новое (A14: одно событие, две
+// стороны), своё новое · (1 + самое глубокое число согласия); KG_NAT=сумма — числа складываются, как прибавки Поля. Пусто — как в ядре.
+var nat = natOf(os.Getenv("KG_NAT"))
+
+func natOf(t string) string {
+	if t != "" && t != "глубже" && t != "сумма" {
+		fmt.Printf("KG_NAT: %q нет; есть глубже, сумма\n", t)
+		os.Exit(1)
+	}
+	return t
+}
+
+// newborn — НАТ: своё новое вместе с рождённым от лада.
+func newborn(d Difference) *big.Float {
+	x := ownNew(d)
+	if nat == "" || d.sabit == nil {
+		return x
+	}
+	deep := 0.0
+	take := func(y float64) {
+		if nat == "сумма" {
+			deep += y
+		} else {
+			deep = max(deep, y)
+		}
+	}
+	take(d.sabit.agree)
+	take(d.sabit.lead)
+	for _, h := range d.sabit.far {
+		take(h.x)
+	}
+	return x.Add(x, zero().Mul(x, num(deep)))
+}
+
 // ─────────────── Различия внутри сабита (`29` 8.107–8.126; лист принятого, `34`) ───────────────
 
 // Lick — различие внутри сабита: лик, ещё не сабит (8.107). Оно остаётся собой и участвует в П и З сабита своей долей (A04).
@@ -2801,7 +2835,12 @@ func (n *Nava) hold(act int) error {
 	kstepP := make([]*big.Float, nk)
 	for i := range n.kids {
 		kwas[i], kwasP[i] = n.kids[i].face, n.kids[i].p
-		kstep[i] = ownNew(n.kids[i])
+		kstep[i] = newborn(n.kids[i]) // НАТ
+		if s := n.kids[i].sabit; n.checking && nat != "" && (s.agree > 0 || s.lead > 0) {
+			if err := n.law(kstep[i].Cmp(ownNew(n.kids[i])) > 0, "акт %d, %s: в ладу, а нового не прибавилось (A14; `99`, 20.1)", act, n.name(i)); err != nil {
+				return err
+			}
+		}
 		if matter(n.kids[i]) {
 			matters++
 		}
@@ -4259,6 +4298,19 @@ func ruleCheck() error {
 			for k := range in {
 				is(what+": предок пропущен", k[1] != i || seen[k[0]])
 			}
+			// НАТ: лик .2, взятого нет — своё новое Раз · .8; от лада — на столько же, на сколько говорят числа, взятые рукой из in.
+			top, sum := 0.0, 0.0
+			for k, y := range in {
+				if k[1] == i {
+					top, sum = max(top, y), sum+y
+				}
+			}
+			old := nat
+			for how, y := range map[string]float64{"": 0, "глубже": top, "сумма": sum} {
+				nat = how
+				same(what+": новое от лада, "+how, newborn(d), r*.8*(1+y))
+			}
+			nat = old
 		}
 		if err := n.answerAccord(nil); err != nil && bad == nil {
 			bad = err

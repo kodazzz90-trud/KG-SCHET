@@ -21,6 +21,8 @@ import (
 	"strings"
 )
 
+var nat20 = flag.String("nat", "", "блок 20: в ладу рождается и новое — «глубже» или «сумма»; пусто — как в ядре")
+
 var scenes18 = flag.Int("scenes", 60, "`103`: сколько сцен")
 
 func init() {
@@ -80,6 +82,11 @@ func (w *world) find(path string) *sab {
 
 // cfg18 — ядро сейчас; how: «в + все» — оба новых правила; «в» — без 8.164; «нет» — третья связь считается, но ничего не прибавляет.
 func cfg18(c cfg, how string) (cfg, *kinBook) {
+	if c.nat = *nat20; strings.HasSuffix(how, ", нат") { // блок 20
+		how, c.nat = strings.TrimSuffix(how, ", нат"), "глубже"
+	} else if strings.HasSuffix(how, ", нат сумма") {
+		how, c.nat = strings.TrimSuffix(how, ", нат сумма"), "сумма"
+	}
 	mute := how == "нет"
 	if mute {
 		how = "в + все"

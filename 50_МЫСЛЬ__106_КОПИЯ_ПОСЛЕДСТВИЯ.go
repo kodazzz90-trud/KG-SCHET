@@ -142,7 +142,7 @@ func after19(out *bufio.Writer, c cfg) {
 				sum = 0
 				old(w)
 				if r.first == 0 {
-					r.got = append(r.got, sum)
+					r.got = append(r.got, sum-w.find(watch).extra) // блок 20: и новое от лада — в ту же добавку; плюс — к глубине
 					if i := w.act - t - 1; i >= 0 && i < len(more) {
 						give(w.find(watch), more[i])
 					}
@@ -171,6 +171,7 @@ func after19(out *bufio.Writer, c cfg) {
 		type res struct {
 			ok                 bool
 			shift, place, draw [2]float64 // X без прибавки; чужой с добавкой
+			later              [2]float64 // с прибавкой позже (плюс) или раньше, чем без неё
 			kids               [2]float64
 			moved, there       [2][3][4]float64 // чей прогон; срок; кто: предки, дети, братья, чужие
 			got                float64
@@ -194,6 +195,10 @@ func after19(out *bufio.Writer, c cfg) {
 			}
 			for j, p := range [2][2]*turn19{{mute, is}, {more, calm}} {
 				r.shift[j] = abs(float64(p[0].first-p[1].first)) * raz
+				r.later[j] = float64(p[1].first-p[0].first) * raz
+				if j == 1 {
+					r.later[j] = -r.later[j]
+				}
 				for path, kid := range p[1].kids {
 					if twin, ok := p[0].kids[path]; ok {
 						r.kids[j]++
@@ -244,7 +249,7 @@ func after19(out *bufio.Writer, c cfg) {
 			r.ok = true
 		})
 		n := 0
-		var shift, place, draw [2][]float64
+		var shift, place, draw, later [2][]float64
 		var more [3][]float64
 		var moved, there [2][3][4]float64
 		var got []float64
@@ -255,6 +260,7 @@ func after19(out *bufio.Writer, c cfg) {
 			n++
 			got = append(got, r.got)
 			for j := range 2 {
+				later[j] = append(later[j], r.later[j])
 				shift[j], place[j], draw[j] = append(shift[j], r.shift[j]), append(place[j], r.place[j]), append(draw[j], r.draw[j])
 				for h := range 3 {
 					for q := range 4 {
@@ -268,7 +274,7 @@ func after19(out *bufio.Writer, c cfg) {
 		g, _ := mean(got)
 		fmt.Fprintf(out, "Раз %v: сцен %d из %d взятых, найдено %d; прибавка за жизнь — %.3f Раза\n", raz, n, len(scenes), found, g)
 		for j, t := range []string{"согласный без прибавки", "чужой с той же добавкой"} {
-			fmt.Fprintf(out, "  %s: роды сдвинулись на %s (акты · Раз); ребёнок: место на %s Раза, рисунок круга на %s\n", t, pm(shift[j]), pm(place[j]), pm(draw[j]))
+			fmt.Fprintf(out, "  %s: роды сдвинулись на %s (акты · Раз), прибавка их отодвинула на %s; ребёнок: место на %s Раза, рисунок круга на %s\n", t, pm(shift[j]), pm(later[j]), pm(place[j]), pm(draw[j]))
 			for h, span := range []int{1, 2, 4} {
 				fmt.Fprintf(out, "    через %d: рожали иначе — предки %.0f из %.0f, дети %.0f из %.0f, братья %.0f из %.0f, чужие %.0f из %.0f\n", span,
 					moved[j][h][0], there[j][h][0], moved[j][h][1], there[j][h][1], moved[j][h][2], there[j][h][2], moved[j][h][3], there[j][h][3])

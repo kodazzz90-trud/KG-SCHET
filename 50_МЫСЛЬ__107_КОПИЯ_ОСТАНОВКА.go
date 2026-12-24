@@ -37,12 +37,24 @@ func whyStop(out *bufio.Writer, c cfg) {
 				from[s]++
 			}
 			var n, over, top float64 // актов у материй; из них прибавка больше обычного ответа; наибольшее отношение унесённого к своему
+			var sum, cnt [3]float64  // числа согласия по третям прогона
+			peak := 0.0
 			old := k.answer
 			k.answer = func(w *world) {
 				clear(more)
 				clear(num)
 				clear(from)
 				old(w)
+				j := min(2, 3*w.act/k.acts)
+				for _, h := range b.now {
+					for _, v := range h.vs {
+						if v.num > 0 {
+							sum[j] += v.num
+							cnt[j]++
+							peak = max(peak, v.num)
+						}
+					}
+				}
 				for _, s := range w.kids {
 					if s.kind != matter || s.gone {
 						continue
@@ -65,6 +77,8 @@ func whyStop(out *bufio.Writer, c cfg) {
 			w := newWorld(k)
 			why := w.run()
 			t := fmt.Sprintf("Раз %v, «%s», этажей %d: %s\n  наибольшая доля своего, унесённая ответом с прибавкой, — %.3f; прибавка больше обычного ответа в %.4f актов", raz, hows[i], k.lid, why, top, over/n)
+			t += fmt.Sprintf("\n  вложенных %d, концов %d, первые роды %s; отдано минус дошло %.2g; число согласия по третям прогона %.4f / %.4f / %.4f, наибольшее %.4f",
+				len(w.kids), w.ends, w.firsts(), w.gapPay, sum[0]/cnt[0], sum[1]/cnt[1], sum[2]/cnt[2], peak)
 			for _, s := range w.kids {
 				l := last[s]
 				if len(l) == 0 || l[len(l)-1].act != w.act || l[len(l)-1].x >= 0 {

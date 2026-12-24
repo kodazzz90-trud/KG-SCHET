@@ -273,6 +273,16 @@ func run(bin string, env ...string) (string, int) {
 	return string(out), code
 }
 
+// natWounds — новое от лада (блок 20): только `90`, `91`, `108`, с KG_NAT.
+var natWounds = []wound{
+	{"новое от лада", "вдвое", "func newborn(", "zero().Mul(x, num(deep))", "zero().Mul(x, num(2*deep))"},
+	{"новое от лада", "самое мелкое", "func newborn(", "deep = max(deep, y)", "deep = min(deep, y)"},
+	{"новое от лада", "без матери", "func newborn(", "\ttake(d.sabit.agree)\n", ""},
+	{"новое от лада", "без своих детей", "func newborn(", "\ttake(d.sabit.lead)\n", ""},
+	{"новое от лада", "без дальних", "func newborn(", "take(h.x)", "_ = h"},
+	{"новое от лада", "не доходит до хода", "func (n *Nava) hold(", "newborn(n.kids[i])", "ownNew(n.kids[i])"},
+}
+
 // short — сколько актов идёт прогон при 0,1.
 var short = cmp.Or(os.Getenv("HURT_ACTS"), "40")
 
@@ -348,6 +358,9 @@ func main() {
 	}
 	if strings.Contains(string(src), "\ntype heard struct") {
 		wounds = append(wounds, heardWounds...)
+	}
+	if strings.Contains(string(src), "\nfunc newborn(") {
+		wounds = append(wounds, natWounds...)
 	}
 	want := acts(clean)
 	fmt.Println("нетронутое ядро, первые роды:", want)
