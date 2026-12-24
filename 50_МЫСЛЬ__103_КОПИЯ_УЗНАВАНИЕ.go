@@ -192,10 +192,13 @@ func forks(k cfg, how string, acts map[int]bool) map[int]*world {
 
 func touch18(w *world, path string, x float64) bool {
 	s := w.find(path)
-	if s != nil && x != 0 {
+	if s == nil || s.ground+2*x < w.raz || s.ground+2*x > 1-w.raz { // такого касания не бывает: увело бы Г за край или за равенство
+		return false
+	}
+	if x != 0 {
 		w.trade(s, x, 0) // принято целиком
 	}
-	return s != nil
+	return true
 }
 
 const soon = 3 // роды тронутой — в этот акт или не позже чем через столько
@@ -276,7 +279,9 @@ func dejavu18(out *bufio.Writer, c cfg) {
 			}
 			w := ws[sc.t-1].clone(q)
 			was = w.find(sc.path).births
-			touch18(w, sc.path, x)
+			if !touch18(w, sc.path, x) {
+				return nil, 0, false
+			}
 			why := w.run()
 			return r, g, ok && now <= sc.t+soon && strings.Contains(why, "предел")
 		}
@@ -527,7 +532,9 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 					}
 				}
 				w.cfg = q
-				touch18(w, sc.x, dx)
+				if !touch18(w, sc.x, dx) {
+					return r, false
+				}
 				w.run()
 				if w.act != sc.t2-1 || born[sc.x] == 0 || born[sc.x] > sc.t1+soon {
 					return r, false

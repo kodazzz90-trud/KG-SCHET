@@ -49,7 +49,12 @@ func now9(c cfg, k keeping) cfg {
 	if c.firm == (firm12{}) { // `80`: правило блока 12, только по ключу -firm
 		c.firm = firmFlag
 	}
-	return swapped(c, "")
+	c = swapped(c, "")
+	if *core18 { // блок 18, опись: третья связь — как в ядре после 8.163 и 8.164
+		kin(&c, "в")
+		curves(&c)
+	}
+	return c
 }
 
 // apart — насколько двое различны: |a − b| / (a + b), 0 — одинаковы, 1 — у одного ничего.

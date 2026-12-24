@@ -69,6 +69,9 @@ func kin(c *cfg, how string) *kinBook {
 			return h
 		}
 		for _, k := range w.kids {
+			if *core18 {
+				k.same = math.Inf(1)
+			}
 			if k.on == 0 || k.tempo == 0 || k.gone {
 				continue
 			}

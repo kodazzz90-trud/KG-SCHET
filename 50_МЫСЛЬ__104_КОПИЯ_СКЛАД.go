@@ -1,0 +1,337 @@
+// КОПИЯ, НЕ ЯДРО
+//
+// 50_МЫСЛЬ__104_КОПИЯ_СКЛАД.go — блок 18 почты, пп. 2 и 3. Хода не меняет, только мерит. Условия и числа — `50_МЫСЛЬ__99_ОТЧЁТ_НОЧЬ_3.md`, 18.2, 18.3.
+// Собирается вместе с `39`–`103`; правила ядра сейчас — ключ -firm абвм.
+//
+//	-mode "склад"      п. 2: мать с ребёнком и бабка с внуком против чужих той же величины; ритм и склад — на одних ли указывают
+//	-mode "движутся"   п. 3: повороты и полупериоды П − З у пространства и зеркала
+package main
+
+import (
+	"bufio"
+	"flag"
+	"fmt"
+	"math"
+	"sort"
+)
+
+func init() {
+	modes["склад"] = fold18
+	modes["движутся"] = moving18
+}
+
+const turnGrid = 240
+
+// drawn — круг: отход места избытка от места Г при рождении, по долям оборота, делённый на свой размах (средний квадрат — целое).
+func drawn(s *sab) []float64 {
+	a, sq := make([]float64, turnGrid), 0.0
+	t := *s
+	for i := range a {
+		t.phase = (float64(i) + .5) / turnGrid
+		t.excess()
+		a[i] = t.dy
+		sq += a[i] * a[i] / turnGrid
+	}
+	for i := range a {
+		a[i] /= math.Sqrt(sq)
+	}
+	return a
+}
+
+// fits18 — насколько один круг ложится на другой при лучшем повороте: 1 — точно.
+func fits18(a, b []float64) float64 {
+	best := -1.0
+	for d := range turnGrid {
+		x := 0.0
+		for i := range a {
+			x += a[i] * b[(i+d)%turnGrid]
+		}
+		best = max(best, x/turnGrid)
+	}
+	return best
+}
+
+// pair18 — три числа для двоих: нынешнее (8.153, 8.164, поровну весом); склад; рознь отношений Г к Пр и П к З.
+func pair18(a, b *sab, draw map[*sab][]float64) [4]float64 {
+	of := func(s *sab) []float64 {
+		if draw[s] == nil {
+			s.curve()
+			draw[s] = drawn(s)
+		}
+		return draw[s]
+	}
+	x, y := of(a), of(b)
+	p := ownNumber([]*sab{a, b}, []float64{1, 1}, true)
+	gp := func(s *sab) float64 { return math.Log(s.center() / s.face) }
+	pz := func(s *sab) float64 { return math.Log(s.p / (1 - s.p)) }
+	return [4]float64{max(p[0], p[1]), fits18(x, y), -abs(gp(a) - gp(b)), -abs(pz(a) - pz(b))}
+}
+
+var pairNames = [4]string{"нынешнее число", "склад", "близость Г к Пр", "близость П к З"}
+
+// size18 — величина в мере Навы.
+func size18(s *sab) float64 {
+	x := 1.0
+	for m := s; m != nil; m = m.up {
+		x *= m.size
+	}
+	return x
+}
+
+func fold18(out *bufio.Writer, c cfg) {
+	for _, raz := range three18(c) {
+		k, _ := cfg18(base18(c, raz), "в + все")
+		type sum struct {
+			d [4]float64
+			n float64
+		}
+		diffs := [2]map[string]*sum{{}, {}} // по старшей из двух: её пары — не разные случаи
+		var all [2][]float64
+		var level [3][4]float64 // среднее: родные двух видов и чужие
+		var cnt [3]float64
+		asked := map[[2]int]bool{}
+		k.each = func(w *world) {
+			if w.act%int(.5/raz) != 0 {
+				return
+			}
+			var ms []*sab
+			for _, s := range w.kids {
+				if s.kind == matter && s.on > 0 && s.tempo > 0 {
+					ms = append(ms, s)
+				}
+			}
+			sort.SliceStable(ms, func(i, j int) bool { return size18(ms[i]) < size18(ms[j]) })
+			draw := map[*sab][]float64{}
+			line := func(a, b *sab) bool { // один внутри другого или общая мать, кроме пространства в корне
+				for m := a; m != nil; m = m.up {
+					if m == b {
+						return true
+					}
+				}
+				for m := b; m != nil; m = m.up {
+					if m == a {
+						return true
+					}
+				}
+				return a.up == b.up
+			}
+			root := func(s *sab) *sab {
+				for s.up != nil && s.up.up != nil {
+					s = s.up
+				}
+				return s
+			}
+			for i, s := range ms {
+				old := s.up
+				for g := range 2 {
+					if old == nil || old.up == nil {
+						break
+					}
+					a := old
+					old = old.up
+					if a.kind != matter || a.on == 0 || a.tempo == 0 || asked[[2]int{a.id, s.id}] {
+						continue
+					}
+					var other *sab // чужой, ближайший величиной к младшему
+					for d := 1; d < len(ms) && other == nil; d++ {
+						for _, j := range []int{i - d, i + d} {
+							if j >= 0 && j < len(ms) && !line(a, ms[j]) && root(a) != root(ms[j]) {
+								other = ms[j]
+								break
+							}
+						}
+					}
+					if other == nil {
+						continue
+					}
+					if r := size18(other) / size18(s); r < .5 || r > 2 {
+						continue
+					}
+					asked[[2]int{a.id, s.id}] = true // пара — однажды
+					x, y := pair18(a, s, draw), pair18(a, other, draw)
+					e := diffs[g][a.path]
+					if e == nil {
+						e = &sum{}
+						diffs[g][a.path] = e
+					}
+					e.n++
+					cnt[g]++
+					cnt[2]++
+					for l := range 4 {
+						e.d[l] += x[l] - y[l]
+						level[g][l] += x[l]
+						level[2][l] += y[l]
+					}
+					all[0], all[1] = append(all[0], x[0], y[0]), append(all[1], x[1], y[1])
+				}
+			}
+		}
+		w := newWorld(k)
+		why := w.run()
+		fmt.Fprintf(out, "Раз %v (%s): пар мать — ребёнок %.0f у %d матерей, бабка — внук %.0f у %d бабок\n", raz, why, cnt[0], len(diffs[0]), cnt[1], len(diffs[1]))
+		for l := range 4 {
+			fmt.Fprintf(out, "  %s: мать — ребёнок %.4f, бабка — внук %.4f, чужие %.4f;", pairNames[l], level[0][l]/cnt[0], level[1][l]/cnt[1], level[2][l]/cnt[2])
+			for g, name := range []string{"мать — ребёнок", "бабка — внук"} {
+				var x []float64
+				for _, p := range sorted18(diffs[g]) {
+					x = append(x, diffs[g][p].d[l]/diffs[g][p].n)
+				}
+				m, sd := mean(x)
+				se := sd / math.Sqrt(float64(max(1, len(x))))
+				fmt.Fprintf(out, " %s ближе чужих на %+.4f ± %.4f (%+.1f погрешности);", name, m, se, m/se)
+			}
+			fmt.Fprintln(out)
+		}
+		fmt.Fprintf(out, "  ранговая связь нынешнего числа и склада: %.3f (пар %d)\n", rank18(all[0], all[1]), len(all[0]))
+		out.Flush()
+	}
+}
+
+func sorted18[T any](m map[string]T) []string {
+	ps := make([]string, 0, len(m))
+	for p := range m {
+		ps = append(ps, p)
+	}
+	sort.Strings(ps)
+	return ps
+}
+
+// three18 — три Раза; с ключом -raz иным — только он.
+func three18(c cfg) []float64 {
+	if c.raz != .01 {
+		return []float64{c.raz}
+	}
+	return []float64{.034, .01, .0034}
+}
+
+// rank18 — ранговая связь (Спирмен).
+func rank18(x, y []float64) float64 {
+	order := func(v []float64) []float64 {
+		idx := make([]int, len(v))
+		for i := range idx {
+			idx[i] = i
+		}
+		sort.SliceStable(idx, func(i, j int) bool { return v[idx[i]] < v[idx[j]] })
+		r := make([]float64, len(v))
+		for i := 0; i < len(idx); {
+			j := i
+			for j < len(idx) && v[idx[j]] == v[idx[i]] {
+				j++
+			}
+			for q := i; q < j; q++ {
+				r[idx[q]] = float64(i+j-1) / 2
+			}
+			i = j
+		}
+		return r
+	}
+	a, b := order(x), order(y)
+	ma, sa := mean(a)
+	mb, sb := mean(b)
+	s := 0.0
+	for i := range a {
+		s += (a[i] - ma) * (b[i] - mb)
+	}
+	return s / float64(max(1, len(a))) / sa / sb
+}
+
+// ─── п. 3 ───
+
+// trail18 — П − З от своего места за одну жизнь, от родов до родов.
+type trail18 struct {
+	born int
+	x    []float64
+}
+
+func moving18(out *bufio.Writer, c cfg) {
+	for _, raz := range three18(c) {
+		k, _ := cfg18(base18(c, raz), "в + все")
+		now := map[*sab]*trail18{}
+		done := map[int][]*trail18{}
+		keep := func(w *world, s *sab) {
+			if s.kind == matter {
+				return
+			}
+			t := now[s]
+			if t == nil {
+				t = &trail18{born: w.act}
+				now[s] = t
+			}
+			own := s.base
+			if s.kind == mirror {
+				own = 2*s.home() - 1
+			}
+			t.x = append(t.x, s.over()-own)
+		}
+		k.onDeliver = func(w *world, s *sab) {
+			if t := now[s]; t != nil {
+				done[s.kind] = append(done[s.kind], t)
+			}
+			delete(now, s)
+		}
+		k.each = func(w *world) {
+			if w.car != nil {
+				keep(w, w.car)
+			}
+			for _, s := range w.kids {
+				keep(w, s)
+			}
+		}
+		w := newWorld(k)
+		why := w.run()
+		fmt.Fprintf(out, "Раз %v (%s)\n", raz, why)
+		for _, kind := range []int{space, mirror} {
+			var lifeLen, turnsN, crossN []float64
+			for how, name := range []string{"поворот", "переход через своё место"} {
+				lives, few, even := 0, 0, 0
+				var half, ratio []float64
+				for _, t := range done[kind] {
+					var at []int
+					for i := 1; i < len(t.x); i++ {
+						if how == 0 {
+							if i+1 < len(t.x) && (t.x[i]-t.x[i-1])*(t.x[i+1]-t.x[i]) < 0 {
+								at = append(at, i)
+							}
+						} else if t.x[i]*t.x[i-1] < 0 {
+							at = append(at, i)
+						}
+					}
+					lives++
+					if how == 0 {
+						lifeLen, turnsN = append(lifeLen, float64(len(t.x))), append(turnsN, float64(len(at)))
+					} else {
+						crossN = append(crossN, float64(len(at)))
+					}
+					if len(at) < 4 { // меньше трёх полупериодов — сравнивать нечего
+						few++
+						continue
+					}
+					lo, hi, s := math.Inf(1), 0.0, 0.0
+					for i := 1; i < len(at); i++ {
+						h := float64(at[i] - at[i-1])
+						lo, hi, s = min(lo, h), max(hi, h), s+h/float64(len(at)-1)
+					}
+					half, ratio = append(half, s), append(ratio, hi/lo)
+					if hi/lo < 2 {
+						even++
+					}
+				}
+				if how == 0 {
+					l, _ := mean(lifeLen)
+					n, _ := mean(turnsN)
+					fmt.Fprintf(out, "  %s: жизней %d, длина жизни %.1f акта (%.3f актов · Раз), поворотов за жизнь %.1f\n", kindName(kind), lives, l, l*raz, n)
+				} else {
+					n, _ := mean(crossN)
+					fmt.Fprintf(out, "    переходов через своё место за жизнь %.2f\n", n)
+				}
+				h, _ := mean(half)
+				fmt.Fprintf(out, "    %s: жизней с тремя полупериодами %d; полупериод в среднем %.2f акта (%.4f актов · Раз), посередине списка %.2f; самый длинный к самому короткому — посередине %.1f; меньше чем вдвое разнятся у %d из %d\n",
+					name, lives-few, h, h*raz, quant(half, .5), quant(ratio, .5), even, lives-few)
+			}
+		}
+		out.Flush()
+	}
+}
+
+// core18 — ключ -core: прежние пробы с третьей связью нынешнего ядра (8.163, 8.164).
+var core18 = flag.Bool("core", false, "")
