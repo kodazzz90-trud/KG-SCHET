@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="1200" height="900" fill="#fbfaf6"/>
+  <line x1="600" y1="40" x2="600" y2="800" stroke="#d9d4c5" stroke-width="4"/>
+  <text x="300" y="80" text-anchor="middle" font-size="46" font-weight="700" fill="#333">Сейчас</text>
+  <text x="900" y="80" text-anchor="middle" font-size="46" font-weight="700" fill="#333">Предлагаю</text>
+  <g id="waves">
+    <text x="150" y="160" text-anchor="middle" font-size="36" fill="#e07a1f">волна к П</text>
+    <text x="450" y="160" text-anchor="middle" font-size="36" fill="#2b6cb0">волна к З</text>
+    <path d="M110 190 L182 262" stroke="#e07a1f" stroke-width="18" stroke-linecap="round"/>
+    <path d="M212 292 L160 276 L196 240 z" fill="#e07a1f"/>
+    <path d="M490 190 L418 262" stroke="#2b6cb0" stroke-width="18" stroke-linecap="round"/>
+    <path d="M388 292 L440 276 L404 240 z" fill="#2b6cb0"/>
+  </g>
+  <use href="#waves" x="600"/>
+  <g fill="#e9eef3" stroke="#7b8794" stroke-width="10">
+    <ellipse cx="300" cy="500" rx="170" ry="225"/>
+    <ellipse cx="900" cy="500" rx="170" ry="225"/>
+  </g>
+  <g fill="none" stroke-linecap="round" opacity="0.18" stroke-width="20">
+    <path d="M205 440 q48 -70 95 0 t95 0" stroke="#e07a1f"/>
+    <path d="M205 560 q48 70 95 0 t95 0" stroke="#2b6cb0"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-width="22">
+    <path d="M805 440 q48 -70 95 0 t95 0" stroke="#e07a1f"/>
+    <path d="M805 560 q48 70 95 0 t95 0" stroke="#2b6cb0"/>
+  </g>
+  <text x="300" y="795" text-anchor="middle" font-size="42" fill="#333">одна другую стёрла</text>
+  <text x="900" y="795" text-anchor="middle" font-size="42" fill="#333">помнит обе</text>
+  <text x="600" y="865" text-anchor="middle" font-size="36" fill="#7b8794">след внутри зеркала</text>
+</svg>
