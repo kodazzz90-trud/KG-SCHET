@@ -427,7 +427,7 @@ func printOn(out *bufio.Writer, c cfg) {
 
 func init() { modes["всё вместе"] = allTogether }
 
-// allTogether — «абв» и «слышат все» порознь и вместе: полная глубина и два этажа до 40 (акты · Раз). Две стороны следа хода не меняют (13.1), в копии их нет.
+// allTogether — «абв» и «слышат все» порознь и вместе: полная глубина и два этажа до 20 (акты · Раз; до 40 — не уместилось во время). Две стороны следа хода не меняют (13.1), в копии их нет.
 func allTogether(out *bufio.Writer, c cfg) {
 	type way struct{ firm, how string }
 	ways := []way{{"", "а"}, {"абв", "а"}, {"", "в"}, {"абв", "в"}}
@@ -436,7 +436,7 @@ func allTogether(out *bufio.Writer, c cfg) {
 		acts int
 		lid  int
 	}
-	for _, r := range []run{{.034, 126, 0}, {.034, 1176, 2}, {.01, 555, 0}, {.01, 4000, 2}, {.0034, 11764, 2}, {.0034, 1880, 0}} {
+	for _, r := range []run{{.034, 126, 0}, {.01, 555, 0}, {.0034, 1880, 0}, {.034, 588, 2}, {.01, 2000, 2}} {
 		type point struct{ born, ends int }
 		lines := make([][]point, len(ways))
 		says := make([]string, len(ways))
