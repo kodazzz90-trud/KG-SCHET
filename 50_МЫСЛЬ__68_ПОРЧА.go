@@ -216,6 +216,27 @@ var firmWounds = []wound{
 	{"слышат: прибавка внуку", "вдвое", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[h.b], 2*h.x, false)"},
 }
 
+// massWounds — порчи вписанного правила «материя сопротивляется» (8.160): для ядра и `69`.
+var massWounds = []wound{
+	{"масса: насколько открыта", "чужая сторона: Г вместо разрыва", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Set(d.tension().center)"},
+	{"масса: насколько открыта", "знак", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Sub(d.face, d.tension().center)"},
+	{"масса: насколько открыта", "вдвое", "func (d Difference) opened(", "x.Sub(whole, x)", "x.Sub(whole, x.Quo(x, num(2)))"},
+	{"масса: насколько открыта", "чужая мера: без взятого", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Sub(whole, zero().Mul(num(2), d.differed()))"},
+	{"масса: насколько открыта", "сопротивляются все", "func (d Difference) opened(", "!matter(d)", "false"},
+	{"масса: насколько открыта", "наоборот: материя открыта", "func (d Difference) opened(", "!matter(d)", "matter(d)"},
+	{"масса: насколько открыта", "зеркало держит", "func (d Difference) opened(", "!matter(d)", "!matter(d) && !mirror(d)"},
+	{"масса: круги", "не вызвано", "func (n *Nava) spread(", "n.yield(got, gave, kgot, kgave, step, kstep, place, S)", "_ = place"},
+	{"масса: круги", "внутрь снаружи — всё", "func (n *Nava) spread(", "zero().Mul(in[b], n.host(i).open)", "zero().Set(in[b])"},
+	{"масса: круги", "внутрь снаружи — своей долей", "func (n *Nava) spread(", "n.host(i).open", "n.kids[i].sabit.open"},
+	{"масса: круги", "принятое не уменьшено", "func (n *Nava) yield(", "kgot[i] = zero().Mul(kgot[i], open(i))", "_ = kgot"},
+	{"масса: круги", "принято дважды", "func (n *Nava) yield(", "kgot[i] = zero().Mul(kgot[i], open(i))", "kgot[i] = zero().Mul(zero().Mul(kgot[i], open(i)), open(i))"},
+	{"масса: круги", "отдано братьям — как прежде", "func (n *Nava) yield(", "x.Quo(x.Mul(x, raz), zero().Sub(S[b], place[i]))", "x.Set(raz)"},
+	{"масса: круги", "отдано матери — как прежде", "func (n *Nava) yield(", "zero().Add(open(b), far[b])", "zero().Add(whole, far[b])"},
+	{"масса: круги", "отдано детям — как прежде", "func (n *Nava) yield(", "zero().Quo(zero().Mul(raz, inner[i]), S[i])", "raz"},
+	{"масса: круги", "звенья отдают как прежде", "func (n *Nava) yield(", "gave[j] = zero().Sub(gave[j], x.Mul(x, step[j]))", "_ = x"},
+	{"масса: круги", "носитель отдаёт как прежде", "func (n *Nava) yield(", "gave[c] = zero().Add(gave[c], x.Mul(x, step[c]))", "_ = x"},
+}
+
 var birthAct = regexp.MustCompile(`первые — на акте (\d+)`)
 
 // beside — остальные файлы того же ядра (у быстрой замены их два); порча — только в первом.
@@ -304,8 +325,11 @@ func main() {
 	if bad != "" {
 		panic(bad)
 	}
-	if strings.Contains(string(src), "\nfunc (n *Nava) yield(") {
+	if strings.Contains(string(src), "\nvar firmly = ") {
 		wounds = append(wounds, firmWounds...)
+	}
+	if strings.Contains(string(src), "\nfunc (n *Nava) massive(") {
+		wounds = append(wounds, massWounds...)
 	}
 	want := acts(clean)
 	fmt.Println("нетронутое ядро, первые роды:", want)

@@ -96,13 +96,16 @@ func heard14(c cfg, how string) (cfg, *kinBook) {
 // alienKin — смотреть не внуков, а чужих того же этажа: сдвигает ли касание всех подряд.
 var alienKin bool
 
+// grannyHows — в каких чтениях слышат; в блоке 17 — "а" и "т".
+var grannyHows = []string{"а", "в"}
+
 func granny(out *bufio.Writer, c cfg) {
 	type birth struct {
 		act  int
 		over float64
 	}
 	for _, raz := range []float64{.034, .01} {
-		for _, how := range []string{"а", "в"} {
+		for _, how := range grannyHows {
 			k := c
 			k.raz, k.lid, k.floors, k.maxAlive, k.mild = raz, 3, 0, 0, true
 			k.acts = int(7 / raz)

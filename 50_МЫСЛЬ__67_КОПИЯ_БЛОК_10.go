@@ -30,6 +30,7 @@ type voice10 struct {
 	size float64
 	back int // сколько поколений вниз: 0 — сама мать
 	num  float64
+	near float64 // величина его матери в мере слышащей; у ребёнка и у неё самой — целое (блок 17, п. 2)
 }
 
 type hears struct {
@@ -44,11 +45,13 @@ type kinBook struct {
 	usual, more float64
 	by          map[int]float64 // прибавка по тому, на сколько поколений выше тот, кто её дал
 	now         []*hears
+	sum, n      map[int]float64 // числа согласия по тому же счёту и сколько их
 }
 
-// kin — третья связь (8.153, 8.154) в трёх чтениях: "а" — свой круг и дети; "б" — все внутри, прибавка детям; "в" — все внутри, прибавка каждому согласному.
+// kin — третья связь (8.153, 8.154) в трёх чтениях: "а" — свой круг и дети; "б" — все внутри, прибавка детям; "в" — все внутри, прибавка каждому согласному;
+// "т" — то же, что "в", но чем дальше, тем тише: число — на величину матери этого круга в мере предка (блок 17, п. 2).
 func kin(c *cfg, how string) *kinBook {
-	b := &kinBook{by: map[int]float64{}}
+	b := &kinBook{by: map[int]float64{}, sum: map[int]float64{}, n: map[int]float64{}}
 	c.before = func(w *world) {
 		by := map[*sab]*hears{}
 		b.now = b.now[:0]
@@ -57,7 +60,7 @@ func kin(c *cfg, how string) *kinBook {
 			if h == nil {
 				h = &hears{m: m}
 				if m.on > 0 && m.tempo > 0 {
-					h.vs, h.first = append(h.vs, voice10{s: m, size: 1}), 1
+					h.vs, h.first = append(h.vs, voice10{s: m, size: 1, near: 1}), 1
 				}
 				by[m] = h
 				b.now = append(b.now, h)
@@ -68,14 +71,15 @@ func kin(c *cfg, how string) *kinBook {
 			if k.on == 0 || k.tempo == 0 || k.gone {
 				continue
 			}
-			size, back := k.size, 1
+			size, back, near := k.size, 1, 1.0
 			for m := k.up; m != nil; m = m.up {
 				h := put(m)
-				h.vs = append(h.vs, voice10{s: k, size: size, back: back})
+				h.vs = append(h.vs, voice10{s: k, size: size, back: back, near: near})
 				if how == "а" {
 					break
 				}
 				size *= m.size
+				near *= m.size
 				back++
 			}
 		}
@@ -92,7 +96,9 @@ func kin(c *cfg, how string) *kinBook {
 			}
 			h.best, _, _, _ = accordOf(rs, e)
 			for j, u := range ownShare(rs, e) {
-				h.vs[j].num = h.best * u
+				if h.vs[j].num = h.best * u; how == "т" {
+					h.vs[j].num *= h.vs[j].near
+				}
 			}
 		})
 	}
@@ -104,6 +110,8 @@ func kin(c *cfg, how string) *kinBook {
 			m := h.m
 			a := w.raz * (m.all/(1+m.S) - w.voice(m))
 			for _, v := range h.vs {
+				b.sum[v.back] += v.num
+				b.n[v.back]++
 				if v.s.gone || how == "б" && v.back > 1 {
 					continue
 				}

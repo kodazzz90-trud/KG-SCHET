@@ -39,6 +39,8 @@
 //	       Ритм круга — Раз · место Г материи при рождении или в последние свои роды: меняют его только свои роды, между ними он держится (8.157).
 //	Третья связь — ритмы (8.153–8.154): круги внутри одной матери; один замкнулся — вернулись те, кто сам прошёл целые обороты, и не столько же; Поле отвечает согласным
 //	       сильнее, каждому — его числом, и матери тоже, если её круг среди согласных. Форма меры — [Г].
+//	Масса (8.160): чужая волна, по обеим осям, входит в материю на долю 1 − (Г − Пр); не вошедшее остаётся у отдавшего, внутрь идёт только вошедшее.
+//	       Зеркало и пространство принимают волну целиком.
 //	Круг снизу (8.149): приход от ребёнка мерится всем местом матери — ею самой и всем, что в ней, — а не её остатком.
 //	Вложенные — у каждого сабита свои (`29` 8.130): родив, все три рода живут, как до родов (8.132), и рожают снова; дети с матерью не едут.
 //
@@ -919,6 +921,151 @@ func (s *Sabit) imprint(wave *big.Float) bool {
 	return s.trace.Cmp(was) != 0
 }
 
+// ─────────────────── Материя сопротивляется чужому толчку (`29` 8.160, автор: «да») ───────────────────
+
+// opened — какую долю чужой волны принимает сабит: материя — 1 − (Г − Пр), Пр вместе со взятым в паре, тот же разрыв, что в пороге (past); у порога
+// и за ним — всё. Зеркало и пространство принимают волну целиком. Опора: A35 — «Г сопротивляется этому изменению прямо. Чем больше Г относительно Пр, тем
+// труднее изменить П = З»; у пространства массы нет, у зеркала «отсутствует или минимальна»; A17. Против: A35 говорит о П/З, для волны Г/Пр есть только
+// общее слово A17; A29, сл. 3. [Г] прямая между краями.
+func (d Difference) opened() *big.Float {
+	if !matter(d) {
+		return zero().Set(whole)
+	}
+	x := zero().Sub(d.tension().center, d.face)
+	if x.Sign() < 0 {
+		x = zero()
+	}
+	if x.Sub(whole, x); x.Sign() < 0 {
+		return zero()
+	}
+	return x
+}
+
+// doors — доли на начало акта: волны обеих осей встречают в акте одного и того же [Г: внутри СЕЙЧАС порядка нет, A23].
+func (n *Nava) doors() {
+	if top := n.levels[len(n.levels)-1]; top.sabit != nil {
+		top.sabit.open = top.opened()
+	}
+	for _, d := range n.kids {
+		d.sabit.open = d.opened()
+	}
+}
+
+// massive — сверка: материя, у которой Г больше Пр, открыта не вся и не закрыта совсем (A01, A35); остальные открыты целиком.
+func (n *Nava) massive(act, matters int) error {
+	if matters == 0 {
+		n.skipped[mMass] = true // материи ещё нет — сопротивляться некому
+		return nil
+	}
+	ok := true
+	see := func(d Difference) {
+		if d.sabit == nil {
+			return
+		}
+		part := d.sabit.open.Sign() > 0 && d.sabit.open.Cmp(whole) < 0
+		ok = ok && (part || d.sabit.open.Cmp(whole) == 0 && (!matter(d) || past(d)))
+	}
+	see(n.levels[len(n.levels)-1])
+	for _, d := range n.kids {
+		see(d)
+	}
+	return n.mark(mMass, ok, "акт %d: материя приняла чужую волну не своей долей (A35)", act)
+}
+
+// host — чей это ребёнок: мать вложенного i; у детей носителя — он сам.
+func (n *Nava) host(i int) *Sabit {
+	if u := n.kidUp[i]; u >= 0 {
+		return n.kids[u].sabit
+	}
+	return n.levels[len(n.levels)-1].sabit
+}
+
+// yield — принятое кругами одной оси и отданное за него: не вошедшее осталось у отдавшего (A19), поэтому отдано ровно принятое. Снаружи внутрь матери,
+// к её детям, идёт только вошедшее в неё; волну брата и собственный камень матери она не задерживает: они уже внутри неё [Г].
+func (n *Nava) yield(got, gave, kgot, kgave, step, kstep, place, S []*big.Float) {
+	c, nk := len(n.levels)-1, len(n.kids)
+	if n.levels[c].sabit == nil {
+		return
+	}
+	open := func(i int) *big.Float {
+		if i == nk {
+			return n.levels[c].sabit.open
+		}
+		return n.kids[i].sabit.open
+	}
+	up := func(i int) int {
+		if u := n.kidUp[i]; u >= 0 {
+			return u
+		}
+		return nk
+	}
+	// acc — какую часть пришедшего к месту приняли он и все в нём; inner — то же у одних его детей, в его мере; brothers — сколько детей.
+	acc, inner, brothers := make([]*big.Float, nk+1), make([]*big.Float, nk+1), make([]int, nk+1)
+	for i := range inner {
+		inner[i] = zero()
+	}
+	for i := nk - 1; i >= 0; i-- { // дети в списке позже матери; носитель — после всех
+		b := up(i)
+		acc[i] = zero().Add(open(i), zero().Mul(inner[i], open(i)))
+		inner[b].Add(inner[b], zero().Mul(n.kidSize[i], acc[i]))
+		brothers[b]++
+	}
+	acc[nk] = zero().Add(open(nk), zero().Mul(inner[nk], open(nk)))
+	// far — сколько единица, вышедшая из места, отдала всем за ним.
+	far := make([]*big.Float, nk+1)
+	far[nk] = n.geo[c]
+	for i := range nk {
+		b := up(i)
+		f := zero().Add(open(b), far[b])
+		if brothers[b] > 1 {
+			x := zero().Sub(inner[b], zero().Mul(n.kidSize[i], acc[i]))
+			x.Quo(x.Mul(x, raz), zero().Sub(S[b], place[i]))
+			f.Add(f, x)
+		}
+		far[i] = f.Quo(f.Mul(f, raz), zero().Add(whole, S[b]))
+		per := zero().Set(far[i])
+		if brothers[i] > 0 {
+			per.Add(per, zero().Quo(zero().Mul(raz, inner[i]), S[i]))
+		}
+		kgave[i] = per.Mul(per, kstep[i])
+		kgot[i] = zero().Mul(kgot[i], open(i))
+	}
+	got[c] = zero().Mul(got[c], open(nk))
+	left := zero().Sub(whole, zero().Mul(scaleOf(n.levels[c]), acc[nk])) // не вошедшее в место носителя
+	for j := range c {
+		x := zero().Mul(n.pow[c-j], left)
+		gave[j] = zero().Sub(gave[j], x.Mul(x, step[j]))
+	}
+	if nk > 0 {
+		x := zero().Sub(zero().Quo(inner[nk], S[nk]), whole)
+		x.Mul(x, raz)
+		gave[c] = zero().Add(gave[c], x.Mul(x, step[c]))
+	}
+}
+
+// placed — сверка: носитель вместе со всеми внутри занимает ровно место своего звена (8.27). Отданное считается по принятому, и ошибку в чужой величине
+// сверка «отдано = дошло» не видит — её видит эта.
+func (n *Nava) placed(act int) error {
+	c, nk := len(n.levels)-1, len(n.kids)
+	if !n.checking || n.levels[c].sabit == nil {
+		return nil
+	}
+	all := make([]*big.Float, nk+1)
+	for i := range all {
+		all[i] = zero().Set(whole)
+	}
+	for i := nk - 1; i >= 0; i-- {
+		b := nk
+		if u := n.kidUp[i]; u >= 0 {
+			b = u
+		}
+		all[b].Add(all[b], zero().Mul(n.kidSize[i], all[i]))
+	}
+	off := zero().Mul(all[nk], scaleOf(n.levels[c]))
+	off.Sub(off, whole)
+	return n.law(off.Abs(off).Cmp(tiny) <= 0, "акт %d: носитель вместе со всеми внутри — не место его звена (8.27)", act)
+}
+
 // nurse — пространство, которое уже родило: у него есть вложенные (`29` 8.17, 8.70).
 func nurse(d Difference) bool {
 	return d.sabit != nil && d.sabit.kind == "пространство" && d.sabit.reborn > 0
@@ -1169,6 +1316,7 @@ type Sabit struct {
 	tempo       *big.Float
 	ring        *ring
 	agree, lead float64
+	open        *big.Float // какую долю чужой волны принимает в этом акте (8.160)
 	// Обмен в паре: moved — взятое, которое пара несёт сейчас: сколько перешло с оси П/З на ось Г/Пр (8.87), со знаком: материя +,
 	// зеркало −; доля зависит только от П/З сейчас (8.88, 8.94). Для отчёта: gave — отдано всего.
 	gave, moved *big.Float
@@ -1240,6 +1388,8 @@ func past(d Difference) bool { return d.face.Cmp(d.tension().center) >= 0 }
 // Вложенные у каждого сабита свои, правила те же этажом ниже (`29` 8.130, автор): волна, пришедшая к месту сабита снаружи, делится между ним и
 // его детьми по величине (8.75) — в своей мере у всех, кто внутри, она одна; свой камень матери — детям через границу, Раз (8.18), одним кругом
 // на всех (8.22); волна из ребёнка — матери Раз, братьям через неё Раз·Раз, дальше вверх по матерям и по цепи — ещё по границе.
+//
+// Материя принимает только свою долю пришедшего, и внутрь, к её детям, идёт только вошедшее (`29` 8.160, автор; yield).
 //
 // Круг снизу мерится всем местом матери — ею самой и всем, что в ней, — а не её остатком (`29` 8.149, автор): доходит Раз · камень · вес ребёнка /
 // (1 + вес всего, что в ней), и дальше, братьям и вверх, идёт уже это; отдаёт ребёнок ровно столько, сколько дошло. То же у носителя и по П/З.
@@ -1347,7 +1497,7 @@ func (n *Nava) spread(step, kstep []*big.Float) (got, gave, kgot, kgave []*big.F
 			}
 			in[i] = zero().Mul(stone, raz) // свой камень матери — через границу, на всех детей один
 			in[i].Quo(in[i], S[b])
-			in[i].Add(in[i], in[b]) // волна снаружи матери: в своей мере каждому столько же, сколько ей (8.75)
+			in[i].Add(in[i], zero().Mul(in[b], n.host(i).open)) // волна снаружи матери: в своей мере каждому столько же, сколько вошло в неё (8.75, 8.160)
 			far[i] = zero().Add(whole, far[b])
 			if count[b] > 1 {
 				in[i].Add(in[i], zero().Mul(raz, zero().Sub(T[b], part[i]))) // от всех братьев, кроме своего места
@@ -1363,6 +1513,7 @@ func (n *Nava) spread(step, kstep []*big.Float) (got, gave, kgot, kgave []*big.F
 			kgave[i] = per.Mul(per, kstep[i])
 		}
 	}
+	n.yield(got, gave, kgot, kgave, step, kstep, place, S) // материя сопротивляется (8.160)
 	return got, gave, kgot, kgave
 }
 
@@ -2027,6 +2178,7 @@ const (
 	mDescendants        // инверсия сабита — потомки
 	mMatter             // форма материи — уход и возврат
 	mMirror             // форма зеркала — стоячая волна
+	mMass               // материя сопротивляется чужому толчку
 	mTrace              // своё место зеркала и след на нём
 	mNew                // одно новое различие за акт
 	mKidPZ              // П/З потомка при рождении — ровно тот перевес, что в его различиях
@@ -2102,6 +2254,9 @@ var registry = [mCount]mechanism{
 	mMirror: {"форма зеркала — стоячая волна", "у сабита-зеркала П/З качается шагом 6 только в своей половине П < З (от П → 0 до " +
 		"равенства): дрожит у своего места без возврата; ближе Раза к П → 0 — не удержало (схлопывание)",
 		"`00_СЧЁТ` (у зеркала не обход), `11`, A28, A10", "`29` 8.37, 8.40, 8.49, 8.78", "мера «ближе Раза — неотличим от края»", true},
+	mMass: {"материя сопротивляется", "чужая волна, по обеим осям, входит в материю на долю 1 − (Г − Пр), Пр вместе со взятым; внутрь, к её детям, — только вошедшее; " +
+		"не вошедшее остаётся у отдавшего; зеркало и пространство принимают волну целиком", "A35, A17", "`29` 8.160 (против: A35 говорит о П/З, для Г/Пр — только общее слово A17; A29, сл. 3)",
+		"прямая между краями; доля — на начало акта; волну брата и свой камень матери мать не задерживает", true},
 	mTrace: {"место зеркала и след", "у каждого зеркала своё место, до взятия: основание с рождения и след; волна П/З, пришедшая от других, сдвигает место " +
 		"в свою сторону, и сдвиг остаётся; след хранится отдельно от основания", "A28, ПАМЯТЬ, A01, КГ35", "`29` 8.78, 8.117",
 		"величина сдвига — Раз от пришедшей волны; след сам не уходит", true},
@@ -2461,6 +2616,10 @@ func (n *Nava) live(act int) error {
 func (n *Nava) hold(act int) error {
 	n.skipped[mOrbit] = true // пока материи с тремя частями нет; иначе снимет orbit
 	n.accord()               // третья связь слышит круги, какие они есть к началу акта (8.150)
+	n.doors()                // насколько каждый открыт чужой волне к началу акта (8.160)
+	if err := n.placed(act); err != nil {
+		return err
+	}
 	m := len(n.levels)
 	was := make([]*big.Float, m)
 	step := make([]*big.Float, m)
@@ -2544,6 +2703,9 @@ func (n *Nava) hold(act int) error {
 		n.skipped[mMatter] = true // материи ещё нет — качать формой рода некого
 	} else {
 		n.mark(mMatter, movedP, "") // сдвиг каждого проверен выше (mSwingPZ)
+	}
+	if err := n.massive(act, matters); err != nil {
+		return err
 	}
 	mirrors := 0
 	for k := range n.levels {
@@ -3828,13 +3990,42 @@ func ruleCheck() error {
 		{face: num(.15), p: num(.8), sabit: sab("материя", .6, .6)}}
 	n.kidSize, n.kidUp = []*big.Float{num(.3), num(.2), num(.4)}, []int{-1, -1, 0}
 	const all, own = 1.62, 1.4 // всё место пространства: 1 + .3·1.4 + .2; материи: 1 + .4
+	// Материя сопротивляется (8.160): мать открыта на 1 − (.8 − .2) = .4, её ребёнок — на 1 − (.85 − .15) = .3; зеркало и пространство — целиком.
+	n.doors()
+	const oA, oC = .4, .3
+	const inA = oA + oA*(.4*oC) // принятое местом матери: она и, через неё, её ребёнок
+	const inS = .3*inA + .2     // то же у всех детей пространства, в его мере
+	open := func(kind string, face, base, took float64) *big.Float {
+		s := sab(kind, base, base)
+		s.moved = num(took)
+		return Difference{face: num(face), sabit: s}.opened()
+	}
+	same("открыта материя: взятое прибавило Пр", open("материя", .35, .4, .1), .6)
+	same("открыта материя: у порога — вся", open("материя", .7, .4, 0), 1)
+	same("открыто зеркало: целиком", open("зеркало", .3, -.4, -.2), 1)
+	same("открыто пространство: целиком", open("пространство", .2, .1, .1), 1)
 	gotC, _, got, gave := n.spread([]*big.Float{zero()}, []*big.Float{zero(), zero(), num(1)})
-	same("круг ребёнка — матери", got[0], r*.4/own)
+	same("круг ребёнка — матери", got[0], oA*r*.4/own)
 	same("круг ребёнка — дальше, пространству", gotC[0], r*.4/own*r*.3/all)
 	same("круг ребёнка — дальше, брату матери", got[1], r*r*.4/own*r*.3/all/.2)
-	same("круг ребёнка — отдано", gave[2], r*(1+r*(1+r)/all)/own)
-	_, _, got, _ = n.spread([]*big.Float{zero()}, []*big.Float{num(1), zero(), zero()})
-	same("круг матери — ребёнку", got[2], r/.4)
+	same("круг ребёнка — отдано ровно принятое", gave[2], r*(oA+r*(1+r)/all)/own)
+	_, _, got, gave = n.spread([]*big.Float{zero()}, []*big.Float{zero(), num(1), zero()})
+	same("круг брата — материи", got[0], oA*r*r*.2/all/.42)
+	same("круг брата — её ребёнку: только вошедшее в неё", got[2], oC*oA*r*r*.2/all/.42)
+	same("круг брата — отдано ровно принятое", gave[1], (1+r*.3*inA/.42)*r/all)
+	_, _, got, gave = n.spread([]*big.Float{zero()}, []*big.Float{num(1), zero(), zero()})
+	same("круг матери — ребёнку", got[2], oC*r/.4)
+	same("круг матери — отдано ровно принятое", gave[0], (1+r)*r/all+r*oC)
+	_, up1, _, _ := n.spread([]*big.Float{num(1)}, []*big.Float{zero(), zero(), zero()})
+	same("круг пространства — отдано ровно принятое", up1[0], r*inS/.62)
+	n.levels = []Difference{{face: num(.4), p: num(.5)}, n.levels[0]}
+	n.levels[1].scale = num(1 / all)
+	gotC, up1, got, _ = n.spread([]*big.Float{num(1), zero()}, []*big.Float{zero(), zero(), zero()})
+	same("круг звена — пространству", gotC[1], r/.4) // место — .4 меры звена; в своей мере у всех, кто внутри, волна одна (8.75)
+	same("круг звена — ребёнку материи: только вошедшее в неё", got[2], oC*oA*r/.4)
+	same("круг звена — отдано ровно принятое", up1[0], r*(1+inS)/all)
+	n.levels = n.levels[1:]
+	n.levels[0].scale = nil
 	if err := n.couple(); err != nil {
 		return err
 	}

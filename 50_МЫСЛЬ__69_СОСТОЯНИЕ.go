@@ -356,6 +356,7 @@ func (n *Nava) alone(i int, stone *big.Float, F, FK []*big.Float, w *brood) (sum
 		t.Mul(t, n.levels[j].face)
 		low[j] = t.Mul(t, scaleOf(n.levels[j+1]))
 	}
+	low[c] = zero().Mul(low[c], n.levels[c].sabit.open) // дальше: каждый принимает свою долю, внутрь идёт вошедшее (8.160)
 	for k := range F {
 		sum.Add(sum, zero().Mul(low[k], F[k]))
 	}
@@ -363,6 +364,9 @@ func (n *Nava) alone(i int, stone *big.Float, F, FK []*big.Float, w *brood) (sum
 	for k := range n.kids {
 		b := n.mum(k)
 		y := in[b]
+		if y != nil {
+			y = zero().Mul(y, n.host(k).open)
+		}
 		if b == i {
 			t := zero().Mul(stone, raz)
 			t.Quo(t, w.S[b])
@@ -385,7 +389,7 @@ func (n *Nava) alone(i int, stone *big.Float, F, FK []*big.Float, w *brood) (sum
 			y = u
 		}
 		if y != nil {
-			sum.Add(sum, zero().Mul(y, FK[k]))
+			sum.Add(sum, zero().Mul(zero().Mul(y, n.kids[k].sabit.open), FK[k]))
 		}
 	}
 	return sum, heard
