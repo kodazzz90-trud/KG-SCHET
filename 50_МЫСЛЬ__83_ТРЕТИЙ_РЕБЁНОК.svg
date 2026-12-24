@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900" font-family="DejaVu Sans, Arial, sans-serif">
+<rect width="1200" height="900" fill="#fbfaf6"/>
+<circle cx="600" cy="440" r="370" fill="#eef2f7" stroke="#5b6b80" stroke-width="8"/>
+<text x="600" y="150" font-size="44" text-anchor="middle" fill="#3c4a5c">пространство</text>
+<line x1="600" y1="190" x2="600" y2="770" stroke="#9aa6b5" stroke-width="5" stroke-dasharray="14 14"/>
+<circle cx="820" cy="430" r="110" fill="#e9a13b"/>
+<text x="820" y="595" font-size="42" text-anchor="middle" fill="#8a5a10">материя</text>
+<circle cx="380" cy="430" r="110" fill="#5a86c4"/>
+<text x="380" y="595" font-size="42" text-anchor="middle" fill="#2f5288">зеркало</text>
+<circle cx="600" cy="430" r="84" fill="#fbfaf6" stroke="#c2453d" stroke-width="7" stroke-dasharray="16 12"/>
+<text x="600" y="466" font-size="104" font-weight="bold" text-anchor="middle" fill="#c2453d">?</text>
+<rect x="430" y="668" width="340" height="60" rx="14" fill="#eef2f7"/>
+<text x="600" y="712" font-size="42" text-anchor="middle" fill="#c2453d">здесь пусто</text>
+<text x="600" y="872" font-size="44" text-anchor="middle" fill="#3c4a5c">откуда взяться третьему — пространству?</text>
+</svg>

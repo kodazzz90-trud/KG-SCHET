@@ -136,6 +136,7 @@ type cfg struct {
 
 	keeps     string                                // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
 	keepsLife bool                                  // `65`: держит до своих родов; иначе — пока есть
+	onDeliver func(w *world, s *sab)                // `82`: s сейчас родит, различия ещё при ней
 	bare      bool                                  // `78`: материй в список не вносить
 	firm      firm12                                // `80`, блок 12, п. 1: держащий держит настолько, насколько он больше открывающего; к чему применено
 	returns   bool                                  // `77`: зеркало возвращает
@@ -1192,6 +1193,9 @@ func (w *world) absorb(k *sab) {
 }
 
 func (w *world) deliver(s *sab) {
+	if w.onDeliver != nil { // `82`
+		w.onDeliver(w, s)
+	}
 	raz := w.raz
 	all, at := s.differed(), s.over()
 	rest := 1 - all

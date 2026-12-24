@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1060" font-family="DejaVu Sans, Arial, sans-serif">
+<defs>
+<marker id="r" markerWidth="5" markerHeight="5" refX="3" refY="2.5" orient="auto"><path d="M0,0 L5,2.5 L0,5 z" fill="#c2453d"/></marker>
+</defs>
+<rect width="1600" height="1060" fill="#fbfaf6"/>
+<line x1="800" y1="40" x2="800" y2="1020" stroke="#cfd5dd" stroke-width="5"/>
+<text x="400" y="80" font-size="56" font-weight="bold" text-anchor="middle" fill="#8a5a10">материя</text>
+<text x="1200" y="80" font-size="56" font-weight="bold" text-anchor="middle" fill="#2f5288">зеркало</text>
+
+<!-- материя: только родилась -->
+<text x="400" y="150" font-size="42" text-anchor="middle" fill="#444">только родилась</text>
+<line x1="60" y1="310" x2="205" y2="310" stroke="#c2453d" stroke-width="18" marker-end="url(#r)"/>
+<circle cx="390" cy="310" r="110" fill="none" stroke="#e9a13b" stroke-width="6" stroke-dasharray="12 12"/>
+<circle cx="402" cy="310" r="110" fill="#e9a13b"/>
+<circle cx="402" cy="310" r="92" fill="#6b4a17"/>
+<text x="402" y="330" font-size="64" font-weight="bold" text-anchor="middle" fill="#fff">Г</text>
+<text x="400" y="490" font-size="42" text-anchor="middle" fill="#444">почти не сдвинулась</text>
+
+<!-- материя: перед родами -->
+<text x="400" y="610" font-size="42" text-anchor="middle" fill="#444">перед родами</text>
+<line x1="60" y1="770" x2="205" y2="770" stroke="#c2453d" stroke-width="18" marker-end="url(#r)"/>
+<circle cx="390" cy="770" r="110" fill="none" stroke="#e9a13b" stroke-width="6" stroke-dasharray="12 12"/>
+<circle cx="620" cy="770" r="110" fill="#e9a13b"/>
+<circle cx="620" cy="770" r="60" fill="#6b4a17"/>
+<text x="620" y="790" font-size="54" font-weight="bold" text-anchor="middle" fill="#fff">Г</text>
+<text x="400" y="960" font-size="42" text-anchor="middle" fill="#444">сдвинулась целиком</text>
+
+<!-- зеркало: почти равны -->
+<text x="1200" y="150" font-size="42" text-anchor="middle" fill="#444">З чуть больше П</text>
+<rect x="1080" y="200" width="240" height="220" rx="18" fill="#dfe8f4" stroke="#5a86c4" stroke-width="8"/>
+<line x1="860" y1="310" x2="1030" y2="310" stroke="#c2453d" stroke-width="18" marker-end="url(#r)"/>
+<circle cx="1135" cy="310" r="9" fill="#c2453d"/>
+<text x="1200" y="490" font-size="42" text-anchor="middle" fill="#444">следа почти нет</text>
+
+<!-- зеркало: З много больше -->
+<text x="1200" y="610" font-size="42" text-anchor="middle" fill="#444">З много больше П</text>
+<rect x="1080" y="660" width="240" height="220" rx="18" fill="#5a86c4" stroke="#2f5288" stroke-width="8"/>
+<line x1="860" y1="770" x2="1030" y2="770" stroke="#c2453d" stroke-width="18" marker-end="url(#r)"/>
+<line x1="1550" y1="770" x2="1380" y2="770" stroke="#c2453d" stroke-width="18" marker-end="url(#r)"/>
+<circle cx="1146" cy="770" r="40" fill="#ffd9d4" stroke="#c2453d" stroke-width="7"/>
+<circle cx="1254" cy="770" r="40" fill="#ffd9d4" stroke="#c2453d" stroke-width="7"/>
+<text x="1200" y="960" font-size="42" text-anchor="middle" fill="#444">оба следа держатся рядом</text>
+</svg>

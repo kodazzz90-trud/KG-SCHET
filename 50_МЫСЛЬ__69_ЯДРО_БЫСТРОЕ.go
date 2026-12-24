@@ -2311,8 +2311,80 @@ func (n *Nava) circlesCheck(m int, got, gave, kgot, kgave []*big.Float) error {
 	return n.mark(m, true, "")
 }
 
+// wasAt — где сабит стоял до акта: только для сторожей (watch).
+type wasAt struct{ p, base *big.Float }
+
+// before — места всех сабитов до акта; без проверки — ничего.
+func (n *Nava) before() map[*Sabit]wasAt {
+	if !n.checking {
+		return nil
+	}
+	was := map[*Sabit]wasAt{}
+	note := func(d Difference) {
+		if d.sabit != nil {
+			was[d.sabit] = wasAt{zero().Set(d.p), zero().Set(d.sabit.base)}
+		}
+	}
+	for _, d := range n.levels {
+		note(d)
+	}
+	for _, d := range n.kids {
+		note(d)
+	}
+	return was
+}
+
+// watch — сторожа (блок 12, п. 5; `50_МЫСЛЬ__75_СТОРОЖА.go`): что текст говорит, а законы выше не смотрят. Правил нет, только взгляд после акта.
+func (n *Nava) watch(act int, was map[*Sabit]wasAt) error {
+	moves := func(d Difference, who string) error {
+		o, ok := was[d.sabit]
+		if d.sabit == nil || !ok {
+			return nil // родился в этом акте
+		}
+		return n.law(d.p.Cmp(o.p) != 0, "акт %d, %s: за акт не сдвинулся по П/З — покоя нет (A05, A10)", act, who)
+	}
+	for k, d := range n.levels {
+		if err := moves(d, fmt.Sprintf("звено %d", k)); err != nil {
+			return err
+		}
+	}
+	tempos := map[int][]int{} // мать → её материи с идущим кругом
+	for i, d := range n.kids {
+		s, who := d.sabit, n.name(i)
+		if err := moves(d, who); err != nil {
+			return err
+		}
+		if paired(d) {
+			if o, ok := was[s]; ok {
+				if err := n.law(s.base.Cmp(o.base) == 0, "акт %d, %s: место рождения изменилось (A16, A25)", act, who); err != nil {
+					return err
+				}
+			}
+			pp, zz := d.pz()
+			if err := n.law(pp.Cmp(zz) > 0 == (s.kind == "материя") && pp.Cmp(zz) != 0, "акт %d, %s: род не по П/З (A28)", act, who); err != nil {
+				return err
+			}
+		}
+		if s.born < act && s.tempo != nil {
+			tempos[n.kidUp[i]] = append(tempos[n.kidUp[i]], i)
+		}
+	}
+	for i := range n.kids { // по порядку рождения, чтобы остановка была одна и та же
+		for _, j := range tempos[n.kidUp[i]] {
+			if j >= i || n.kids[i].sabit.born == act || n.kids[i].sabit.tempo == nil {
+				break
+			}
+			if err := n.law(n.kids[i].sabit.tempo.Cmp(n.kids[j].sabit.tempo) != 0, "акт %d: у потомков %d и %d в одной матери один ритм круга — равного не может быть (A01, A21)", act, j, i); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // live — один акт с проверкой по КГ38 (если включена): hold, затем — сработал ли каждый механизм и целы ли законы.
 func (n *Nava) live(act int) error {
+	was := n.before()
 	n.done, n.skipped = [mCount]bool{}, [mCount]bool{}
 	n.felt, n.unfelt = [iCount]bool{}, [iCount]bool{}
 	hadKids := len(n.kids) > 0 // в акт рождения потомков их круги и смещения ещё не шли — проверять нечего
@@ -2366,6 +2438,9 @@ func (n *Nava) live(act int) error {
 				return e
 			}
 		}
+	}
+	if e := n.watch(act, was); e != nil {
+		return e
 	}
 	// A01: потомки попарно различны (лик и П вместе).
 	if nk := len(n.kids); nk > 1 {
