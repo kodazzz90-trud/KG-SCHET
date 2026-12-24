@@ -202,6 +202,9 @@ var firmWounds = []wound{
 	{"держит: круги", "отдано детям — как прежде", "func (n *Nava) yield(", "zero().Quo(zero().Mul(raz, inner[i]), S[i])", "raz"},
 	{"держит: круги", "звенья отдают как прежде", "func (n *Nava) yield(", "gave[j] = zero().Sub(gave[j], x.Mul(x, step[j]))", "_ = x"},
 	{"держит: круги", "носитель отдаёт как прежде", "func (n *Nava) yield(", "gave[c] = zero().Add(gave[c], x.Mul(x, step[c]))", "_ = x"},
+	{"держит: только материя", "пропуск", "func (d Difference) opened(", "firmly.matter && (", "false && ("},
+	{"держит: только материя", "наоборот: материя открыта", "func (d Difference) opened(", "d.sabit.kind != \"материя\"", "d.sabit.kind == \"материя\""},
+	{"держит: только материя", "зеркало держит", "func (d Difference) opened(", "d.sabit.kind != \"материя\"", "d.sabit.kind == \"пространство\""},
 	// Блок 14: ключ KG_SLYSHAT=все.
 	{"слышат: величина внука", "пропуск", "func (n *Nava) accord(", "size = zero().Mul(size, n.kidSize[b])", "_ = size"},
 	{"слышат: величина внука", "чужая мера: вдвое", "func (n *Nava) accord(", "size = zero().Mul(size, n.kidSize[b])", "size = zero().Mul(num(2), zero().Mul(size, n.kidSize[b]))"},

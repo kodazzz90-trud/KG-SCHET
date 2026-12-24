@@ -21,6 +21,7 @@ type firm12 struct {
 	field  bool // (г) ответ Поля внутри матери — детям
 	rhythm bool // (д) ритм меняет принятая волна
 	hold   bool // (з) зеркало из принятого удерживает З − П (блок 9, п. 2)
+	matter bool // (м) сопротивляется только материя (A35; блок 15)
 }
 
 // opened — принимаемая доля: 1 − (Г − Пр), разрыв до порога, как в past(): вместе со взятым в паре. Форма — [Г, хранитель].
@@ -33,7 +34,7 @@ func (w *world) doors() {
 	}
 	on := w.firm != (firm12{})
 	set := func(s *sab, pass float64) {
-		if s.open, s.pass = 1, pass; on {
+		if s.open, s.pass = 1, pass; on && !(w.firm.matter && s.kind != matter) {
 			s.open = s.opened()
 		}
 	}
@@ -131,6 +132,8 @@ func firmOf(t string) (f firm12) {
 			f.inside = true
 		case 'п':
 			f.common = true
+		case 'м':
+			f.matter = true
 		case 'г':
 			f.field = true
 		case 'д':

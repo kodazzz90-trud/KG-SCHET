@@ -23,7 +23,7 @@ import (
 func init() { modes["роды абв"] = firstFirm }
 
 func firstFirm(out *bufio.Writer, c cfg) {
-	razs, ways := []float64{.034, .01, .0034}, []string{"", "а", "б", "в", "аб", "абв"}
+	razs, ways := []float64{.034, .01, .0034}, []string{"", "а", "б", "в", "абв", "абвм"}
 	text := make([]string, len(razs)*len(ways)*2)
 	parallel(len(text), func(i int) {
 		k := c
@@ -427,10 +427,10 @@ func printOn(out *bufio.Writer, c cfg) {
 
 func init() { modes["всё вместе"] = allTogether }
 
-// allTogether — «абв» и «слышат все» порознь и вместе: полная глубина и два этажа до 20 (акты · Раз; до 40 — не уместилось во время). Две стороны следа хода не меняют (13.1), в копии их нет.
+// allTogether — «абвм» (в блоке 14 было «абв») и «слышат все» порознь и вместе: полная глубина и два этажа до 20 (акты · Раз; до 40 — не уместилось во время). Две стороны следа хода не меняют (13.1), в копии их нет.
 func allTogether(out *bufio.Writer, c cfg) {
 	type way struct{ firm, how string }
-	ways := []way{{"", "а"}, {"абв", "а"}, {"", "в"}, {"абв", "в"}}
+	ways := []way{{"", "а"}, {"абвм", "а"}, {"", "в"}, {"абвм", "в"}}
 	type run struct {
 		raz  float64
 		acts int

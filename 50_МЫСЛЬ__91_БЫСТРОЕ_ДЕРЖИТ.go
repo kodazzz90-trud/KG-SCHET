@@ -945,7 +945,7 @@ func (s *Sabit) imprintBy(wave, part *big.Float) bool {
 // ПАМЯТЬ — «держит внутри»; A28 — зеркало держит, потому что З > П. Форма «насколько больше» — моё и хранителя, в тексте её нет.
 
 // firm — к чему правило применено (KG_DERZHIT).
-type firm struct{ pz, gpr, inside, common, field, rhythm, hold bool }
+type firm struct{ pz, gpr, inside, common, field, rhythm, hold, matter bool }
 
 var firmly = firmOf(os.Getenv("KG_DERZHIT"))
 
@@ -973,6 +973,8 @@ func firmOf(t string) (f firm) {
 			f.inside = true
 		case 'п':
 			f.common = true
+		case 'м':
+			f.matter = true
 		case 'г':
 			f.field = true
 		case 'д':
@@ -980,7 +982,7 @@ func firmOf(t string) (f firm) {
 		case 'з':
 			f.hold = true
 		default:
-			fmt.Printf("KG_DERZHIT: буквы %q нет; есть а, б, в, п, г, д, з\n", r)
+			fmt.Printf("KG_DERZHIT: буквы %q нет; есть а, б, в, п, г, д, з, м\n", r)
 			os.Exit(1)
 		}
 	}
@@ -998,7 +1000,11 @@ func keyOf(name, word string) bool {
 }
 
 // opened — принимаемая доля: 1 − (Г − Пр), тот же разрыв, что в пороге (past), вместе со взятым в паре. У порога — всё.
+// Буква м (блок 15): сопротивляется только материя — у пространства массы нет, у зеркала «отсутствует или минимальна» (A35); эти двое принимают волну целиком.
 func (d Difference) opened() *big.Float {
+	if firmly.matter && (d.sabit == nil || d.sabit.kind != "материя") {
+		return zero().Set(whole)
+	}
 	x := zero().Sub(d.tension().center, d.face)
 	if x.Sign() < 0 {
 		x = zero()
@@ -4292,6 +4298,11 @@ func firmCheck() error {
 	same("открыта материя: взятое прибавило Пр", Difference{face: num(.35), sabit: sab("материя", .4, .1)}.opened(), .6)
 	same("открыто зеркало: взятое убавило Г", Difference{face: num(.3), sabit: sab("зеркало", -.4, -.2)}.opened(), .8)
 	same("за порогом открыт весь", Difference{face: num(.7), sabit: sab("материя", .4, 0)}.opened(), 1)
+	firmly = firm{matter: true}
+	same("сопротивляется только материя: сама она", Difference{face: num(.35), sabit: sab("материя", .4, .1)}.opened(), .6)
+	same("сопротивляется только материя: зеркало открыто", Difference{face: num(.3), sabit: sab("зеркало", -.4, -.2)}.opened(), 1)
+	same("сопротивляется только материя: пространство открыто", Difference{face: num(.2), sabit: sab("пространство", .1, .1)}.opened(), 1)
+	firmly = firm{}
 
 	// Нава из ruleCheck: пространство (открыто .6); в нём материя (.4) и зеркало (.5); в материи — её ребёнок (.3).
 	const oS, oA, oB, oC, all, own = .6, .4, .5, .3, 1.62, 1.4
