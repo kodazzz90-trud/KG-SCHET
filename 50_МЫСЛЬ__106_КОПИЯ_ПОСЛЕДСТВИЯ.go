@@ -8,6 +8,7 @@ package main
 
 import (
 	"bufio"
+	"flag"
 	"fmt"
 	"math"
 	"sort"
@@ -15,6 +16,8 @@ import (
 )
 
 func init() { modes["последствие"] = after19 }
+
+var tail19 = flag.Float64("tail", 4, "`106`: сколько жить после копии, акты · Раз; строки о большем сроке тогда неполны")
 
 // child19 — ребёнок в миг рождения: место, где взят ритм, и рисунок круга.
 type child19 struct {
@@ -34,7 +37,7 @@ type turn19 struct {
 func after19(out *bufio.Writer, c cfg) {
 	for _, raz := range three18(c) {
 		k := base18(c, raz)
-		tail := int(4 / raz)
+		tail := int(*tail19 / raz)
 		type life struct {
 			path       string
 			from, to   int
