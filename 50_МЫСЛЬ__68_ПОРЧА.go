@@ -118,7 +118,7 @@ var wounds = []wound{
 	{"третья связь", "чужой ответ: своих детей вместо матери", "func (n *Nava) answerAccord(", "give(i, n.off[b], s.agree, false)", "o := n.off[i]; if o == nil { o = n.off[b] }; give(i, o, s.agree, false)"},
 	{"третья связь: матери", "чужой ответ", "func (n *Nava) answerAccord(", "give(i, n.off[i], s.lead, true)", "give(i, n.off[b], s.lead, true)"},
 	{"третья связь: матери", "пропуск", "func (n *Nava) accord(", "n.kids[b].sabit.lead = best[0]", "_ = b"},
-	{"третья связь: вес круга", "без величины", "func (n *Nava) accord(", "join(n.kids[i].sabit, n.kidSize[i])", "join(n.kids[i].sabit, whole)"},
+	{"третья связь: вес круга", "без величины", "func (n *Nava) accord(", "zero().Mul(size, s.depth())", "zero().Set(s.depth())"},
 	{"третья связь: вес круга", "без доли пути", "func (n *Nava) accord(", "s.left()", "whole"},
 	{"третья связь: вес круга", "без веса Г", "func (n *Nava) accord(", "zero().Mul(size, s.depth())", "zero().Set(size)"},
 	{"третья связь: рисунок", "места не от места рождения", "func (s *Sabit) rings(", "zero().Sub(l.y, s.base)", "zero().Set(l.y)"},
@@ -157,7 +157,7 @@ var wounds = []wound{
 	{"кончившийся: его дети в мере матери", "пропуск", "func (n *Nava) absorb(", "u, zero().Mul(n.kidSize[j], part)", "u, zero().Set(n.kidSize[j])"},
 }
 
-// firmWounds — порчи правила «держащий держит» (блок 13, п. 1): только для `90` и `91`, где оно есть. Ключ — снаружи: KG_DERZHIT=абвпгдз KG_SLED=стороны KG_SLYSHAT=все; с «абв» — ещё HURT_ACTS=23: на акте 24 при 0,1 встаёт и нетронутое.
+// firmWounds — порчи правила «держащий держит» (блок 13, п. 1): только для `90` и `91`, где оно есть. Ключ — снаружи: KG_DERZHIT=абвпгдз KG_SLED=стороны; с «абв» — ещё HURT_ACTS=23: на акте 24 при 0,1 встаёт и нетронутое.
 var firmWounds = []wound{
 	// Прежние порчи там, где строка из-за правила другая.
 	{"держит: след, прежняя", "вдвое", "func (s *Sabit) imprintBy(", "zero().Mul(part, wave)", "zero().Mul(num(2), zero().Mul(part, wave))"},
@@ -205,7 +205,17 @@ var firmWounds = []wound{
 	{"держит: только материя", "пропуск", "func (d Difference) opened(", "firmly.matter && (", "false && ("},
 	{"держит: только материя", "наоборот: материя открыта", "func (d Difference) opened(", "d.sabit.kind != \"материя\"", "d.sabit.kind == \"материя\""},
 	{"держит: только материя", "зеркало держит", "func (d Difference) opened(", "d.sabit.kind != \"материя\"", "d.sabit.kind == \"пространство\""},
-	// Блок 14: ключ KG_SLYSHAT=все.
+}
+
+// heardWounds — порчи правил «откликаются все» (8.163) и «почти одинаковые ритмы» (8.164): для ядра, `90` и `91`.
+var heardWounds = []wound{
+	{"слышат: кто", "только дети", "func (n *Nava) accord(", "size := n.kidSize[i]; b < nk; {", "size := n.kidSize[i]; b < nk && false; {"},
+	{"слышат: кто", "дальше внука не доходит", "func (n *Nava) accord(", "size := n.kidSize[i]; b < nk; {", "size, k := n.kidSize[i], 0; b < nk && k < 1; k++ {"},
+	{"слышат: прибавка", "ослаблена на величину матери", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, zero().Mul(n.off[h.b], n.kidSize[b%len(n.kids)]), h.x, false)"},
+	{"слышат: прибавка", "дважды", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[h.b], h.x, false)\n\t\t\tgive(i, n.off[h.b], h.x, false)"},
+	{"слышат: прибавка", "от чужого предка", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[len(n.kids)], h.x, false)"},
+	{"почти в ногу", "равные опять исключены", "func tune(", "j != i && c != 0", "j != i && c != k && c != 0"},
+	{"почти в ногу", "слышны только равные", "func tune(", "j != i && c != 0", "j != i && c == k"},
 	{"слышат: величина внука", "пропуск", "func (n *Nava) accord(", "size = zero().Mul(size, n.kidSize[b])", "_ = size"},
 	{"слышат: величина внука", "чужая мера: вдвое", "func (n *Nava) accord(", "size = zero().Mul(size, n.kidSize[b])", "size = zero().Mul(num(2), zero().Mul(size, n.kidSize[b]))"},
 	{"слышат: число", "чужое: число от матери", "func (n *Nava) accord(", "heard{b, best[j]}", "heard{b, best[0]}"},
@@ -214,22 +224,6 @@ var firmWounds = []wound{
 	{"слышат: прибавка внуку", "чужой отход: своей матери", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[b], h.x, false)"},
 	{"слышат: прибавка внуку", "знак", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[h.b], -h.x, false)"},
 	{"слышат: прибавка внуку", "вдвое", "func (n *Nava) answerAccord(", "give(i, n.off[h.b], h.x, false)", "give(i, n.off[h.b], 2*h.x, false)"},
-	// Блок 16, п. 1: ключ KG_POLE=обе.
-	{"поле по обеим парам", "пропуск", "func (n *Nava) fieldInside(", "if poleBoth {", "if false {"},
-	{"поле по обеим парам", "знак", "func (n *Nava) fieldInside(", "d.p = zero().Sub(d.p, a)", "d.p = zero().Add(d.p, a)"},
-	{"поле по обеим парам", "вдвое", "func (n *Nava) fieldInside(", "d.p = zero().Sub(d.p, a)", "d.p = zero().Sub(zero().Sub(d.p, a), a)"},
-	{"поле по обеим парам", "место Г стоит", "func (n *Nava) fieldInside(", "d.sabit.wavePZ(zero().Neg(a))", "_ = a"},
-	{"поле по обеим парам", "место Г — знак", "func (n *Nava) fieldInside(", "d.sabit.wavePZ(zero().Neg(a))", "d.sabit.wavePZ(a)"},
-	{"поле по обеим парам", "взятое не приведено", "func (n *Nava) fieldInside(", "exchange(d)", "_ = d"},
-	{"поле по обеим парам", "оставляет след у зеркала", "func (n *Nava) fieldInside(", "exchange(d)", "exchange(d)\n\t\t\tif mirror(*d) {\n\t\t\t\td.sabit.imprint(a)\n\t\t\t}"},
-	// Блок 16, п. 2: ключ KG_RAVNYE.
-	{"почти в ногу", "пропуск", "func tune(", "(c != k || abreast(turns, k))", "c != k"},
-	{"почти в ногу", "слышны при любом ключе", "func abreast(", `return equals == "все"`, "return true"},
-	{"почти в ногу", "«ближе» — всегда", "func abreast(", "return math.Abs(turns-k) < r*k", "return r > 0"},
-	{"почти в ногу", "«ближе» — наоборот", "func abreast(", "math.Abs(turns-k) < r*k", "math.Abs(turns-k) > r*k"},
-	{"почти в ногу", "порог вдвое", "func abreast(", "< r*k", "< 2*r*k"},
-	{"почти в ногу", "порог вполовину", "func abreast(", "< r*k", "< r*k/2"},
-	{"почти в ногу", "порог не на оборот", "func abreast(", "< r*k", "< r"},
 }
 
 // massWounds — порчи вписанного правила «материя сопротивляется» (8.160): для ядра и `69`.
@@ -351,6 +345,9 @@ func main() {
 	}
 	if strings.Contains(string(src), "\nfunc (n *Nava) massive(") {
 		wounds = append(wounds, massWounds...)
+	}
+	if strings.Contains(string(src), "\ntype heard struct") {
+		wounds = append(wounds, heardWounds...)
 	}
 	want := acts(clean)
 	fmt.Println("нетронутое ядро, первые роды:", want)
