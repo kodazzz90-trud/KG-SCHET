@@ -157,6 +157,13 @@ var wounds = []wound{
 
 // firmWounds — порчи правила «держащий держит» (блок 13, п. 1): только для `90` и `91`, где оно есть. Ключ — снаружи: KG_DERZHIT=абвгдз KG_SLED=стороны.
 var firmWounds = []wound{
+	// Прежние порчи там, где строка из-за правила другая.
+	{"держит: след, прежняя", "вдвое", "func (s *Sabit) imprintBy(", "zero().Mul(part, wave)", "zero().Mul(num(2), zero().Mul(part, wave))"},
+	{"держит: след, прежняя", "вся волна", "func (s *Sabit) imprintBy(", "zero().Mul(part, wave)", "zero().Set(wave)"},
+	{"держит: след, прежняя", "пришедшее без отданного", "func (n *Nava) hold(", "d.sabit.imprintBy(got, part)", "d.sabit.imprintBy(net, part)"},
+	{"держит: Поле внутри матери, прежняя", "вдвое", "func (n *Nava) fieldInside(", "zero().Mul(raz, off[b])", "zero().Mul(num(2), zero().Mul(raz, off[b]))"},
+	{"держит: Поле внутри матери, прежняя", "знак", "func (n *Nava) fieldInside(", "zero().Mul(raz, off[b])", "zero().Neg(zero().Mul(raz, off[b]))"},
+	{"держит: третья связь, прежняя", "вдвое", "func (n *Nava) answerAccord(", "zero().Mul(raz, off)", "zero().Mul(num(2), zero().Mul(raz, off))"},
 	{"держит: насколько открыт", "чужая сторона: Г вместо разрыва", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Set(d.tension().center)"},
 	{"держит: насколько открыт", "знак", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Sub(d.face, d.tension().center)"},
 	{"держит: насколько открыт", "вдвое", "func (d Difference) opened(", "x.Sub(whole, x)", "x.Sub(whole, x.Quo(x, num(2)))"},

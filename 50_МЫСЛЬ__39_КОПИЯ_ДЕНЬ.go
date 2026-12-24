@@ -99,6 +99,7 @@ type sab struct {
 	self0    float64   // `50`: средний квадрат отхода по кругу при рождении
 
 	open, pass, inner float64 // `80`: какую долю пришедшего принимает; какая доходит до него снаружи через всех над ним; принято всеми внутри
+	fresh             int     // `92`: сколько последних различий принесли кончившиеся в этом акте
 	take, acc, over1  float64 // -soft: принятая доля волны; принято им и всеми внутри; отдано вверх на единицу камня
 }
 
@@ -137,6 +138,8 @@ type cfg struct {
 	keeps     string                                // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
 	keepsLife bool                                  // `65`: держит до своих родов; иначе — пока есть
 	onDeliver func(w *world, s *sab)                // `82`: s сейчас родит, различия ещё при ней
+	spill     string                                // `92`, блок 13, п. 3: что за порогом — "" всё детям, "ровно" лишнее остаётся матери, "после" лишнее от кончившегося придёт после родов
+	fieldPZ   bool                                  // `92`, блок 13, п. 5: Поле внутри матери отвечает детям и по П/З
 	bare      bool                                  // `78`: материй в список не вносить
 	firm      firm12                                // `80`, блок 12, п. 1: держащий держит настолько, насколько он больше открывающего; к чему применено
 	returns   bool                                  // `77`: зеркало возвращает
@@ -812,6 +815,7 @@ func (w *world) held(s *sab) {
 
 // settle — итог акта внутри сабита: одно новое различие, прежние уходят к краям; место целого — из частей (8.117, 8.137).
 func (w *world) settle(s *sab) {
+	s.fresh = 0
 	had := s.had()
 	x, g := s.differed()-had, 1-had
 	if x < 0 {
@@ -944,6 +948,9 @@ func (w *world) fieldInside() {
 		k.face -= a
 		k.aIn -= a
 		w.markG(k, -a)
+		if w.fieldPZ {
+			w.pushPZ(k, -a)
+		}
 	}
 }
 
@@ -1154,6 +1161,7 @@ func (w *world) absorb(k *sab) {
 	for i := range m.licks {
 		m.licks[i].size /= W
 	}
+	m.fresh += len(home) + len(k.licks) // `92`
 	for _, l := range append(home, k.licks...) {
 		m.licks = append(m.licks, lick{l.size * sg / W, l.y, l.side})
 	}
@@ -1241,6 +1249,15 @@ func (w *world) deliver(s *sab) {
 			l.side = caught
 		}
 	}
+	var stays []lick
+	if w.spill != "" { // `92`: лишнее за порогом остаётся матери
+		if stays = w.remain(s); len(stays) > 0 {
+			for _, l := range stays {
+				rest += l.size
+			}
+			all = 1 - rest
+		}
+	}
 	var kids []*sab
 	lean := 0.0
 	for _, side := range []int{1, -1} {
@@ -1302,7 +1319,11 @@ func (w *world) deliver(s *sab) {
 		halt("величины детей точно равны")
 	}
 	// Г матери на своём месте и дети на своих — мать до родов (8.137).
-	if gap := rest*s.ground + lean - at; abs(gap) > 1e-9 {
+	own := rest * s.ground
+	for _, l := range stays {
+		own += l.size * (l.y - s.ground)
+	}
+	if gap := own + lean - at; abs(gap) > 1e-9 {
 		halt("%s: мать вместе с детьми — не мать до родов: %.3g (8.137)", s.name(), gap)
 	}
 	if s.kind == matter && s.floor == 1 && s.births == 0 && w.alien1 == 0 {
@@ -1320,6 +1341,9 @@ func (w *world) deliver(s *sab) {
 	s.births++
 
 	w.start(s, s.ground, s.base)
+	if len(stays) > 0 {
+		w.carryOn(s, stays, rest)
+	}
 	if s.kind == mirror && w.keepsLife {
 		s.trace, s.holdP, s.holdZ, s.holdG, s.holdPr = 0, 0, 0, 0, 0
 	}

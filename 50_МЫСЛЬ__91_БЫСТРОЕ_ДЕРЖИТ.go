@@ -1066,6 +1066,29 @@ func (n *Nava) turnedRight(act int, was, got []*big.Float) error {
 	return nil
 }
 
+// placed — сверка: носитель вместе со всеми внутри занимает ровно место своего звена (8.27). С правилом отданное считается по принятому, и ошибку
+// в чужой величине сверка «отдано = дошло» уже не видит — её видит эта.
+func (n *Nava) placed(act int) error {
+	c, nk := len(n.levels)-1, len(n.kids)
+	if !n.checking || n.levels[c].sabit == nil {
+		return nil
+	}
+	all := make([]*big.Float, nk+1)
+	for i := range all {
+		all[i] = zero().Set(whole)
+	}
+	for i := nk - 1; i >= 0; i-- {
+		b := nk
+		if u := n.kidUp[i]; u >= 0 {
+			b = u
+		}
+		all[b].Add(all[b], zero().Mul(n.kidSize[i], all[i]))
+	}
+	off := zero().Mul(all[nk], scaleOf(n.levels[c]))
+	off.Sub(off, whole)
+	return n.law(off.Abs(off).Cmp(tiny) <= 0, "акт %d: носитель вместе со всеми внутри — не место его звена (8.27)", act)
+}
+
 // keep — какую часть пришедшей волны зеркало держит следом: Раз, а по правилу — З − П, какой она была до волны.
 func (d Difference) keep() *big.Float {
 	if firmly.hold && mirror(d) {
@@ -2698,9 +2721,12 @@ func (n *Nava) live(act int) error {
 // (шаг 6); звено, перешедшее порог, инвертирует (шаг 7); каждое проверяется (шаг 3);
 // затем различие различает себя — рождается новое звено (шаг 5).
 func (n *Nava) hold(act int) error {
-	n.skipped[mOrbit] = true // пока материи с тремя частями нет; иначе снимет orbit
-	n.accord()               // третья связь слышит круги, какие они есть к началу акта (8.150)
-	n.doors()                // ДЕРЖИТ: насколько каждый открыт к началу акта
+	n.skipped[mOrbit] = true              // пока материи с тремя частями нет; иначе снимет orbit
+	n.accord()                            // третья связь слышит круги, какие они есть к началу акта (8.150)
+	n.doors()                             // ДЕРЖИТ: насколько каждый открыт к началу акта
+	if err := n.placed(act); err != nil { // ДЕРЖИТ
+		return err
+	}
 	m := len(n.levels)
 	was := make([]*big.Float, m)
 	step := make([]*big.Float, m)
