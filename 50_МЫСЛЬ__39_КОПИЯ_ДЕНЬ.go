@@ -135,6 +135,7 @@ type cfg struct {
 
 	keeps     string                                // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
 	keepsLife bool                                  // `65`: держит до своих родов; иначе — пока есть
+	bare      bool                                  // `78`: материй в список не вносить
 	returns   bool                                  // `77`: зеркало возвращает
 	pinned    bool                                  // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
 	onLife    func(w *world, m *sab, alien float64) // `74`: роды m; доля чужого за кончившуюся жизнь
@@ -1326,7 +1327,7 @@ func (w *world) deliver(s *sab) {
 		if w.lid > 0 && k.floor > w.lid {
 			continue
 		}
-		if w.cut > 0 && k.kind == mirror && k.floor >= w.cut {
+		if w.cut > 0 && k.kind == mirror && k.floor >= w.cut || w.bare && k.kind == matter { // `78`: одни зеркала
 			continue
 		}
 		w.kids = append(w.kids, k)
