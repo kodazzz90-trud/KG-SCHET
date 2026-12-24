@@ -198,8 +198,17 @@ func ownNumber(rs []*sab, e []float64, same bool) []float64 {
 		}
 		return rs[j].lies(s * rs[j].tempo)
 	}
+	slow, had, mark := lay, make([]float64, len(rs)), make([]int, len(rs)) // быстрее (блок 18): посчитанное для этого возврата второй раз не считается
+	turn := 0
+	lay = func(j int, s, k float64) float64 {
+		if mark[j] != turn {
+			had[j], mark[j] = slow(j, s, k), turn
+		}
+		return had[j]
+	}
 	for k := 1.0; k < 2000 && len(open) > 0; k++ {
 		for i := range rs {
+			turn++
 			s := k / rs[i].tempo
 			if all-e[i] <= 0 {
 				continue
