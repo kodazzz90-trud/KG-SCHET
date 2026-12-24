@@ -155,6 +155,47 @@ var wounds = []wound{
 	{"кончившийся: его дети в мере матери", "пропуск", "func (n *Nava) absorb(", "u, zero().Mul(n.kidSize[j], part)", "u, zero().Set(n.kidSize[j])"},
 }
 
+// firmWounds — порчи правила «держащий держит» (блок 13, п. 1): только для `90` и `91`, где оно есть. Ключ — снаружи: KG_DERZHIT=абвгдз KG_SLED=стороны.
+var firmWounds = []wound{
+	{"держит: насколько открыт", "чужая сторона: Г вместо разрыва", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Set(d.tension().center)"},
+	{"держит: насколько открыт", "знак", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Sub(d.face, d.tension().center)"},
+	{"держит: насколько открыт", "вдвое", "func (d Difference) opened(", "x.Sub(whole, x)", "x.Sub(whole, x.Quo(x, num(2)))"},
+	{"держит: насколько открыт", "чужая мера: без взятого", "func (d Difference) opened(", "zero().Sub(d.tension().center, d.face)", "zero().Sub(whole, zero().Mul(num(2), d.differed()))"},
+	{"держит: меры на начало акта", "до вложенных снаружи — без матери", "func (n *Nava) doors(", "up.inward(up.pass)", "zero().Set(up.pass)"},
+	{"держит: меры на начало акта", "чужая мера: доля самого вместо матери", "func (n *Nava) doors(", "up.inward(up.pass)", "zero().Mul(up.pass, d.opened())"},
+	{"держит: внутрь", "пропуск", "func (s *Sabit) inward(", "zero().Mul(x, s.open)", "x"},
+	{"держит: внутрь", "чужая сторона: непринятое", "func (s *Sabit) inward(", "zero().Mul(x, s.open)", "zero().Mul(x, zero().Sub(whole, s.open))"},
+	{"держит: ответ внутри матери", "пропуск", "func (s *Sabit) hears(", "zero().Mul(x, s.open)", "x"},
+	{"держит: ответ внутри матери", "чужая сторона: непринятое", "func (s *Sabit) hears(", "zero().Mul(x, s.open)", "zero().Mul(x, zero().Sub(whole, s.open))"},
+	{"держит: ответ внутри матери", "обычный — мимо правила", "func (n *Nava) fieldInside(", "n.kids[i].sabit.hears(zero().Mul(raz, off[b]))", "zero().Mul(raz, off[b])"},
+	{"держит: ответ внутри матери", "прибавка — мимо правила", "func (n *Nava) answerAccord(", "n.kids[i].sabit.hears(zero().Mul(raz, off))", "zero().Mul(raz, off)"},
+	{"держит: общий ответ Поля", "пропуск", "func (n *Nava) couple(", "a = zero().Mul(a, d.sabit.pass)", "_ = a"},
+	{"держит: общий ответ Поля", "чужая мера: своя доля", "func (n *Nava) couple(", "a = zero().Mul(a, d.sabit.pass)", "a = zero().Mul(a, d.sabit.open)"},
+	{"держит: ритм", "пропуск", "func (s *Sabit) turned(", "s.stand = zero().Add(s.stand, zero().Mul(num(2), got))", "_ = got"},
+	{"держит: ритм", "знак", "func (s *Sabit) turned(", "s.stand = zero().Add(", "s.stand = zero().Sub("},
+	{"держит: ритм", "чужая мера: в доле П", "func (s *Sabit) turned(", "zero().Mul(num(2), got)", "zero().Set(got)"},
+	{"держит: ритм", "и у зеркала", "func (s *Sabit) turned(", ` && s.kind == "материя"`, ""},
+	{"держит: ритм", "не вызван", "func (n *Nava) hold(", "d.sabit.turned(got)", "_ = got"},
+	{"держит: ритм", "чужая волна: за вычетом отданного", "func (n *Nava) hold(", "d.sabit.turned(got)", "d.sabit.turned(zero().Sub(got, gave))"},
+	{"держит: след", "знак", "func (d Difference) keep(", "zero().Neg(d.over())", "d.over()"},
+	{"держит: след", "вдвое", "func (d Difference) keep(", "zero().Neg(d.over())", "zero().Mul(num(-2), d.over())"},
+	{"держит: след", "пропуск", "func (d Difference) keep(", "return zero().Neg(d.over())", "return raz"},
+	{"держит: след", "мера — после волны", "func (n *Nava) hold(", "d.sabit.imprintBy(got, part)", "d.sabit.imprintBy(got, d.keep())"},
+	{"держит: след", "по-старому", "func (n *Nava) hold(", "d.sabit.imprintBy(got, part)", "d.sabit.imprint(got)"},
+	{"держит: стороны следа", "место — сумма сторон", "func (s *Sabit) imprintBy(", "s.trace.Sub(s.traceUp, s.traceDown)", "s.trace.Add(s.traceUp, s.traceDown)"},
+	{"держит: круги", "не вызвано", "func (n *Nava) spread(", "n.yield(got, gave, kgot, kgave, step, kstep, place, S)", "_ = place"},
+	{"держит: круги", "внутрь снаружи — всё", "func (n *Nava) spread(", "n.mother(i).inward(from)", "zero().Set(from)"},
+	{"держит: круги", "чужая ось", "func (n *Nava) yield(", "n.onPZ && firmly.pz || !n.onPZ && firmly.gpr", "!n.onPZ && firmly.pz || n.onPZ && firmly.gpr"},
+	{"держит: круги", "принятое не уменьшено", "func (n *Nava) yield(", "kgot[i] = zero().Mul(kgot[i], take(i))", "_ = kgot"},
+	{"держит: круги", "принято дважды", "func (n *Nava) yield(", "kgot[i] = zero().Mul(kgot[i], take(i))", "kgot[i] = zero().Mul(zero().Mul(kgot[i], take(i)), take(i))"},
+	{"держит: круги", "носитель принимает всё", "func (n *Nava) yield(", "got[c] = zero().Mul(got[c], take(nk))", "_ = got"},
+	{"держит: круги", "отдано братьям — как прежде", "func (n *Nava) yield(", "x.Quo(x.Mul(x, raz), zero().Sub(S[b], place[i]))", "x.Set(raz)"},
+	{"держит: круги", "отдано матери — как прежде", "func (n *Nava) yield(", "zero().Add(take(b), far[b])", "zero().Add(whole, far[b])"},
+	{"держит: круги", "отдано детям — как прежде", "func (n *Nava) yield(", "zero().Quo(zero().Mul(raz, inner[i]), S[i])", "raz"},
+	{"держит: круги", "звенья отдают как прежде", "func (n *Nava) yield(", "gave[j] = zero().Sub(gave[j], x.Mul(x, step[j]))", "_ = x"},
+	{"держит: круги", "носитель отдаёт как прежде", "func (n *Nava) yield(", "gave[c] = zero().Add(gave[c], x.Mul(x, step[c]))", "_ = x"},
+}
+
 var birthAct = regexp.MustCompile(`первые — на акте (\d+)`)
 
 // beside — остальные файлы того же ядра (у быстрой замены их два); порча — только в первом.
@@ -239,6 +280,9 @@ func main() {
 	clean, bad := lives(bin)
 	if bad != "" {
 		panic(bad)
+	}
+	if strings.Contains(string(src), "\nfunc (n *Nava) yield(") {
+		wounds = append(wounds, firmWounds...)
 	}
 	want := acts(clean)
 	fmt.Println("нетронутое ядро, первые роды:", want)
