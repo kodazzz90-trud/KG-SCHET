@@ -54,6 +54,8 @@ type sab struct {
 	face, p, moved    float64
 	base, ground      float64 // место рождения; место Г сейчас (8.137)
 	trace             float64
+	holdP, holdZ      float64 // `65`: след к П и к З, каждый своей суммой; место двигает их разница — trace
+	holdG, holdPr     float64 // `65`: удержано пришедшее через Г: к Г и к Пр; только запись
 	stand             float64 // `57`: где стояла Г в начале нынешнего своего СЕЙЧАС — при рождении или последних родах
 	out, low          bool
 	whole, square     bool // `59`: заменённые допущения — порог, взятое
@@ -129,6 +131,11 @@ type cfg struct {
 
 	mirG bool   // `57`, блок 7, п. 3: шаг зеркала мерит сама его Г
 	swap string // `59`, блок 8, п. 3: какое допущение заменено другим; пусто — ни одно
+
+	keeps     string          // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
+	keepsLife bool            // `65`: держит до своих родов; иначе — пока есть
+	pinned    bool            // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
+	touch     map[int]float64 // `65`: акт → волна П/З снаружи, пришедшая к пространству [Г, только для замера]
 
 	onEnd func(w *world, m *sab, before, after bool) // `53`: мать приняла кончившегося; была ли у порога до этого и после
 }
@@ -473,6 +480,9 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 	for j := 1; j < m; j++ {
 		above[j] = (above[j-1] + st[j-1]) * raz / w.links[j-1].face
 	}
+	if pz && !w.lone && w.car != nil { // `65`: толчок снаружи; кто его отдал — вне счёта, поэтому сверка «отдано = дошло» в этот акт его не видит
+		above[c] += w.touch[w.act]
+	}
 	pick := func(k *sab) float64 {
 		if pz {
 			return k.stepP
@@ -563,11 +573,19 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 	}
 	if w.check { // отдано = дошло, в мере Навы (A19, 8.149)
 		f, out, in := 1.0, 0.0, 0.0
-		for j := range m {
-			f *= scale(j)
-			out, in = out+gave[j]*f, in+got[j]*f
-			if j < len(w.links) {
-				f *= w.links[j].face
+		if w.lone { // `66`, 9.2: одни вложенные — в мере носителя: в мере Навы при 0,0034 она меньше 1e-308, и float64 её уже не держит
+			in = got[c]
+			for j, g := c-1, 1/top.size; j >= 0 && g < 1e200; j-- {
+				g /= w.links[j].face
+				in += got[j] * g
+			}
+		} else {
+			for j := range m {
+				f *= scale(j)
+				out, in = out+gave[j]*f, in+got[j]*f
+				if j < len(w.links) {
+					f *= w.links[j].face
+				}
 			}
 		}
 		if top != nil {
@@ -665,9 +683,45 @@ func (w *world) trade(s *sab, got, gave float64) {
 		w.keep(s)
 	case mirror:
 		s.carry(dx)
-		s.trace += w.raz * got
+		w.mark(s, got, 2*net)
 	}
 	s.exchange()
+}
+
+// keepsOf — какую долю пришедшего зеркало держит (`65`). dx — насколько оно уже сдвинулось этой волной: доля берётся до неё.
+func (w *world) keepsOf(s *sab, dx float64) float64 {
+	switch w.keeps {
+	case "всё":
+		return 1
+	case "З−П":
+		return dx - s.over()
+	}
+	return w.raz
+}
+
+// mark — волна П/З оставляет в зеркале след; стороны отдельно, место двигает их разница.
+func (w *world) mark(s *sab, got, dx float64) {
+	d := w.keepsOf(s, dx) * got
+	if d > 0 {
+		s.holdP += d
+	} else {
+		s.holdZ -= d
+	}
+	if !w.pinned {
+		s.trace += d
+	}
+}
+
+// markG — то же для пришедшего через Г: только запись. x > 0 — к Пр, x < 0 — к Г.
+func (w *world) markG(s *sab, x float64) {
+	if s.kind != mirror {
+		return
+	}
+	if d := w.keepsOf(s, 0) * x; d > 0 {
+		s.holdPr += d
+	} else {
+		s.holdG -= d
+	}
 }
 
 func (w *world) held(s *sab) {
@@ -801,6 +855,7 @@ func (w *world) fieldInside() {
 		a := w.raz * (k.up.all/(1+k.up.S) - w.voice(k.up))
 		k.face -= a
 		k.aIn -= a
+		w.markG(k, -a)
 	}
 }
 
@@ -1165,6 +1220,9 @@ func (w *world) deliver(s *sab) {
 	s.births++
 
 	w.start(s, s.ground, s.base)
+	if s.kind == mirror && w.keepsLife {
+		s.trace, s.holdP, s.holdZ, s.holdG, s.holdPr = 0, 0, 0, 0, 0
+	}
 	for _, k := range w.kids {
 		if k.up == s {
 			k.size /= rest
@@ -1245,6 +1303,7 @@ func (w *world) hold() {
 	cast := func(s *sab) {
 		s.face += s.got - s.gave
 		s.aGot += s.got
+		w.markG(s, s.got)
 	}
 	gone := 0
 	for _, k := range w.kids {
@@ -1296,6 +1355,7 @@ func (w *world) hold() {
 	answer := func(s *sab) {
 		s.face -= a
 		s.aField -= a
+		w.markG(s, -a)
 	}
 	if w.car != nil {
 		answer(w.car)
