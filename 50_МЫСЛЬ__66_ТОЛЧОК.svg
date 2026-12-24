@@ -14,5 +14,5 @@
 <text x="60" y="900" font-size="58" font-weight="bold" fill="#2f5288">зеркало, пространство</text>
 <rect x="450" y="940" width="220" height="220" rx="18" fill="none" stroke="#5a86c4" stroke-width="7" stroke-dasharray="14 14"/>
 <rect x="720" y="940" width="220" height="220" rx="18" fill="#5a86c4"/>
-<text x="1240" y="1070" font-size="58" text-anchor="middle" fill="#444">всегда сдвигаются</text>
+<text x="1240" y="1070" font-size="58" text-anchor="middle" fill="#444">сдвинулись</text>
 </svg>
