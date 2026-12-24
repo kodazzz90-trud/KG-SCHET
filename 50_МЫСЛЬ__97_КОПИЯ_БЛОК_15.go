@@ -103,7 +103,7 @@ func fading(out *bufio.Writer, c cfg) {
 		for j, name := range []string{"внутри пространства, матери разные", "внутри первой материи, матери разные", "дети одной матери"} {
 			t += "  " + name + " — пар: скачок суммы, доля её; отношение к скачку одного (случаев):"
 			for _, n := range sizes {
-				if a := books[j][n]; a != nil && a.n >= 100 && a.mid > 0 {
+				if a := books[j][n]; a != nil && a.n >= 50 && a.mid > 0 {
 					t += fmt.Sprintf(" %d: %.4f; %.2f (%.0f);", n, a.sum/a.mid, a.sum/a.one, a.n)
 				}
 			}
