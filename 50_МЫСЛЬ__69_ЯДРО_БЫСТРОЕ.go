@@ -3056,22 +3056,9 @@ func (n *Nava) deliver(i, act int) error {
 	}
 	// Замер (8.139): двигают ли роды целое этого места. В мере места: до взятия и после.
 	mean := func() [2]*big.Float {
-		_, all, S := n.away()
-		took := make([]*big.Float, len(n.kids)) // взятое i и всех, кто в нём, в его мере
-		for j := len(n.kids) - 1; j >= i; j-- {
-			if took[j] == nil {
-				took[j] = zero()
-			}
-			took[j].Add(took[j], zero().Abs(n.kids[j].moved()))
-			if u := n.kidUp[j]; u >= i {
-				if took[u] == nil {
-					took[u] = zero()
-				}
-				took[u].Add(took[u], zero().Mul(took[j], n.kidSize[j]))
-			}
-		}
-		w := zero().Add(whole, S[i])
-		return [2]*big.Float{zero().Quo(zero().Add(all[i], took[i]), w), zero().Quo(all[i], w)}
+		all, took, S := n.within1(i) // быстрее: только он сам и все, кто в нём; прежде считалась вся Нава на каждые роды
+		w := zero().Add(whole, S)
+		return [2]*big.Float{zero().Quo(zero().Add(all, took), w), zero().Quo(all, w)}
 	}
 	var before [2]*big.Float
 	if i >= 0 {

@@ -391,6 +391,35 @@ func (n *Nava) alone(i int, stone *big.Float, F, FK []*big.Float, w *brood) (sum
 	return sum, heard
 }
 
+// within1 — целое места одного вложенного i, со всем, что в нём: то же, что away даёт для i, но остальная Нава не считается. took — взятое в паре
+// у них же. Порядок сложения тот же: от последнего к i.
+func (n *Nava) within1(i int) (all, took, S *big.Float) {
+	nk := len(n.kids)
+	in := make([]bool, nk-i) // кто внутри i, сам i — первый
+	in[0] = true
+	alls, tooks, Ss := make([]*big.Float, nk-i), make([]*big.Float, nk-i), make([]*big.Float, nk-i)
+	for j := i; j < nk; j++ {
+		if u := n.kidUp[j]; j > i {
+			in[j-i] = u >= i && in[u-i]
+		}
+		if in[j-i] {
+			alls[j-i], tooks[j-i], Ss[j-i] = voice(n.kids[j]), zero(), zero()
+		}
+	}
+	for j := nk - 1; j > i; j-- {
+		if k := j - i; in[k] {
+			u, size := n.kidUp[j]-i, n.kidSize[j]
+			alls[u].Add(alls[u], zero().Mul(alls[k], size))
+			tooks[k].Add(tooks[k], zero().Abs(n.kids[j].moved()))
+			tooks[u].Add(tooks[u], zero().Mul(tooks[k], size))
+			place := zero().Add(whole, Ss[k])
+			Ss[u].Add(Ss[u], place.Mul(place, size))
+		}
+	}
+	tooks[0].Add(tooks[0], zero().Abs(n.kids[i].moved()))
+	return alls[0], tooks[0], Ss[0]
+}
+
 // clock — для замера: акт, вложенных, секунд от начала (KG_TIME=1, в поток ошибок).
 type clock struct {
 	on   bool
