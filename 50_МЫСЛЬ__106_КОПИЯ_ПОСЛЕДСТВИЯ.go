@@ -273,3 +273,258 @@ func after19(out *bufio.Writer, c cfg) {
 		out.Flush()
 	}
 }
+
+func init() {
+	modes["запись"] = wrote19
+	modes["на родах матери"] = closer19
+}
+
+// ─── 19.2 ───
+
+func wrote19(out *bufio.Writer, c cfg) {
+	marks := []string{"ППЗЗ", "ПЗПЗ", "ПЗЗП", "ЗППЗ", "ЗПЗП", "ЗЗПП"}
+	for _, raz := range razs18(c) {
+		k := base18(c, raz)
+		ls := lives18(k, "в + все", 2)
+		type scene struct {
+			path     string
+			n        int
+			from, to int
+		}
+		var scenes []scene
+		for _, p := range paths18(ls) {
+			l := ls[p]
+			for n := 1; n+1 < len(l.act); n++ {
+				if l.act[n+1]-l.act[n] >= int(.34/raz) && l.act[n+1]+int(.3/raz) < k.acts {
+					scenes = append(scenes, scene{p, n + 2, l.act[n], l.act[n+1]})
+					break
+				}
+			}
+		}
+		found := len(scenes)
+		scenes = some18(scenes, *scenes18)
+		at := map[int]bool{}
+		for _, s := range scenes {
+			at[s.from] = true
+		}
+		ws := forks(k, "в + все", at)
+		type print struct {
+			draw       []float64
+			place, num float64
+			ok         bool
+		}
+		run := func(sc scene, mark string) (r print) {
+			q, b := cfg18(k, "в + все")
+			look := max(3, int(.1/raz))
+			q.acts = sc.to + soon + look + 1
+			child := fmt.Sprintf("%s/%d+1", sc.path, sc.n)
+			var sides []rune
+			if mark != "" {
+				sides = []rune(mark)
+			}
+			failed := false
+			n := 0.0
+			q.each = func(w *world) {
+				for i, s := range sides {
+					if w.act == sc.from+int(math.Round(float64(sc.to-sc.from)*float64(i+1)/5)) {
+						x := raz
+						if s == 'З' {
+							x = -x
+						}
+						failed = failed || !touch18(w, sc.path, x)
+					}
+				}
+				if r.draw == nil {
+					if s := w.find(child); s != nil && s.on > 0 {
+						r.draw, r.place = drawn(s), s.stand
+					}
+				}
+				for _, h := range b.now {
+					if h.m.path != sc.path || n >= float64(look) {
+						continue
+					}
+					for _, v := range h.vs {
+						if v.s.path == child {
+							r.num += v.num
+							n++
+						}
+					}
+				}
+			}
+			ws[sc.from].clone(q).run()
+			r.num /= n
+			r.ok = !failed && r.draw != nil && n == float64(look)
+			return
+		}
+		type row struct {
+			ok   bool
+			look [6][3][]float64 // рисунок круга, ритм, число — против двойника без касаний
+		}
+		rs := make([]row, len(scenes))
+		parallel(len(scenes), func(i int) {
+			calm := run(scenes[i], "")
+			if !calm.ok {
+				return
+			}
+			for j, m := range marks {
+				p := run(scenes[i], m)
+				if !p.ok {
+					return
+				}
+				d := make([]float64, len(p.draw))
+				for q := range d {
+					d[q] = p.draw[q] - calm.draw[q]
+				}
+				rs[i].look[j] = [3][]float64{d, {(p.place - calm.place) / raz}, {p.num - calm.num}}
+			}
+			rs[i].ok = true
+		})
+		var good []row
+		for _, r := range rs {
+			if r.ok {
+				good = append(good, r)
+			}
+		}
+		fmt.Fprintf(out, "Раз %v: матерей %d из %d взятых, найдено %d; случайно — 0.167\n", raz, len(good), len(scenes), found)
+		for l, name := range []string{"рисунок круга", "ритм", "число согласия"} {
+			var hit []float64
+			size := 0.0
+			for i, r := range good {
+				h := 0.0
+				for j := range marks {
+					best, near := -1, math.Inf(1)
+					for m := range marks {
+						d := 0.0
+						for q := range r.look[j][l] {
+							mid := 0.0
+							for o, other := range good {
+								if o != i {
+									mid += other.look[m][l][q] / float64(len(good)-1)
+								}
+							}
+							x := r.look[j][l][q] - mid
+							d += x * x
+						}
+						if d < near {
+							best, near = m, d
+						}
+					}
+					if best == j {
+						h += 1. / float64(len(marks))
+					}
+					for _, x := range r.look[j][l] {
+						size += x * x / float64(len(r.look[j][l])*len(marks)*len(good))
+					}
+				}
+				hit = append(hit, h)
+			}
+			m, sd := mean(hit)
+			se := sd / math.Sqrt(float64(max(1, len(hit))))
+			fmt.Fprintf(out, "  %s: угадано %.3f ± %.3f (%+.1f погрешности сверх случайного); сам сдвиг от касаний %.4f\n", name, m, se, (m-1./6)/se, math.Sqrt(size))
+		}
+		for j, m := range marks {
+			var x []float64
+			for _, r := range good {
+				x = append(x, r.look[j][1][0])
+			}
+			fmt.Fprintf(out, "    %s: место, где взят ритм, сдвинуто на %s Раза\n", m, pm(x))
+		}
+		out.Flush()
+	}
+}
+
+// ─── 19.3 ───
+
+func closer19(out *bufio.Writer, c cfg) {
+	for _, raz := range razs18(c) {
+		k, _ := cfg18(base18(c, raz), "в + все")
+		type pair struct {
+			m      string
+			a, b   *sab
+			na, nb int // сколько раз [Г, счёт] рожали к этим родам матери
+			num    float64
+			r0, g0 float64
+			r1, g1 float64
+			doneA  [2]float64
+			doneB  [2]float64
+			gotA   bool
+			gotB   bool
+		}
+		var open, all []*pair
+		mother := map[string]bool{}
+		last := map[*sab]int{}
+		k.onDeliver = func(w *world, s *sab) { mother[s.path] = true }
+		k.each = func(w *world) {
+			var still []*pair
+			for _, p := range open {
+				if !p.gotA && p.a.births > p.na {
+					p.gotA, p.doneA = true, [2]float64{p.a.stand, p.a.ground}
+				}
+				if !p.gotB && p.b.births > p.nb {
+					p.gotB, p.doneB = true, [2]float64{p.b.stand, p.b.ground}
+				}
+				if p.gotA && p.gotB {
+					p.r1, p.g1 = abs(p.doneA[0]-p.doneB[0])/raz, abs(p.doneA[1]-p.doneB[1])/raz
+					all = append(all, p)
+				} else {
+					still = append(still, p)
+				}
+			}
+			open = still
+			kids := map[*sab][]*sab{}
+			for _, s := range w.kids {
+				if s.kind == matter && s.on > 0 && s.tempo > 0 && !s.gone && s.born < w.act && last[s] == s.births && mother[s.up.path] {
+					s.curve()
+					kids[s.up] = append(kids[s.up], s)
+				}
+				last[s] = s.births
+			}
+			for _, m := range append([]*sab{w.car}, w.kids...) {
+				for i, a := range kids[m] {
+					for _, b := range kids[m][:i] {
+						n := ownNumber([]*sab{a, b}, []float64{1, 1}, true)
+						open = append(open, &pair{m: m.path, a: a, b: b, na: a.births, nb: b.births, num: max(n[0], n[1]),
+							r0: abs(a.stand-b.stand) / raz, g0: abs(a.ground-b.ground) / raz})
+					}
+				}
+			}
+			clear(mother)
+		}
+		why := newWorld(k).run()
+		sort.SliceStable(all, func(i, j int) bool { return all[i].r0 < all[j].r0 })
+		type score struct{ r, g, n float64 }
+		by := map[string]*score{}
+		var gap [2]float64
+		blocks := 0.0
+		for i := 0; i+8 <= len(all); i += 8 {
+			bl := append([]*pair(nil), all[i:i+8]...)
+			var mr, mg float64
+			for _, p := range bl {
+				mr, mg = mr+(p.r0-p.r1)/8, mg+(p.g0-p.g1)/8
+			}
+			sort.SliceStable(bl, func(i, j int) bool { return bl[i].num < bl[j].num })
+			blocks++
+			for q, s := range map[int]float64{0: -1, 1: -1, 6: 1, 7: 1} {
+				p := bl[q]
+				e := by[p.m]
+				if e == nil {
+					e = &score{}
+					by[p.m] = e
+				}
+				e.r, e.g, e.n = e.r+2*s*(p.r0-p.r1-mr), e.g+2*s*(p.g0-p.g1-mg), e.n+1
+				if s > 0 {
+					gap[1] += p.num / 2
+				} else {
+					gap[0] += p.num / 2
+				}
+			}
+		}
+		var r, g []float64
+		for _, p := range sorted18(by) {
+			r, g = append(r, by[p].r/by[p].n), append(g, by[p].g/by[p].n)
+		}
+		out.WriteString(fmt.Sprintf("Раз %v (%s): пар %d, матерей %d; число у согласных %.3f, у несогласных %.3f; согласные сошлись больше: место, где взят ритм, на %s Раза; место Г на %s Раза\n",
+			raz, why, len(all), len(by), gap[1]/blocks, gap[0]/blocks, pm(r), pm(g)))
+		out.Flush()
+	}
+}
