@@ -34,18 +34,21 @@ type turn19 struct {
 	ok     bool
 }
 
+// life19 — одна жизнь материи: от родов до родов; число согласия у матери в начале.
+type life19 struct {
+	path      string
+	from, to  int
+	size, num float64
+	sings     bool
+}
+
+func (l *life19) floor() int { return strings.Count(l.path, "/") }
+
 func after19(out *bufio.Writer, c cfg) {
 	for _, raz := range three18(c) {
 		k := base18(c, raz)
 		tail := int(*tail19 / raz)
-		type life struct {
-			path       string
-			from, to   int
-			size, num  float64
-			toG, toPr  float64
-			kids       bool
-			sings, bad bool
-		}
+		type life = life19
 		// Один прогон ради сцен: жизни материй и число согласия у матери в начале каждой.
 		var lives []*life
 		now := map[string]*life{}
@@ -91,37 +94,39 @@ func after19(out *bufio.Writer, c cfg) {
 		sort.SliceStable(all, func(i, j int) bool { return all[i].num < all[j].num })
 		low, high := all[:len(all)/4], all[len(all)-len(all)/4:]
 		type scene struct {
-			x, y *life
-			t    int
+			x, y *life19
 		}
 		var scenes []scene
 		for _, x := range high {
 			var y *life
-			t := x.from + 2
+			far := func(l *life) float64 { // насколько несхожи величиной и сроком жизни
+				return abs(math.Log(l.size/x.size)) + abs(math.Log(float64(l.to-l.from)/float64(x.to-x.from)))
+			}
 			for _, l := range low {
 				r := l.size / x.size
-				if l.path == x.path || r < .5 || r > 2 || t < l.from+2 || float64(t-l.from) > float64(l.to-l.from)/3 {
+				if l.path == x.path || r < .5 || r > 2 || l.floor() != x.floor() {
 					continue
 				}
-				if y == nil || abs(math.Log(r)) < abs(math.Log(y.size/x.size)) {
+				if y == nil || far(l) < far(y) {
 					y = l
 				}
 			}
 			if y != nil {
-				scenes = append(scenes, scene{x, y, t})
+				scenes = append(scenes, scene{x, y})
 			}
 		}
 		found := len(scenes)
 		scenes = some18(scenes, *scenes18)
 		at := map[int]bool{}
 		for _, s := range scenes {
-			at[s.t] = true
+			at[s.x.from+2], at[s.y.from+2] = true, true
 		}
 		ws := forks(k, "в + все", at)
-		// run — watch: за кем смотреть; deaf: до него прибавка не доходит; more: добавка ему, акт за актом.
-		run := func(sc scene, watch string, deaf bool, more []float64) *turn19 {
+		// run — за кем смотреть, от начала его жизни; deaf: до него прибавка не доходит; more: добавка ему, акт за актом.
+		run := func(l *life, deaf bool, more []float64) *turn19 {
+			watch, t := l.path, l.from+2
 			q, b := cfg18(k, "в + все")
-			q.acts = sc.t + tail
+			q.acts = t + tail
 			r := &turn19{births: map[string][]int{}, kids: map[string]child19{}}
 			if deaf {
 				b.deaf = func(w *world, s *sab) bool { return r.first == 0 && s.path == watch }
@@ -138,7 +143,7 @@ func after19(out *bufio.Writer, c cfg) {
 				old(w)
 				if r.first == 0 {
 					r.got = append(r.got, sum)
-					if i := w.act - sc.t - 1; i >= 0 && i < len(more) {
+					if i := w.act - t - 1; i >= 0 && i < len(more) {
 						give(w.find(watch), more[i])
 					}
 				}
@@ -159,7 +164,7 @@ func after19(out *bufio.Writer, c cfg) {
 					}
 				}
 			}
-			why := ws[sc.t].clone(q).run()
+			why := ws[t].clone(q).run()
 			r.ok = r.first > 0 && strings.Contains(why, "предел")
 			return r
 		}
@@ -173,13 +178,13 @@ func after19(out *bufio.Writer, c cfg) {
 		rs := make([]res, len(scenes))
 		parallel(len(scenes), func(i int) {
 			sc := scenes[i]
-			is := run(sc, sc.x.path, false, nil)
+			is := run(sc.x, false, nil)
 			if !is.ok {
 				return
 			}
-			calm := run(sc, sc.y.path, false, nil) // тот же ход, но смотрят за Y
-			mute := run(sc, sc.x.path, true, nil)
-			more := run(sc, sc.y.path, false, is.got)
+			calm := run(sc.y, false, nil) // тот же ход, но смотрят за Y от начала его жизни
+			mute := run(sc.x, true, nil)
+			more := run(sc.y, false, is.got)
 			if !calm.ok || !mute.ok || !more.ok {
 				return
 			}
@@ -201,12 +206,12 @@ func after19(out *bufio.Writer, c cfg) {
 				}
 				r.place[j] /= r.kids[j]
 				r.draw[j] /= r.kids[j]
-				who := sc.x.path
+				who, from := sc.x.path, sc.x.from+2
 				if j == 1 {
-					who = sc.y.path
+					who, from = sc.y.path, sc.y.from+2
 				}
 				for h, span := range []float64{1, 2, 4} {
-					end := sc.t + int(span/raz)
+					end := from + int(span/raz)
 					cut := func(a []int) string {
 						t := ""
 						for _, x := range a {
