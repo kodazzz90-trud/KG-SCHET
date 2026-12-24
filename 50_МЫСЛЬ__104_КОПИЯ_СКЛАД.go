@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	"math"
+	"math/rand/v2"
 	"sort"
 )
 
@@ -402,6 +403,160 @@ func towards18(out *bufio.Writer, c cfg) {
 			b, _ := mean(last)
 			fmt.Fprintf(out, "  %s: жизней %.0f; актов к равенству %.3f, от него %.3f; перевес в начале жизни %.3f, самый большой %.3f, в конце %.3f; к концу больше, чем в начале, у %.3f жизней; рожавшие трижды и больше: перевес в первой жизни %.3f, в последней %.3f, вырос у %.0f из %d\n",
 				kindName(kind), n, to/(to+from), from/(to+from), start/n, far/n, end/n, higher/n, a, b, grow, len(first))
+		}
+		out.Flush()
+	}
+}
+
+func init() { modes["спираль"] = spiral18 }
+
+// spiral18 — A31: возвращаются ли места, в которых рожает одна и та же материя.
+func spiral18(out *bufio.Writer, c cfg) {
+	for _, raz := range three18(c) {
+		ls := lives18(base18(c, raz), "в + все", 3)
+		const lags = 6
+		var got, dice, n [lags + 1]float64
+		rows := 0
+		shuffle := rand.New(rand.NewPCG(18, 31)) // [Г, только для счёта] зерно постоянное
+		for _, p := range paths18(ls) {
+			g := ls[p].g
+			if len(g) < 8 {
+				continue
+			}
+			rows++
+			m := float64(len(g))
+			// без среднего и наклона
+			var st, sg, stt, stg float64
+			for i, x := range g {
+				t := float64(i)
+				st, sg, stt, stg = st+t, sg+x, stt+t*t, stg+t*x
+			}
+			b := (m*stg - st*sg) / (m*stt - st*st)
+			a := (sg - b*st) / m
+			y := make([]float64, len(g))
+			sq := 0.0
+			for i, x := range g {
+				y[i] = x - a - b*float64(i)
+				sq += y[i] * y[i] / m
+			}
+			tie := func(y []float64, l int) (s float64) {
+				for i := l; i < len(y); i++ {
+					s += y[i] * y[i-l] / sq
+				}
+				return
+			}
+			for l := 1; l <= lags; l++ {
+				got[l] += tie(y, l)
+				n[l] += float64(len(y) - l)
+			}
+			const tries = 200
+			for range tries {
+				z := append([]float64(nil), y...)
+				shuffle.Shuffle(len(z), func(i, j int) { z[i], z[j] = z[j], z[i] })
+				for l := 1; l <= lags; l++ {
+					dice[l] += tie(z, l) / tries
+				}
+			}
+		}
+		fmt.Fprintf(out, "Раз %v: материй с восемью родами %d;", raz, rows)
+		for l := 1; l <= lags; l++ {
+			d := (got[l] - dice[l]) / n[l]
+			fmt.Fprintf(out, " через %d — %+.3f ± %.3f;", l, d, 1/math.Sqrt(n[l]))
+		}
+		fmt.Fprintln(out)
+		out.Flush()
+	}
+}
+
+func init() { modes["избыток"] = excess18 }
+
+// excess18 — `06`, `07`: к чему ведёт избыток глубины, плотности и замкнутости.
+func excess18(out *bufio.Writer, c cfg) {
+	for _, raz := range three18(c) {
+		k, _ := cfg18(base18(c, raz), "в + все")
+		type act struct{ g, step float64 }
+		type life struct {
+			p, n float64 // П в начале; сколько актов
+			dead bool
+		}
+		acts, lives := map[int][]act{}, map[int][]life{}
+		type mem struct {
+			p, g float64
+			life life
+		}
+		was := map[*sab]*mem{}
+		fresh := map[*sab]bool{}
+		k.onDeliver = func(w *world, s *sab) { fresh[s] = true }
+		k.each = func(w *world) {
+			now := map[*sab]bool{}
+			for _, s := range w.kids {
+				if s.kind == space {
+					continue
+				}
+				now[s] = true
+				m := was[s]
+				if m != nil && fresh[s] {
+					lives[s.kind] = append(lives[s.kind], m.life)
+					m = nil
+				}
+				if m == nil {
+					was[s] = &mem{s.p, 1 - s.face, life{p: s.p}}
+					continue
+				}
+				acts[s.kind] = append(acts[s.kind], act{m.g, abs(s.p - m.p)})
+				m.p, m.g = s.p, 1-s.face
+				m.life.n++
+			}
+			for s, m := range was {
+				if !now[s] {
+					m.life.dead = true
+					lives[s.kind] = append(lives[s.kind], m.life)
+					delete(was, s)
+				}
+			}
+			clear(fresh)
+		}
+		why := newWorld(k).run()
+		fmt.Fprintf(out, "Раз %v (%s)\n", raz, why)
+		for _, kind := range []int{matter, mirror} {
+			a := acts[kind]
+			sort.SliceStable(a, func(i, j int) bool { return a[i].g < a[j].g })
+			q := len(a) / 4
+			move := func(a []act) (float64, float64) {
+				var x []float64
+				for _, v := range a {
+					x = append(x, v.step/raz)
+				}
+				m, sd := mean(x)
+				return m, sd / math.Sqrt(float64(max(1, len(x))))
+			}
+			lo, le := move(a[:q])
+			hi, he := move(a[len(a)-q:])
+			l := lives[kind]
+			sort.SliceStable(l, func(i, j int) bool {
+				if kind == mirror { // избыток З — малая П
+					return l[i].p > l[j].p
+				}
+				return l[i].p < l[j].p
+			})
+			q = len(l) / 4
+			fate := func(l []life) (dead, long, n float64) {
+				born := 0.0
+				for _, v := range l {
+					n++
+					if v.dead {
+						dead++
+					} else {
+						born++
+						long += v.n * raz
+					}
+				}
+				return dead, long / max(1, born), n
+			}
+			d1, t1, n1 := fate(l[:q])
+			d2, t2, n2 := fate(l[len(l)-q:])
+			fmt.Fprintf(out, "  %s: П/З за акт, в Разах, — при малой Г %.4f ± %.4f, при большой %.4f ± %.4f (актов %d); жизни с малым избытком — кончились %.0f из %.0f, до родов %.3f; с большим — %.0f из %.0f, до родов %.3f\n",
+				kindName(kind), lo, le, hi, he, len(a), d1, n1, t1, d2, n2, t2)
 		}
 		out.Flush()
 	}

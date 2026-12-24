@@ -422,6 +422,8 @@ func razs18(c cfg) []float64 {
 
 // ─── 1Б ───
 
+var hows18 = flag.String("hows", "в + все|в|нет", "`103`: как слышат")
+
 var far18 = flag.Bool("far", false, "`103`: пары, у которых темпы дальше всех")
 
 var kin18 = flag.String("kin", "чужие", "`103`: Y — «чужие», «внук»")
@@ -435,7 +437,7 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 			t1, t2, t3 int
 			gap        float64 // разница мест, где взяты ритмы, в Разах
 		}
-		for _, how := range []string{"в + все", "в", "нет"} {
+		for _, how := range strings.Split(*hows18, "|") {
 			ls := lives18(k, how, 3)
 			ps := paths18(ls)
 			top := func(p string) string {
@@ -489,8 +491,8 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 				gaps = append(gaps, s.gap)
 			}
 			ws := forks(k, how, at)
-			const looks = 5
-			names := [looks]string{"число согласия там, где слышны оба", "число согласия, всё вместе", "прибавка за окно, в Разах", "Пр в конце окна, в Разах", "следующие роды, акты · Раз"}
+			const looks = 7
+			names := [looks]string{"число согласия там, где слышны оба", "число согласия, всё вместе", "прибавка за окно, в Разах", "Пр в конце окна, в Разах", "следующие роды, акты · Раз", "близость темпов, в Разах", "число двоих наедине"}
 			run := func(sc scene, dx, dy float64) (r [looks]float64, ok bool) {
 				q, b := cfg18(k, how)
 				q.acts = sc.t2 - 1
@@ -532,6 +534,14 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 							r[2] += abs((h.m.all/(1+h.m.S) - w.voice(h.m)) * mine)
 						}
 					}
+					// шаги, на которых узнавание может оборваться: темпы сблизились? двое наедине слышнее?
+					if a, b := w.find(sc.x), w.find(sc.y); a != nil && b != nil && a.tempo > 0 && b.tempo > 0 {
+						r[5] -= abs(a.tempo-b.tempo) / raz / raz
+						a.curve()
+						b.curve()
+						p := ownNumber([]*sab{a, b}, []float64{1, 1}, true)
+						r[6] += p[0]
+					}
 					if s := w.find(sc.x); s != nil && w.act == from+window-1 {
 						r[3] = s.face / raz
 					}
@@ -560,7 +570,7 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 				if born["ещё"] == 0 || n < float64(window) || born[sc.y] == 0 || born[sc.y] > sc.t2+soon {
 					return r, false
 				}
-				r[0], r[1] = r[0]/n, r[1]/n
+				r[0], r[1], r[5], r[6] = r[0]/n, r[1]/n, r[5]/n, r[6]/n
 				r[4] = float64(born["ещё"]) * raz
 				return r, true
 			}
