@@ -479,3 +479,50 @@ func wrote21(out *bufio.Writer, c cfg) {
 		out.Flush()
 	}
 }
+
+func init() { modes["лучший один"] = alone21 }
+
+// alone21 — если бы каждый слышал одного, с кем в самом глубоком ладу (блок 21, п. 3): середина такого числа рядом с нынешним, по мере роста Навы.
+func alone21(out *bufio.Writer, c cfg) {
+	for _, raz := range razs18(c) {
+		k, b := cfg18(base18(c, raz), "в + все")
+		k.each = func(w *world) {
+			if w.act%max(1, k.acts/8) != 0 {
+				return
+			}
+			var all []*sab
+			for _, s := range w.kids {
+				if s.on > 0 && s.tempo > 0 {
+					s.curve()
+					all = append(all, s)
+				}
+			}
+			if len(all) < 2 {
+				return
+			}
+			now := map[*sab]float64{}
+			for _, h := range b.now {
+				for _, v := range h.vs {
+					now[v.s] = max(now[v.s], v.num)
+				}
+			}
+			best, is := make([]float64, len(all)), []float64{}
+			parallel(len(all), func(i int) {
+				for j := range all {
+					if j != i {
+						best[i] = max(best[i], ownNumber([]*sab{all[i], all[j]}, []float64{1, 1}, true)[0])
+					}
+				}
+			})
+			for _, s := range all {
+				is = append(is, now[s])
+			}
+			sort.Float64s(best)
+			sort.Float64s(is)
+			n := len(all)
+			fmt.Fprintf(out, "Раз %v, акт %d, материй %d: лучший один — середина %.3f, наименьшее %.3f; нынешнее — середина %.3f, от %.3f до %.3f\n", raz, w.act, n, best[n/2], best[0], is[n/2], is[0], is[n-1])
+		}
+		newWorld(k).run()
+		out.Flush()
+	}
+}
