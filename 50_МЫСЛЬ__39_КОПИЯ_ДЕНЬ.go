@@ -98,7 +98,8 @@ type sab struct {
 	self     []float64 // `50`: как круг, сдвинутый на долю обхода, ложится сам на себя; форма дана рождением
 	self0    float64   // `50`: средний квадрат отхода по кругу при рождении
 
-	take, acc, over1 float64 // -soft: принятая доля волны; принято им и всеми внутри; отдано вверх на единицу камня
+	open, pass, inner float64 // `80`: какую долю пришедшего принимает; какая доходит до него снаружи через всех над ним; принято всеми внутри
+	take, acc, over1  float64 // -soft: принятая доля волны; принято им и всеми внутри; отдано вверх на единицу камня
 }
 
 type cfg struct {
@@ -136,6 +137,7 @@ type cfg struct {
 	keeps     string                                // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
 	keepsLife bool                                  // `65`: держит до своих родов; иначе — пока есть
 	bare      bool                                  // `78`: материй в список не вносить
+	firm      firm12                                // `80`, блок 12, п. 1: держащий держит настолько, насколько он больше открывающего; к чему применено
 	returns   bool                                  // `77`: зеркало возвращает
 	pinned    bool                                  // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
 	onLife    func(w *world, m *sab, alien float64) // `74`: роды m; доля чужого за кончившуюся жизнь
@@ -605,7 +607,7 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 			if b != top {
 				stone = pick(b)
 			}
-			k.in = stone*raz/b.S + b.in
+			k.in = stone*raz/b.S + b.in*w.gate(b)
 			k.far = 1 + b.far
 			if b.nkids > 1 && w.swap != "братья" {
 				k.in += raz * (b.T - k.part)
@@ -625,6 +627,9 @@ func (w *world) spread(st []float64, pz bool) (got, gave []float64) {
 	}
 	if w.extra != nil && len(w.kids) > 0 {
 		w.extra(w, pz)
+	}
+	if w.firm != (firm12{}) && top != nil {
+		w.yield(got, gave, st, pz, geo)
 	}
 	if w.soft && pz && len(w.kids) > 0 {
 		w.soften(got, gave, st, geo)
@@ -731,6 +736,11 @@ func (w *world) trade(s *sab, got, gave float64) {
 			s.licks[i].y += dx
 		}
 	case matter:
+		if w.firm.rhythm { // `80`, (д): ритм меняет только принятая волна, не свой ход
+			if s.stand += 2 * got; s.stand <= 0 {
+				halt("%s: волна увела ритм за равенство (8.157)", s.name())
+			}
+		}
 		s.ground += dx
 		for i := range s.licks {
 			s.licks[i].y += dx
@@ -748,6 +758,9 @@ func (w *world) trade(s *sab, got, gave float64) {
 
 // keepsOf — какую долю пришедшего зеркало держит (`65`). dx — насколько оно уже сдвинулось этой волной: доля берётся до неё.
 func (w *world) keepsOf(s *sab, dx float64) float64 {
+	if w.firm.hold { // `80`
+		return dx - s.over()
+	}
 	switch w.keeps {
 	case "всё":
 		return 1
@@ -926,7 +939,7 @@ func (w *world) fieldInside() {
 		k.up.all += k.size * k.all
 	}
 	for _, k := range w.kids {
-		a := w.raz * (k.up.all/(1+k.up.S) - w.voice(k.up))
+		a := w.raz * (k.up.all/(1+k.up.S) - w.voice(k.up)) * w.hears(k)
 		k.face -= a
 		k.aIn -= a
 		w.markG(k, -a)
@@ -1343,6 +1356,7 @@ func (w *world) hold() {
 	if w.before != nil && w.car != nil {
 		w.before(w)
 	}
+	w.doors()
 	st, sp := make([]float64, 0, len(w.links)+1), make([]float64, 0, len(w.links)+1)
 	for i := range w.links {
 		l := &w.links[i]
@@ -1438,6 +1452,7 @@ func (w *world) hold() {
 		a = 0
 	}
 	answer := func(s *sab) {
+		a := a * s.pass // `80`; без правила pass — единица
 		s.face -= a
 		s.aField -= a
 		w.markG(s, -a)

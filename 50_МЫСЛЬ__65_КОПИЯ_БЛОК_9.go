@@ -46,6 +46,9 @@ func (k keeping) String() string {
 // now9 — нынешнее ядро: ритм от родов до родов, кончившийся — прежними различиями, третья связь.
 func now9(c cfg, k keeping) cfg {
 	c.tempo, c.back, c.keeps, c.keepsLife = "жизнь", true, k.keeps, k.life
+	if c.firm == (firm12{}) { // `80`: правило блока 12, только по ключу -firm
+		c.firm = firmFlag
+	}
 	return swapped(c, "")
 }
 

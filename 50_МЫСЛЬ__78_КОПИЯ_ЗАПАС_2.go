@@ -215,7 +215,10 @@ func manyDeep(out *bufio.Writer, c cfg) {
 					if u != m {
 						continue
 					}
-					x := w.raz * place * w.voice(s) / (1 + w.car.S)
+					x := w.raz * place * w.voice(s) / (1 + w.car.S) * w.hears(m)
+					if w.firm.gpr { // `80`: принято материей
+						up *= m.open
+					}
 					ring[d] += up
 					field[d] += x
 					r.one[d] = max(r.one[d], (abs(up)+abs(x))/m.step)

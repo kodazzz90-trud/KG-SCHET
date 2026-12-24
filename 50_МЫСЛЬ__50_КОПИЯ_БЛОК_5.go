@@ -293,7 +293,7 @@ func act5(c *cfg, name string, from float64) *book {
 				rs = rs[1:]
 			}
 			if b.both && len(rs) < len(ch.rs) && !m.gone { // 8.154, поправка 1: мать среди согласных получает то же, в своей мере
-				x := a * m.accord * ch.um
+				x := a * m.accord * ch.um * w.hears(m)
 				give(m, x)
 				if b.giftUp != nil {
 					b.giftUp(m, x)
@@ -312,7 +312,7 @@ func act5(c *cfg, name string, from float64) *book {
 				if k.gone {
 					continue
 				}
-				x := a * m.accord
+				x := a * m.accord * w.hears(k) // `80`, (г); без правила — единица
 				if w.since() >= from {
 					b.usual += abs(a)
 				}

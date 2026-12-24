@@ -53,7 +53,11 @@ func life11(c cfg, pushes []push, direct bool, lead *lead11, births int) *family
 		if direct && first != nil {
 			for _, p := range pushes {
 				if p.act == w.act {
-					w.trade(first, p.x, 0)
+					x := p.x
+					if w.firm.pz { // `80`: и это касание принято на свою долю
+						x *= first.opened()
+					}
+					w.trade(first, x, 0)
 				}
 			}
 		}
