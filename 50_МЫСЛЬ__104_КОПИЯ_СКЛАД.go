@@ -335,3 +335,74 @@ func moving18(out *bufio.Writer, c cfg) {
 
 // core18 — ключ -core: прежние пробы с третьей связью нынешнего ядра (8.163, 8.164).
 var core18 = flag.Bool("core", false, "")
+
+func init() { modes["к равенству"] = towards18 }
+
+// towards18 — A38, две строки: «толкает к П=З» и «удерживает от нарастания». Жизнь от родов до родов: сколько актов перевес шёл к равенству и сколько от него,
+// где он в начале, у дальнего края и в конце; и по жизням одного и того же — растёт ли он.
+func towards18(out *bufio.Writer, c cfg) {
+	for _, raz := range three18(c) {
+		k, _ := cfg18(base18(c, raz), "в + все")
+		type trip struct {
+			x []float64
+		}
+		now, lives := map[*sab]*trip{}, map[*sab][]*trip{}
+		k.onDeliver = func(w *world, s *sab) {
+			if t := now[s]; t != nil && len(t.x) > 1 {
+				lives[s] = append(lives[s], t)
+			}
+			delete(now, s)
+		}
+		k.each = func(w *world) {
+			for _, s := range w.kids {
+				if s.kind == space {
+					continue
+				}
+				if now[s] == nil {
+					now[s] = &trip{}
+				}
+				now[s].x = append(now[s].x, abs(s.over()))
+			}
+		}
+		w := newWorld(k)
+		why := w.run()
+		fmt.Fprintf(out, "Раз %v (%s)\n", raz, why)
+		for _, kind := range []int{matter, mirror} {
+			var to, from, start, far, end, grow float64
+			var first, last []float64
+			n, higher := 0.0, 0.0
+			for _, s := range w.kids {
+				if s.kind != kind {
+					continue
+				}
+				for _, t := range lives[s] {
+					top := 0.0
+					for i, x := range t.x {
+						top = max(top, x)
+						if i > 0 && x < t.x[i-1] {
+							to++
+						} else if i > 0 && x > t.x[i-1] {
+							from++
+						}
+					}
+					n++
+					start, far, end = start+t.x[0], far+top, end+t.x[len(t.x)-1]
+					if t.x[len(t.x)-1] > t.x[0] {
+						higher++
+					}
+				}
+				if l := lives[s]; len(l) > 2 {
+					first, last = append(first, l[0].x[0]), append(last, l[len(l)-1].x[0])
+					if last[len(last)-1] > first[len(first)-1] {
+						grow++
+					}
+				}
+			}
+			a, _ := mean(first)
+			b, _ := mean(last)
+			fmt.Fprintf(out, "  %s: жизней %.0f; актов к равенству %.3f, от него %.3f; перевес в начале жизни %.3f, самый большой %.3f, в конце %.3f; к концу больше, чем в начале, у %.3f жизней; рожавшие трижды и больше: перевес в первой жизни %.3f, в последней %.3f, вырос у %.0f из %d\n",
+				kindName(kind), n, to/(to+from), from/(to+from), start/n, far/n, end/n, higher/n, a, b, grow, len(first))
+		}
+		out.Flush()
+	}
+}

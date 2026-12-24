@@ -422,6 +422,8 @@ func razs18(c cfg) []float64 {
 
 // ─── 1Б ───
 
+var far18 = flag.Bool("far", false, "`103`: пары, у которых темпы дальше всех")
+
 var kin18 = flag.String("kin", "чужие", "`103`: Y — «чужие», «внук»")
 
 func twoPlaces(out *bufio.Writer, c cfg) {
@@ -461,7 +463,7 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 							if !x.sing[i] || !y.sing[j] {
 								continue
 							}
-							if d := abs(x.g[i]-y.g[j]) / raz; d < best.gap {
+							if d := abs(x.g[i]-y.g[j]) / raz; best.x == "" || (d > best.gap) == *far18 {
 								best = scene{p, q, x.act[i], t2, x.act[i+1], d}
 							}
 						}
@@ -476,7 +478,10 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 			}
 			found := len(all)
 			sort.SliceStable(all, func(i, j int) bool { return all[i].gap < all[j].gap })
-			all = all[:min(len(all), *scenes18)] // темпы ближе всех
+			if *far18 {
+				slices.Reverse(all)
+			}
+			all = all[:min(len(all), *scenes18)] // темпы ближе всех; с ключом -far — дальше всех
 			at := map[int]bool{}
 			gaps := []float64{}
 			for _, s := range all {
