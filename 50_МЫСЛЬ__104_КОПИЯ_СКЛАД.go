@@ -79,6 +79,18 @@ func size18(s *sab) float64 {
 	return x
 }
 
+// kinds — на сколько поколений вверх смотреть: два (18.2) или все пять (A31, спираль).
+const gens = 5
+
+var (
+	kinds    = 2
+	kinNames = []string{"мать — ребёнок", "бабка — внук", "через два", "через три", "через четыре"}
+)
+
+func init() {
+	modes["предки"] = func(out *bufio.Writer, c cfg) { kinds, c.lid = gens, 7; fold18(out, c) }
+}
+
 func fold18(out *bufio.Writer, c cfg) {
 	for _, raz := range three18(c) {
 		k, _ := cfg18(base18(c, raz), "в + все")
@@ -86,10 +98,10 @@ func fold18(out *bufio.Writer, c cfg) {
 			d [4]float64
 			n float64
 		}
-		diffs := [2]map[string]*sum{{}, {}} // по старшей из двух: её пары — не разные случаи
+		diffs := [gens]map[string]*sum{{}, {}, {}, {}, {}} // по старшей из двух: её пары — не разные случаи
 		var all [2][]float64
-		var level [3][4]float64 // среднее: родные двух видов и чужие
-		var cnt [3]float64
+		var level [gens + 1][4]float64 // среднее: родные по поколениям и чужие
+		var cnt [gens + 1]float64
 		asked := map[[2]int]bool{}
 		k.each = func(w *world) {
 			if w.act%int(.5/raz) != 0 {
@@ -124,7 +136,7 @@ func fold18(out *bufio.Writer, c cfg) {
 			}
 			for i, s := range ms {
 				old := s.up
-				for g := range 2 {
+				for g := range kinds {
 					if old == nil || old.up == nil {
 						break
 					}
@@ -157,11 +169,11 @@ func fold18(out *bufio.Writer, c cfg) {
 					}
 					e.n++
 					cnt[g]++
-					cnt[2]++
+					cnt[gens]++
 					for l := range 4 {
 						e.d[l] += x[l] - y[l]
 						level[g][l] += x[l]
-						level[2][l] += y[l]
+						level[gens][l] += y[l]
 					}
 					all[0], all[1] = append(all[0], x[0], y[0]), append(all[1], x[1], y[1])
 				}
@@ -171,8 +183,8 @@ func fold18(out *bufio.Writer, c cfg) {
 		why := w.run()
 		fmt.Fprintf(out, "Раз %v (%s): пар мать — ребёнок %.0f у %d матерей, бабка — внук %.0f у %d бабок\n", raz, why, cnt[0], len(diffs[0]), cnt[1], len(diffs[1]))
 		for l := range 4 {
-			fmt.Fprintf(out, "  %s: мать — ребёнок %.4f, бабка — внук %.4f, чужие %.4f;", pairNames[l], level[0][l]/cnt[0], level[1][l]/cnt[1], level[2][l]/cnt[2])
-			for g, name := range []string{"мать — ребёнок", "бабка — внук"} {
+			fmt.Fprintf(out, "  %s: мать — ребёнок %.4f, бабка — внук %.4f, чужие %.4f;", pairNames[l], level[0][l]/cnt[0], level[1][l]/cnt[1], level[gens][l]/cnt[gens])
+			for g, name := range kinNames[:kinds] {
 				var x []float64
 				for _, p := range sorted18(diffs[g]) {
 					x = append(x, diffs[g][p].d[l]/diffs[g][p].n)

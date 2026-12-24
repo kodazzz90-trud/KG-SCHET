@@ -491,8 +491,8 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 				gaps = append(gaps, s.gap)
 			}
 			ws := forks(k, how, at)
-			const looks = 7
-			names := [looks]string{"число согласия там, где слышны оба", "число согласия, всё вместе", "прибавка за окно, в Разах", "Пр в конце окна, в Разах", "следующие роды, акты · Раз", "близость темпов, в Разах", "число двоих наедине"}
+			const looks = 9
+			names := [looks]string{"число согласия там, где слышны оба", "число согласия, всё вместе", "прибавка за окно, в Разах", "Пр в конце окна, в Разах", "следующие роды, акты · Раз", "близость темпов, в Разах", "число двоих наедине", "то же среди всех, если бы весили поровну", "доля Y среди прочих голосов"}
 			run := func(sc scene, dx, dy float64) (r [looks]float64, ok bool) {
 				q, b := cfg18(k, how)
 				q.acts = sc.t2 - 1
@@ -527,6 +527,24 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 						}
 						if hearsY {
 							both = mine
+							// не правило, а поиск места обрыва: тот же хор, где все весят поровну, и сколько в нём голоса Y
+							rs, one, all, hisX, hisY, at := []*sab{}, []float64{}, 0.0, 0.0, 0.0, 0
+							for _, v := range h.vs {
+								a := v.size * (1 - v.s.had()) * v.s.fade
+								e := a * a * v.s.self0
+								all += e
+								switch v.s.path {
+								case sc.x:
+									hisX, at = e, len(rs)
+								case sc.y:
+									hisY = e
+								}
+								rs, one = append(rs, v.s), append(one, 1)
+							}
+							if w.act == from {
+								r[7] += ownNumber(rs, one, true)[at] * float64(window)
+							}
+							r[8] += hisY / (all - hisX)
 						}
 						r[0] += both
 						r[1] += mine
@@ -570,7 +588,7 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 				if born["ещё"] == 0 || n < float64(window) || born[sc.y] == 0 || born[sc.y] > sc.t2+soon {
 					return r, false
 				}
-				r[0], r[1], r[5], r[6] = r[0]/n, r[1]/n, r[5]/n, r[6]/n
+				r[0], r[1], r[5], r[6], r[7], r[8] = r[0]/n, r[1]/n, r[5]/n, r[6]/n, r[7]/n, r[8]/n
 				r[4] = float64(born["ещё"]) * raz
 				return r, true
 			}
@@ -653,4 +671,24 @@ func time18(out *bufio.Writer, c cfg) {
 		}
 	}
 	fmt.Fprintf(out, "акт %d, вложенных %d, с кругом %d\n", w.act, len(w.kids), n)
+}
+
+func init() { modes["встаёт"] = stops18 }
+
+// stops18 — где встаёт копия, если жить дальше: чтения третьей связи — ключ -hows, глубина — ключ -lid.
+func stops18(out *bufio.Writer, c cfg) {
+	for _, raz := range razs18(c) {
+		hows := strings.Split(*hows18, "|")
+		text := make([]string, len(hows))
+		parallel(len(hows), func(i int) {
+			k, _ := cfg18(base18(c, raz), hows[i])
+			w := newWorld(k)
+			why := w.run()
+			text[i] = fmt.Sprintf("Раз %v, «%s», этажей %d: акт %d, вложенных %d — %s", raz, hows[i], k.lid, w.act, len(w.kids), why)
+		})
+		for _, t := range text {
+			fmt.Fprintln(out, t)
+		}
+		out.Flush()
+	}
 }
