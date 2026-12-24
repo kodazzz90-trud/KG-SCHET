@@ -9,6 +9,7 @@
 //	-mode "касание бабки"   A24: что видно у внуков, слышат дети (а) и слышат все (в)
 //	-mode "сумма предков"   ПАМЯТЬ: скачок суммы по предкам против суммы по детям одной матери
 //	-mode "след к внукам"   8.124: видно ли касание зеркала на местах его детей; след — никакой, нынешний, вся волна
+//	-mode "всё вместе"      «абв» и «слышат все», долго
 package main
 
 import (
@@ -78,6 +79,7 @@ func whoFirst(out *bufio.Writer, c cfg) {
 func init() {
 	modes["история абв"] = func(out *bufio.Writer, c cfg) { storyWays = []string{"абв"}; ownStory(out, c) }
 	modes["касание бабки"] = granny
+	modes["касание бабки, чужие"] = func(out *bufio.Writer, c cfg) { alienKin = true; granny(out, c) }
 	modes["сумма предков"] = ancestry
 }
 
@@ -91,6 +93,9 @@ func heard14(c cfg, how string) (cfg, *kinBook) {
 
 // ─── A24 ───
 
+// alienKin — смотреть не внуков, а чужих того же этажа: сдвигает ли касание всех подряд.
+var alienKin bool
+
 func granny(out *bufio.Writer, c cfg) {
 	type birth struct {
 		act  int
@@ -100,7 +105,7 @@ func granny(out *bufio.Writer, c cfg) {
 		for _, how := range []string{"а", "в"} {
 			k := c
 			k.raz, k.lid, k.floors, k.maxAlive, k.mild = raz, 3, 0, 0, true
-			k.acts = int(10 / raz)
+			k.acts = int(7 / raz)
 			lives := map[string][]int{}
 			b, _ := heard14(k, how)
 			b.onDeliver = func(w *world, s *sab) {
@@ -125,10 +130,10 @@ func granny(out *bufio.Writer, c cfg) {
 			sort.Slice(scenes, func(i, j int) bool {
 				return scenes[i].path < scenes[j].path || scenes[i].path == scenes[j].path && scenes[i].act < scenes[j].act
 			})
-			if len(scenes) > 60 { // [Г, только для счёта] каждая n-я, без выбора
+			if len(scenes) > 30 { // [Г, только для счёта] каждая n-я, без выбора; прежде 60 и 10/Раз — не уместилось во время
 				var some []scene
-				for i := range 60 {
-					some = append(some, scenes[i*len(scenes)/60])
+				for i := range 30 {
+					some = append(some, scenes[i*len(scenes)/30])
 				}
 				scenes = some
 			}
@@ -149,7 +154,7 @@ func granny(out *bufio.Writer, c cfg) {
 				}
 				next := map[string]birth{}
 				r.onDeliver = func(w *world, s *sab) {
-					if w.act > sc.act && s.born < sc.act && s.floor == 3 && s.up.up.path == sc.path {
+					if w.act > sc.act && s.born < sc.act && s.floor == 3 && s.up.up.path == sc.path != alienKin {
 						if _, ok := next[s.path]; !ok {
 							next[s.path] = birth{w.act, s.over()}
 						}
@@ -415,5 +420,52 @@ func printOn(out *bufio.Writer, c cfg) {
 			fmt.Fprintln(out)
 			out.Flush()
 		}
+	}
+}
+
+// ─── всё вместе, долго ───
+
+func init() { modes["всё вместе"] = allTogether }
+
+// allTogether — «абв» и «слышат все» порознь и вместе: полная глубина и два этажа до 40 (акты · Раз). Две стороны следа хода не меняют (13.1), в копии их нет.
+func allTogether(out *bufio.Writer, c cfg) {
+	type way struct{ firm, how string }
+	ways := []way{{"", "а"}, {"абв", "а"}, {"", "в"}, {"абв", "в"}}
+	type run struct {
+		raz  float64
+		acts int
+		lid  int
+	}
+	for _, r := range []run{{.034, 126, 0}, {.034, 1176, 2}, {.01, 555, 0}, {.01, 4000, 2}, {.0034, 11764, 2}, {.0034, 1880, 0}} {
+		type point struct{ born, ends int }
+		lines := make([][]point, len(ways))
+		says := make([]string, len(ways))
+		parallel(len(ways), func(i int) {
+			k := c
+			k.raz, k.acts, k.lid, k.floors, k.maxAlive, k.check, k.firm = r.raz, r.acts, r.lid, 0, 0, true, firmOf(ways[i].firm)
+			q, b := heard14(k, ways[i].how)
+			q.each = func(w *world) { lines[i] = append(lines[i], point{w.bornKids, w.ends}) }
+			w := newWorld(q)
+			why := w.run()
+			says[i] = fmt.Sprintf("%.90s; отдано − дошло %.1g, части − место Г %.1g; рождено %d, концов %d; прибавка от обычного %.3f", why, w.gapPay, w.gapMean, w.bornKids, w.ends, b.more/b.usual)
+		})
+		same := math.MaxInt
+		for _, l := range lines {
+			if len(l) > 0 {
+				same = min(same, l[len(l)-1].born)
+			}
+		}
+		for i, l := range lines {
+			ends := 0.0
+			for j, p := range l { // за акт рождаются тысячи: между актами — по прямой
+				if p.born >= same && j > 0 {
+					was := l[j-1]
+					ends = float64(was.ends) + float64(p.ends-was.ends)*float64(same-was.born)/float64(max(1, p.born-was.born))
+					break
+				}
+			}
+			fmt.Fprintf(out, "Раз %v, этажей %d, %q, (%s): %s; при рождённых %d концов %.0f\n", r.raz, r.lid, ways[i].firm, ways[i].how, says[i], same, ends)
+		}
+		out.Flush()
 	}
 }
