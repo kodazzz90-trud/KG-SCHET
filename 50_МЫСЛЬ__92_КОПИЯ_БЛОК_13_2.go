@@ -6,6 +6,7 @@
 //	-mode "своя история"     п. 2: раннее, среднее и позднее касание; 160 проб на клетку
 //	-mode порог              п. 3: роды далеко за порогом, три чтения
 //	-mode вспоминание        п. 4: согласие пар «мать — ребёнок» и отношение ритмов; уходит ли и возвращается; ровнее ли сумма
+//	-mode "вспоминание без родов"  то же, скачки — только в тихие акты
 //	-mode узнавание          п. 4: мать приведена к месту прежних родов — отзывается ли их ребёнок
 //	-mode "поле пз"          п. 5: ответ Поля внутри матери ещё и по П/З
 package main
@@ -22,6 +23,7 @@ func init() {
 	modes["своя история"] = ownStory
 	modes["порог"] = overflow
 	modes["вспоминание"] = recall
+	modes["вспоминание без родов"] = func(out *bufio.Writer, c cfg) { calm = true; recall(out, c) }
 	modes["узнавание"] = dejavu
 	modes["поле пз"] = fieldBoth
 }
@@ -328,6 +330,9 @@ func gcd(a, b int) int {
 	return a
 }
 
+// calm — скачки брать только в те акты, перед которыми не рожали ни мать, ни её дети-материи: общее ли у детей — роды матери.
+var calm bool
+
 func recall(out *bufio.Writer, c cfg) {
 	razs := []float64{.034, .01, .0034}
 	text := make([]string, len(razs))
@@ -384,6 +389,9 @@ func recall(out *bufio.Writer, c cfg) {
 					old, ok := pre[s]
 					same = same && ok
 					sum, was, jump, mid = sum+x, was+old, jump+math.Abs(x-old), mid+x
+				}
+				for _, s := range kids {
+					same = same && !(calm && (m.from >= w.act-1 || s.from >= w.act-1))
 				}
 				if n := len(kids); same && mid > 0 {
 					r := rough[n]
