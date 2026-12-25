@@ -19,6 +19,7 @@ import (
 var (
 	hears117 = flag.String("hears", "", "`117`: след зеркала ложится на предков: один | все; пусто — нет")
 	voice117 = flag.String("voice", "", "`117`: голос зеркала: пусто — замкнутость, глубина — темп к родам")
+	far117   = flag.Float64("far", .15, "`117`: вторым словом не трогать зеркала, замкнутые меньше; 0 — трогать всех")
 )
 
 func init() {
@@ -191,6 +192,7 @@ func knows117(out *bufio.Writer, c cfg) {
 		}
 		newWorld(q).run()
 		found := make([]map[string]*seen117, len(at))
+		lost := make([]string, len(at))
 		parallel(len(at), func(n int) {
 			from := starts[at[n]]
 			if from == nil {
@@ -239,6 +241,14 @@ func knows117(out *bufio.Writer, c cfg) {
 					got[who] = &seen117{mum: mum}
 				}
 			}
+			// Два касания к П подряд сдвигают замкнутость на 0,12; кому до равенства ближе — вышел бы за него, и копия встала бы [моё, только для счёта].
+			for _, m := range mid {
+				for _, s := range m.kids {
+					if got[s.path] != nil && min(shut117(s, true), -s.over()) < *far117 {
+						delete(got, s.path)
+					}
+				}
+			}
 			count := map[string]int{}
 			for f, m := range mid {
 				for j, word := range words117 {
@@ -259,7 +269,9 @@ func knows117(out *bufio.Writer, c cfg) {
 					}
 					w := m.clone(q)
 					second(w)
-					w.run()
+					if why := w.run(); w.act < q.acts {
+						lost[n] = why
+					}
 				}
 			}
 			for who := range got {
@@ -271,6 +283,9 @@ func knows117(out *bufio.Writer, c cfg) {
 		})
 		// Настоящее слово — сдвиг 0; подставные — 1…5. Разность: «прежнее» минус среднее пяти «новых», средняя по первым словам, по тронутым матерям.
 		fmt.Fprintf(out, "Раз %v, слышит «%s», голос «%s», этажей %d, начал %d\n", raz, *hears117, *voice117, base.lid, len(at))
+		for n, g := range found {
+			fmt.Fprintf(out, "   начало %d: детей %d %.150s\n", n, len(g), lost[n])
+		}
 		for shift := range 6 {
 			by := map[string][]float64{}
 			var level []float64
