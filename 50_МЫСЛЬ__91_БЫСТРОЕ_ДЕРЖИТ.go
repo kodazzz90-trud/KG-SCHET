@@ -94,7 +94,7 @@ import (
 const prec = 512
 
 // step, keys — какими правилами считает: последний шаг журнала (`29`) и ключи. Оба пишутся в состояние (`69_СОСТОЯНИЕ`).
-const step = "8.165 с ключами"
+const step = "8.166 с ключами"
 
 func keys() string {
 	t := []rune(os.Getenv("KG_DERZHIT"))
@@ -972,17 +972,15 @@ func home(d Difference) *big.Float {
 // imprint — волна П/З, пришедшая к зеркалу от других, сдвигает его место, и сдвиг остаётся (`29` 8.78, автор: «да. Так»;
 // ПАМЯТЬ: «удерживают внутри себя отпечаток внешнего воздействия», «повторное воздействие усиливает отпечаток»). Сторона
 // сдвига — сторона волны (8.71). След хранится отдельно от основания: «отпечаток не входит в основание» (ПАМЯТЬ).
-// Собственный камень зеркала сюда не идёт: воздействие — внешнее. [Г] Величина сдвига — Раз от пришедшей волны; что след
-// сам не уходит — тоже прочтение (ПАМЯТЬ: «сохраняется, пока замкнутость удерживает структуру»). Места за краем своей
+// Собственный камень зеркала сюда не идёт: воздействие — внешнее. Величина сдвига — kept (8.166). [Г] Что след
+// сам не уходит — прочтение (ПАМЯТЬ: «сохраняется, пока замкнутость удерживает структуру»). Места за краем своей
 // половины правило не запрещает: тогда зеркало само выйдет из половины или схлопнется — это видят heldMatter и ended.
-func (s *Sabit) imprint(wave *big.Float) bool { return s.imprintBy(wave, raz) } // ДЕРЖИТ: доля отдельно
-
-func (s *Sabit) imprintBy(wave, part *big.Float) bool {
+func (s *Sabit) imprint(wave *big.Float) bool {
 	if s.trace == nil {
 		s.trace, s.traceUp, s.traceDown = zero(), zero(), zero()
 	}
 	was := zero().Set(s.trace)
-	d := zero().Mul(part, wave)
+	d := s.kept(was, wave)
 	s.trace.Add(s.trace, d)
 	if d.Sign() > 0 {
 		s.traceUp.Add(s.traceUp, d)
@@ -992,13 +990,24 @@ func (s *Sabit) imprintBy(wave, part *big.Float) bool {
 	return s.trace.Cmp(was) != 0
 }
 
+// kept — что из пришедшей волны зеркало держит: (З − П) · волна, З − П — у его места вместе со следом trace, до волны (`29` 8.166, автор: «Зеркало
+// держит настолько, насколько оно замкнуто»; ПАМЯТЬ: «Замкнутость превышает плотность — структура не выпускает воздействие наружу»; `03` ш. 2, 5; A10).
+// У равенства и дальше — ноль. [Г] Мера прямая: КГ говорит только «превышает». Было — Раз от волны (8.78).
+func (s *Sabit) kept(trace, wave *big.Float) *big.Float {
+	closed := zero().Add(s.base, zero().Mul(num(2), trace))
+	if closed.Neg(closed).Sign() <= 0 {
+		return zero()
+	}
+	return closed.Mul(closed, wave)
+}
+
 // ─────────────────── ДЕРЖИТ: держащий держит настолько, насколько он больше открывающего ───────────────────
 //
 // Блок 12, [Г, хранитель] — ждёт слова автора. Опора: A35 — «Г сопротивляется этому изменению прямо… Чем больше Г относительно Пр, тем труднее»;
 // ПАМЯТЬ — «держит внутри»; A28 — зеркало держит, потому что З > П. Форма «насколько больше» — моё и хранителя, в тексте её нет.
 
 // firm — к чему правило применено (KG_DERZHIT).
-type firm struct{ pz, gpr, inside, common, field, rhythm, hold, matter bool }
+type firm struct{ pz, gpr, inside, common, field, rhythm, matter bool }
 
 var firmly = firmOf(os.Getenv("KG_DERZHIT"))
 
@@ -1025,10 +1034,8 @@ func firmOf(t string) (f firm) {
 			f.field = true
 		case 'д':
 			f.rhythm = true
-		case 'з':
-			f.hold = true
 		default:
-			fmt.Printf("KG_DERZHIT: буквы %q нет; есть а, б, в, п, г, д, з, м\n", r)
+			fmt.Printf("KG_DERZHIT: буквы %q нет; есть а, б, в, п, г, д, м\n", r)
 			os.Exit(1)
 		}
 	}
@@ -1155,14 +1162,6 @@ func (n *Nava) placed(act int) error {
 	off := zero().Mul(all[nk], scaleOf(n.levels[c]))
 	off.Sub(off, whole)
 	return n.law(off.Abs(off).Cmp(tiny) <= 0, "акт %d: носитель вместе со всеми внутри — не место его звена (8.27)", act)
-}
-
-// keep — какую часть пришедшей волны зеркало держит следом: Раз, а по правилу — З − П, какой она была до волны.
-func (d Difference) keep() *big.Float {
-	if firmly.hold && mirror(d) {
-		return zero().Neg(d.over())
-	}
-	return raz
 }
 
 // yield — принятое кругами одной оси и отданное за него: непринятое осталось у отдавшего (A19). Снаружи внутрь матери идёт только принятое ею; волну брата
@@ -2469,8 +2468,8 @@ var registry = [mCount]mechanism{
 		"равенства): дрожит у своего места без возврата; ближе Раза к П → 0 — не удержало (схлопывание)",
 		"`00_СЧЁТ` (у зеркала не обход), `11`, A28, A10", "`29` 8.37, 8.40, 8.49, 8.78", "мера «ближе Раза — неотличим от края»", true},
 	mTrace: {"место зеркала и след", "у каждого зеркала своё место, до взятия: основание с рождения и след; волна П/З, пришедшая от других, сдвигает место " +
-		"в свою сторону, и сдвиг остаётся; след хранится отдельно от основания", "A28, ПАМЯТЬ, A01, КГ35", "`29` 8.78, 8.117",
-		"величина сдвига — Раз от пришедшей волны; след сам не уходит", true},
+		"в свою сторону, и сдвиг остаётся; след хранится отдельно от основания", "A28, ПАМЯТЬ, A01, A10, `03`, КГ35", "`29` 8.78, 8.117, 8.166 (держит настолько, насколько замкнуто: (З − П) · волна)",
+		"мера прямая: КГ говорит только «превышает»; след сам не уходит", true},
 	mNew: {"одно новое различие за акт", "внутри каждого сабита: новое = своё + пришедшее кругами ± ответ Поля − отданное; прежние по величине не тронуты и уходят к своим краям " +
 		"по убыли Г; сторона нового — чего целому не хватает, от своего места; меньше нуля — остановка", "A01, A03, A04, A08, A12, A14, A19, A38, `17`, `11` шаги 3, 5",
 		"`29` 8.107–8.117, 8.120, 8.124", "одно за акт; форма ухода — Раз от остатка до края; край-равенство у материи и зеркала для ушедших к чужой стороне; первая сторона — своего рода", true},
@@ -2966,7 +2965,7 @@ func (n *Nava) hold(act int) error {
 	if err := n.circlesCheck(mCirclesPZ, gotP, gaveP, kgotP, kgaveP); err != nil {
 		return err
 	}
-	// Проверка: круги П/З только переносят — П − З всей Навы от них не меняется (A19); след зеркала — Раз от пришедшей волны (8.78).
+	// Проверка: круги П/З только переносят — П − З всей Навы от них не меняется (A19); след зеркала — (З − П) от пришедшей волны (8.166).
 	tilt := func() *big.Float {
 		sum := zero()
 		if !n.checking {
@@ -2986,7 +2985,6 @@ func (n *Nava) hold(act int) error {
 	pairs, pushed, traced := 0, 0, 0
 	trade := func(d *Difference, got, gave *big.Float) (pairs, pushed, traced int, marked bool) { // быстрее: счёт — свой у каждого
 		marked = true
-		part := d.keep() // ДЕРЖИТ: до волны
 		if d.sabit != nil {
 			d.sabit.turned(got) // ДЕРЖИТ
 		}
@@ -2996,7 +2994,7 @@ func (n *Nava) hold(act int) error {
 				was.Set(d.sabit.trace)
 			}
 			defer func() {
-				off := zero().Sub(zero().Sub(d.sabit.trace, was), zero().Mul(part, got))
+				off := zero().Sub(zero().Sub(d.sabit.trace, was), d.sabit.kept(was, got))
 				marked = marked && off.Abs(off).Cmp(tiny) <= 0
 			}()
 		}
@@ -3005,7 +3003,7 @@ func (n *Nava) hold(act int) error {
 		if d.sabit != nil {
 			d.sabit.wavePZ(net) // волна ложится на различия внутри (8.124, 8.126)
 		}
-		if mirror(*d) && d.sabit.imprintBy(got, part) { // пришедшая волна сдвинула место зеркала (8.78)
+		if mirror(*d) && d.sabit.imprint(got) { // пришедшая волна сдвинула место зеркала (8.78)
 			traced++
 		}
 		if !paired(*d) {
@@ -3046,7 +3044,7 @@ func (n *Nava) hold(act int) error {
 	if err := n.turnedRight(act, stood, kgotP); err != nil { // ДЕРЖИТ
 		return err
 	}
-	if err := n.law(marked, "акт %d: след зеркала — не Раз от пришедшей волны (8.78)", act); err != nil {
+	if err := n.law(marked, "акт %d: след зеркала — не (З − П) от пришедшей волны (8.166)", act); err != nil {
 		return err
 	}
 	if mirrors == 0 {
@@ -4187,7 +4185,14 @@ func ruleCheck() error {
 	same("зеркало дрожит вниз", down, .35-r*.15)
 	z := sab("зеркало", -.4, -.4)
 	z.imprint(num(-.1))
-	same("след зеркала", z.trace, -r*.1)
+	same("след зеркала — З − П от волны", z.trace, -.04)
+	z.imprint(num(.1)) // вторая волна — уже у нового места
+	same("след зеркала: вторая волна", z.trace, -.04+.48*.1)
+	same("след к П", z.traceUp, .048)
+	same("след к З", z.traceDown, .04)
+	same("основание не тронуто", z.base, -.4)
+	z.trace = num(.3)
+	is("за равенством зеркало не держит", !z.imprint(num(.1)))
 
 	// Различия внутри: первый шаг, рождение, один акт каждого рода.
 	is("сторона рода", kindSide("материя") == 1 && kindSide("зеркало") == -1)
@@ -4582,19 +4587,11 @@ func firmCheck() error {
 	m, z := sab("материя", .4, 0), Difference{face: num(.2), p: num(.3), sabit: sab("зеркало", -.4, 0)}
 	m.turned(num(.01))
 	same("ритм без буквы — прежний", m.stand, .4)
-	same("зеркало без буквы держит Раз", z.keep(), r)
-	firmly = firm{rhythm: true, hold: true}
+	firmly = firm{rhythm: true}
 	m.turned(num(.01))
 	z.sabit.turned(num(.01))
 	same("ритм сдвинут принятой волной", m.stand, .42)
 	same("ритм — только у материи", z.sabit.stand, -.4)
-	same("зеркало держит З − П", z.keep(), .4)
-	s := sab("зеркало", -.4, 0)
-	s.imprintBy(num(-.1), num(.4))
-	s.imprintBy(num(.05), num(.4))
-	same("след — разница сторон", s.trace, -.02)
-	same("след к П", s.traceUp, .02)
-	same("след к З", s.traceDown, .04)
 	return bad
 }
 

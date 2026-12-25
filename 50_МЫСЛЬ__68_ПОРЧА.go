@@ -44,8 +44,12 @@ var wounds = []wound{
 	{"зеркало дрожит", "вдвое вверх", "func swingMirror(", "zero().Mul(raz, p)", "zero().Mul(num(2), zero().Mul(raz, p))"},
 	{"зеркало дрожит", "чужая мера вниз: вся П", "func swingMirror(", "zero().Mul(raz, zero().Sub(half, p))", "zero().Mul(raz, p)"},
 	{"место зеркала", "след пропущен", "func home(", "h.Add(h, s.trace)", "_ = h"},
-	{"след зеркала", "вдвое", "func (s *Sabit) imprint(", "zero().Mul(raz, wave)", "zero().Mul(num(2), zero().Mul(raz, wave))"},
-	{"след зеркала", "чужая мера: вся волна", "func (s *Sabit) imprint(", "zero().Mul(raz, wave)", "zero().Set(wave)"},
+	{"след зеркала", "вдвое", "func (s *Sabit) kept(", "closed.Mul(closed, wave)", "closed.Mul(num(2), closed.Mul(closed, wave))"},
+	{"след зеркала", "чужая мера: вся волна (держит всё)", "func (s *Sabit) kept(", "closed.Mul(closed, wave)", "closed.Set(wave)"},
+	{"след зеркала", "держит Раз", "func (s *Sabit) kept(", "closed.Mul(closed, wave)", "closed.Mul(raz, wave)"},
+	{"след зеркала", "З − П без следа", "func (s *Sabit) kept(", "zero().Add(s.base, zero().Mul(num(2), trace))", "zero().Set(s.base)"},
+	{"след зеркала", "держит и за равенством", "func (s *Sabit) kept(", "closed.Neg(closed).Sign() <= 0", "closed.Neg(closed).Sign() == 0"},
+	{"след зеркала", "мера — после волны", "func (s *Sabit) imprint(", "s.kept(was, wave)", "s.kept(zero().Add(was, wave), wave)"},
 	{"след зеркала", "чужая волна: пришедшее без отданного", "func (n *Nava) hold(", "d.sabit.imprint(got)", "d.sabit.imprint(net)"},
 	{"обход", "стоит", "func (n *Nava) orbit(", "s.phase = zero().Add(s.phase, x)", "_ = x"},
 	{"обход", "целый круг не снят", "func (n *Nava) orbit(", "s.phase.Sub(s.phase, whole)", "_ = whole"},
@@ -157,12 +161,9 @@ var wounds = []wound{
 	{"кончившийся: его дети в мере матери", "пропуск", "func (n *Nava) absorb(", "u, zero().Mul(n.kidSize[j], part)", "u, zero().Set(n.kidSize[j])"},
 }
 
-// firmWounds — порчи правила «держащий держит» (блок 13, п. 1): только для `90` и `91`, где оно есть. Ключ — снаружи: KG_DERZHIT=абвпгдз KG_SLED=стороны; с «абв» — ещё HURT_ACTS=23: на акте 24 при 0,1 встаёт и нетронутое.
+// firmWounds — порчи правила «держащий держит» (блок 13, п. 1): только для `90` и `91`, где оно есть. Ключ — снаружи: KG_DERZHIT=абвпгд; с «абв» — ещё HURT_ACTS=23: на акте 24 при 0,1 встаёт и нетронутое.
 var firmWounds = []wound{
 	// Прежние порчи там, где строка из-за правила другая.
-	{"держит: след, прежняя", "вдвое", "func (s *Sabit) imprintBy(", "zero().Mul(part, wave)", "zero().Mul(num(2), zero().Mul(part, wave))"},
-	{"держит: след, прежняя", "вся волна", "func (s *Sabit) imprintBy(", "zero().Mul(part, wave)", "zero().Set(wave)"},
-	{"держит: след, прежняя", "пришедшее без отданного", "func (n *Nava) hold(", "d.sabit.imprintBy(got, part)", "d.sabit.imprintBy(net, part)"},
 	{"держит: Поле внутри матери, прежняя", "вдвое", "func (n *Nava) fieldInside(", "zero().Mul(raz, off[b])", "zero().Mul(num(2), zero().Mul(raz, off[b]))"},
 	{"держит: Поле внутри матери, прежняя", "знак", "func (n *Nava) fieldInside(", "zero().Mul(raz, off[b])", "zero().Neg(zero().Mul(raz, off[b]))"},
 	{"держит: третья связь, прежняя", "вдвое", "func (n *Nava) answerAccord(", "zero().Mul(raz, off)", "zero().Mul(num(2), zero().Mul(raz, off))"},
@@ -186,11 +187,6 @@ var firmWounds = []wound{
 	{"держит: ритм", "и у зеркала", "func (s *Sabit) turned(", ` && s.kind == "материя"`, ""},
 	{"держит: ритм", "не вызван", "func (n *Nava) hold(", "d.sabit.turned(got)", "_ = got"},
 	{"держит: ритм", "чужая волна: за вычетом отданного", "func (n *Nava) hold(", "d.sabit.turned(got)", "d.sabit.turned(zero().Sub(got, gave))"},
-	{"держит: след", "знак", "func (d Difference) keep(", "zero().Neg(d.over())", "d.over()"},
-	{"держит: след", "вдвое", "func (d Difference) keep(", "zero().Neg(d.over())", "zero().Mul(num(-2), d.over())"},
-	{"держит: след", "пропуск", "func (d Difference) keep(", "return zero().Neg(d.over())", "return raz"},
-	{"держит: след", "мера — после волны", "func (n *Nava) hold(", "d.sabit.imprintBy(got, part)", "d.sabit.imprintBy(got, d.keep())"},
-	{"держит: след", "по-старому", "func (n *Nava) hold(", "d.sabit.imprintBy(got, part)", "d.sabit.imprint(got)"},
 	{"держит: круги", "не вызвано", "func (n *Nava) spread(", "n.yield(got, gave, kgot, kgave, step, kstep, place, S)", "_ = place"},
 	{"держит: круги", "внутрь снаружи — всё", "func (n *Nava) spread(", "n.mother(i).inward(from)", "zero().Set(from)"},
 	{"держит: круги", "чужая ось", "func (n *Nava) yield(", "n.onPZ && firmly.pz || !n.onPZ && firmly.gpr", "!n.onPZ && firmly.pz || n.onPZ && firmly.gpr"},
@@ -273,12 +269,8 @@ func run(bin string, env ...string) (string, int) {
 	return string(out), code
 }
 
-// rootWounds — зеркало держит и рождает от того, что держит (`99`, блок 25): только `108`; ловит самопроверка, ключей не нужно.
+// rootWounds — зеркало рождает от того, что держит (`99`, блок 25): только `108`; ловит самопроверка, ключей не нужно.
 var rootWounds = []wound{
-	{"зеркало держит", "всегда Раз", "func kept(", "return zero().Set(wave)", "return zero().Mul(raz, wave)"},
-	{"зеркало держит", "всегда всё", "func kept(", "return zero().Mul(raz, wave)", "return zero().Set(wave)"},
-	{"зеркало держит", "З − П без следа", "func kept(", "zero().Add(s.base, zero().Mul(num(2), trace))", "zero().Set(s.base)"},
-	{"зеркало держит", "держит и за равенством", "func kept(", "closed.Neg(closed).Sign() <= 0", "closed.Neg(closed).Sign() == 0"},
 	{"зеркало от следа", "след один, не вдвое", "func rooted(", "zero().Mul(num(2), s.trace)", "s.trace"},
 	{"зеркало от следа", "всегда основание", "func rooted(", "zero().Add(base, zero().Mul(num(2), s.trace))", "base"},
 	{"зеркало от следа", "без ключа тоже", "func rooted(", "!roots || s.trace == nil", "s.trace == nil"},
