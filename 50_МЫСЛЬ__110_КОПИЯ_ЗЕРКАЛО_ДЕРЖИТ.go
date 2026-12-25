@@ -5,6 +5,7 @@
 //
 //	-mode "роды 25"        первые роды по этажам — сверка с `108`
 //	-mode "запись зеркал"  25.2: порядок касаний по ребёнку-зеркалу
+//	-mode "ход лада"       24.2: виден ли по частям новорождённого ход числа согласия у матери (без -nat)
 //	-mode "зеркало держит" 25.3: наклон внутри пространства после одного касания
 package main
 
@@ -29,7 +30,8 @@ type how25 struct {
 	root  bool
 }
 
-var hows25 = []how25{{"как в ядре", "", false}, {"держит всё", "всё", false}, {"новое от следа", "", true}, {"держит всё, новое от следа", "всё", true}}
+var hows25 = []how25{{"держит З − П, новое от следа", "з", true}, {"держит З − П", "з", false}, {"новое от следа", "", true},
+	{"держит всё, новое от следа", "всё", true}, {"держит всё", "всё", false}, {"как в ядре", "", false}}
 
 func (h how25) on(k cfg) cfg {
 	k.keeps, k.rooted = h.keeps, h.root
@@ -365,6 +367,150 @@ func holds25(out *bufio.Writer, c cfg) {
 					}
 				}
 				fmt.Fprintf(out, " %s %s (%d);", name, pm(x), len(x))
+			}
+			fmt.Fprintln(out)
+			out.Flush()
+		}
+	}
+}
+
+// ─── 24.2 ───
+
+func init() { modes["ход лада"] = ladInKid24 }
+
+// flat24 — ряд без своей прямой, с единичным размахом; нет хода — nil.
+func flat24(x []float64) []float64 {
+	n := float64(len(x))
+	mx, mt := 0.0, (n-1)/2
+	for _, v := range x {
+		mx += v / n
+	}
+	a, b := 0.0, 0.0
+	for i, v := range x {
+		a += (float64(i) - mt) * (v - mx)
+		b += (float64(i) - mt) * (float64(i) - mt)
+	}
+	y, sq := make([]float64, len(x)), 0.0
+	for i, v := range x {
+		y[i] = v - mx - a/b*(float64(i)-mt)
+		sq += y[i] * y[i]
+	}
+	if sq < 1e-24 {
+		return nil
+	}
+	for i := range y {
+		y[i] /= math.Sqrt(sq)
+	}
+	return y
+}
+
+// at24 — ряд, пересчитанный на n точек ровными промежутками.
+func at24(x []float64, n int) []float64 {
+	y := make([]float64, n)
+	for i := range y {
+		t := float64(i) / float64(n-1) * float64(len(x)-1)
+		j := min(int(t), len(x)-2)
+		y[i] = x[j] + (t-float64(j))*(x[j+1]-x[j])
+	}
+	return y
+}
+
+func ladInKid24(out *bufio.Writer, c cfg) {
+	const least = 5
+	for _, raz := range razs18(c) {
+		for _, nat := range []string{"в + все, нат", "в + все"} {
+			k, _ := cfg18(base18(c, raz), nat)
+			if k.nat == "" {
+				k.nat = "запись"
+			}
+			type item struct {
+				mum  string
+				deep []float64
+				kid  [2][]float64 // величины частей: по месту, по рождению
+			}
+			var all []item
+			log := map[string][]float64{}
+			k.onDeliver = func(w *world, s *sab) {
+				if s.kind != matter {
+					return
+				}
+				deep := append(log[s.path], s.deep)
+				delete(log, s.path)
+				if s.births == 0 || s.on == 0 || s.floor > 3 || len(deep) < least || flat24(deep) == nil {
+					return
+				}
+				at := s.over()
+				for _, side := range []int{1, -1} {
+					var parts []lick
+					for _, l := range s.licks {
+						if sign(l.y-at) == side {
+							parts = append(parts, l)
+						}
+					}
+					if len(parts) < least {
+						continue
+					}
+					it := item{mum: s.path, deep: deep}
+					byPlace := slices.Clone(parts)
+					// От края, куда части уходят, внутрь: старшие ушли дальше.
+					sort.Slice(byPlace, func(a, b int) bool { return float64(side)*byPlace[a].y > float64(side)*byPlace[b].y })
+					for i := range parts {
+						it.kid[0], it.kid[1] = append(it.kid[0], byPlace[i].size), append(it.kid[1], parts[i].size)
+					}
+					all = append(all, it)
+				}
+			}
+			k.each = func(w *world) {
+				for _, s := range w.kids {
+					if s.kind == matter && s.floor <= 3 && s.born != w.act {
+						log[s.path] = append(log[s.path], s.deep)
+					}
+				}
+			}
+			newWorld(k).run()
+			fmt.Fprintf(out, "Раз %v, %s: детей %d;", raz, nat, len(all))
+			for l, name := range []string{"по месту", "по рождению"} {
+				got := map[string][]float64{}
+				own := 0.0
+				for _, r := range all {
+					kid := flat24(r.kid[l])
+					if kid == nil {
+						continue
+					}
+					like := func(d []float64) (x float64, ok bool) {
+						m := flat24(at24(d, len(kid)))
+						if m == nil {
+							return 0, false
+						}
+						for i := range m {
+							x += m[i] * kid[i]
+						}
+						return x, true
+					}
+					x, ok := like(r.deep)
+					if !ok {
+						continue
+					}
+					y, n := 0.0, 0
+					for _, o := range all {
+						if o.mum != r.mum {
+							if v, ok := like(o.deep); ok {
+								y, n = y+v, n+1
+							}
+						}
+					}
+					if n > 0 {
+						got[r.mum] = append(got[r.mum], x-y/float64(n))
+						own += x / float64(len(all))
+					}
+				}
+				var x []float64
+				for _, v := range got {
+					m, _ := mean(v)
+					x = append(x, m)
+				}
+				m, sd := mean(x)
+				fmt.Fprintf(out, " %s: своё %.3f, своё − чужое %s, матерей %d (%+.1f погрешности);", name, own, pm(x), len(x), m/(sd/math.Sqrt(float64(max(1, len(x))))))
 			}
 			fmt.Fprintln(out)
 			out.Flush()

@@ -84,6 +84,7 @@ import (
 	"math/big"
 	"os"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -970,23 +971,31 @@ func home(d Difference) *big.Float {
 	return h
 }
 
-// holds, roots — ЗЕРКАЛО (`99`, блок 25; в главном ядре нет, автору не задано): KG_SLED=всё — место сдвигается на всю волну, а не на Раз от неё;
+// holds, roots — ЗЕРКАЛО (`99`, блок 25; в главном ядре нет, автор ещё не ответил): KG_SLED=всё — место сдвигается на всю волну, а не на Раз от неё;
+// KG_SLED=з — на (З − П) от неё, З − П — у его места вместе со следом, до волны; у равенства — ноль, дальше тоже [моё].
 // KG_NOVOE=след — новое зеркала, первое после родов и сторона при родах мерятся от основания вместе со следом. Пусто — как в ядре.
-var holds, roots = oneOf("KG_SLED", "всё"), oneOf("KG_NOVOE", "след")
+var holds, roots = oneOf("KG_SLED", "всё", "з"), oneOf("KG_NOVOE", "след") != ""
 
-func oneOf(key, word string) bool {
+func oneOf(key string, words ...string) string {
 	t := os.Getenv(key)
-	if t != "" && t != word {
-		fmt.Printf("%s: %q нет; есть %s\n", key, t, word)
+	if t != "" && !slices.Contains(words, t) {
+		fmt.Printf("%s: %q нет; есть %v\n", key, t, words)
 		os.Exit(1)
 	}
-	return t != ""
+	return t
 }
 
-// kept — что из пришедшей волны остаётся в месте зеркала.
-func kept(wave *big.Float) *big.Float {
-	if holds {
+// kept — что из пришедшей волны остаётся в месте зеркала; trace — след до неё.
+func kept(s *Sabit, trace, wave *big.Float) *big.Float {
+	switch holds {
+	case "всё":
 		return zero().Set(wave)
+	case "з":
+		closed := zero().Add(s.base, zero().Mul(num(2), trace))
+		if closed.Neg(closed).Sign() <= 0 {
+			return zero()
+		}
+		return closed.Mul(closed, wave)
 	}
 	return zero().Mul(raz, wave)
 }
@@ -1010,7 +1019,7 @@ func (s *Sabit) imprint(wave *big.Float) bool {
 		s.trace, s.traceUp, s.traceDown = zero(), zero(), zero()
 	}
 	was := zero().Set(s.trace)
-	d := kept(wave)
+	d := kept(s, was, wave)
 	s.trace.Add(s.trace, d)
 	if d.Sign() > 0 {
 		s.traceUp.Add(s.traceUp, d)
@@ -2923,7 +2932,7 @@ func (n *Nava) hold(act int) error {
 				was.Set(d.sabit.trace)
 			}
 			defer func() {
-				off := zero().Sub(zero().Sub(d.sabit.trace, was), kept(got))
+				off := zero().Sub(zero().Sub(d.sabit.trace, was), kept(d.sabit, was, got))
 				marked = marked && off.Abs(off).Cmp(tiny) <= 0
 			}()
 		}
@@ -4104,9 +4113,10 @@ func ruleCheck() error {
 	z.imprint(num(-.1))
 	oldHolds, oldRoots := holds, roots // ЗЕРКАЛО: след и место нового — рукой, при каждом ключе
 	for _, c := range []struct {
-		holds, roots bool
-		trace, at    float64
-	}{{false, false, -r * .1, -.4}, {true, false, -.1, -.4}, {false, true, -r * .1, -.4 - 2*r*.1}, {true, true, -.1, -.6}} {
+		holds     string
+		roots     bool
+		trace, at float64
+	}{{"", false, -r * .1, -.4}, {"всё", false, -.1, -.4}, {"", true, -r * .1, -.4 - 2*r*.1}, {"всё", true, -.1, -.6}, {"з", false, -.04, -.4}, {"з", true, -.04, -.48}} {
 		holds, roots = c.holds, c.roots
 		z := sab("зеркало", -.4, -.45, lick(.2, -.5, -1))
 		z.imprint(num(-.1))
@@ -4132,9 +4142,15 @@ func ruleCheck() error {
 			y = -1 + (1+y)*(1-r)
 		}
 		same(what+"новое", z.licks[1].y, y)
+		if holds == "з" { // вторая волна — уже у нового места; за равенством не держит
+			z.imprint(num(.1))
+			same("зеркало держит (З − П): вторая волна", z.trace, -.04+.48*.1)
+			z.trace = num(.3)
+			is("зеркало держит (З − П): за равенством — ничего", !z.imprint(num(.1)))
+		}
 	}
 	holds, roots = oldHolds, oldRoots
-	is("след зеркала", z.trace.Cmp(kept(num(-.1))) == 0)
+	is("след зеркала", z.trace.Cmp(kept(z, zero(), num(-.1))) == 0)
 
 	// Различия внутри: первый шаг, рождение, один акт каждого рода.
 	is("сторона рода", kindSide("материя") == 1 && kindSide("зеркало") == -1)

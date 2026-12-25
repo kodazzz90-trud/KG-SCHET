@@ -277,6 +277,8 @@ func run(bin string, env ...string) (string, int) {
 var rootWounds = []wound{
 	{"зеркало держит", "всегда Раз", "func kept(", "return zero().Set(wave)", "return zero().Mul(raz, wave)"},
 	{"зеркало держит", "всегда всё", "func kept(", "return zero().Mul(raz, wave)", "return zero().Set(wave)"},
+	{"зеркало держит", "З − П без следа", "func kept(", "zero().Add(s.base, zero().Mul(num(2), trace))", "zero().Set(s.base)"},
+	{"зеркало держит", "держит и за равенством", "func kept(", "closed.Neg(closed).Sign() <= 0", "closed.Neg(closed).Sign() == 0"},
 	{"зеркало от следа", "след один, не вдвое", "func rooted(", "zero().Mul(num(2), s.trace)", "s.trace"},
 	{"зеркало от следа", "всегда основание", "func rooted(", "zero().Add(base, zero().Mul(num(2), s.trace))", "base"},
 	{"зеркало от следа", "без ключа тоже", "func rooted(", "!roots || s.trace == nil", "s.trace == nil"},
