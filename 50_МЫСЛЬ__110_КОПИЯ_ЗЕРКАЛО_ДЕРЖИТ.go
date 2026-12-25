@@ -88,6 +88,8 @@ func wrote25(out *bufio.Writer, c cfg) {
 	marks := []string{"", "ППЗЗ", "ПЗПЗ", "ПЗЗП", "ЗППЗ", "ЗПЗП", "ЗЗПП"} // первый — двойник без касаний
 	for _, raz := range razs18(c) {
 		base := base18(c, raz)
+		deep := max(1, c.floors) // блок 27: зеркала до этого этажа — и матери, и те, кого касаются; пусто — первый
+		base.lid = max(base.lid, deep+1)
 		gap := max(1, int(math.Round(.05/raz)))
 		type key struct {
 			mum  string
@@ -141,7 +143,7 @@ func wrote25(out *bufio.Writer, c cfg) {
 					q = h.on(q)
 					q.acts = at[n] + int(1.5/raz)
 					q.onDeliver = func(w *world, s *sab) {
-						if s.kind == mirror && s.floor == 1 && first[s.path] == 0 {
+						if s.kind == mirror && s.floor <= deep && first[s.path] == 0 {
 							first[s.path] = w.act
 							own[s.path] = slices.Clone(s.licks)
 						}
@@ -158,7 +160,7 @@ func wrote25(out *bufio.Writer, c cfg) {
 							x = -x
 						}
 						for _, s := range w.kids {
-							if s.kind == mirror && s.floor == 1 {
+							if s.kind == mirror && s.floor <= deep {
 								w.trade(s, x, 0)
 								hit[s.path]++
 							}
@@ -167,7 +169,7 @@ func wrote25(out *bufio.Writer, c cfg) {
 					q.each = func(w *world) {
 						touch(w)
 						for _, s := range w.kids {
-							if s.born != w.act || s.kind != mirror || s.floor != 2 || s.up.kind != mirror || first[s.up.path] != w.act || w.act <= last || len(s.parts) < 3 {
+							if s.born != w.act || s.kind != mirror || s.floor > deep+1 || s.up.kind != mirror || first[s.up.path] != w.act || w.act <= last || len(s.parts) < 3 {
 								continue
 							}
 							if mark != "" && hit[s.up.path] != 4 {
