@@ -27,6 +27,8 @@ func init() {
 	modes["запись 21"] = wrote21
 }
 
+var even21 = flag.Bool("even", false, "`109`, запись 21: смотреть все прогоны сцены в один и тот же акт, а не каждый — вскоре после своих родов")
+
 func lad(c string) bool { return strings.Contains(*lad21, c) }
 
 // weigh21 — вес голоса по квадрату его отхода.
@@ -222,7 +224,7 @@ type voice21 struct {
 	e float64
 	c bool // это новорождённый (-mode "запись 21")
 
-	raw, own float64 // темп его и темп X, как есть
+	raw, own, when float64 // темп его и темп X, как есть; акт, в который смотрим
 }
 
 // sift21 — сходство по одному из слагаемых мерки; проверка, что именно несёт запись.
@@ -232,6 +234,9 @@ func sift21(how string, a, b []voice21) float64 {
 	}
 	if how == "темп матери" {
 		return a[0].own * b[0].own
+	}
+	if how == "акт родов" {
+		return a[0].when * b[0].when
 	}
 	t := 0.0
 	for _, x := range a {
@@ -272,7 +277,7 @@ func struct21(w *world, x *sab, child string) (vs []voice21) {
 		k.curve()
 		t := *k
 		t.tempo /= x.tempo
-		vs = append(vs, voice21{&t, size * (1 - k.had()) * k.fade * math.Sqrt(k.self0), child != "" && strings.HasPrefix(k.path+"/", child+"/"), k.tempo, x.tempo})
+		vs = append(vs, voice21{&t, size * (1 - k.had()) * k.fade * math.Sqrt(k.self0), child != "" && strings.HasPrefix(k.path+"/", child+"/"), k.tempo, x.tempo, float64(w.act)})
 	}
 	return
 }
@@ -385,6 +390,9 @@ func wrote21(out *bufio.Writer, c cfg) {
 		run := func(sc scene, mark string) (vs []voice21) {
 			q, _ := cfg18(k, "в + все")
 			q.acts = sc.to + soon + 2
+			if *even21 {
+				q.acts += int(.1 / raz)
+			}
 			child := fmt.Sprintf("%s/%d+1", sc.path, sc.n)
 			sides, failed := []rune(mark), false
 			q.each = func(w *world) {
@@ -397,7 +405,7 @@ func wrote21(out *bufio.Writer, c cfg) {
 						failed = failed || !touch18(w, sc.path, x)
 					}
 				}
-				if vs == nil {
+				if vs == nil && (!*even21 || w.act == q.acts-1) {
 					if s := w.find(child); s != nil && s.on > 0 && s.tempo > 0 {
 						vs = struct21(w, w.find(sc.path), child)
 					}
@@ -429,7 +437,7 @@ func wrote21(out *bufio.Writer, c cfg) {
 		fmt.Fprintf(out, "Раз %v: матерей %d из %d взятых, найдено %d, кругов внутри в среднем %.1f; случайно — 0.167\n", raz, len(good), len(scenes), found, float64(inside)/float64(max(1, len(good))))
 		names := []string{"вся структура", "без новорождённого", "один новорождённый"}
 		hows := []string{"", "", ""}
-		for _, h := range []string{"темп матери", "темпы без темпа матери", "темпы", "склад", "веса"} {
+		for _, h := range []string{"темп матери", "темпы без темпа матери", "темпы", "склад", "веса", "акт родов"} {
 			names, hows = append(names, "без новорождённого, только: "+h), append(hows, h)
 		}
 		for part, name := range names {
@@ -464,7 +472,7 @@ func wrote21(out *bufio.Writer, c cfg) {
 			N := 7 * n
 			S, self := make([][]float64, N), make([]float64, N)
 			parallel(N, func(i int) {
-				if self[i] = 1; how != "темп матери" && how != "веса" { // это сами числа, а не сходства: делить не на что
+				if self[i] = 1; how != "темп матери" && how != "веса" && how != "акт родов" { // это сами числа, а не сходства: делить не на что
 					self[i] = math.Sqrt(cross21(use[i/7][i%7], use[i/7][i%7]))
 				}
 			})
