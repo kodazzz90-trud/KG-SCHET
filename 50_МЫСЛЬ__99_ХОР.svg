@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="820" viewBox="0 0 1200 820" font-family="DejaVu Sans, sans-serif">
+<rect width="1200" height="820" fill="#fbf8f1"/>
+<defs>
+<g id="face"><circle r="70"/><circle cx="-24" cy="-16" r="8" fill="#fff"/><circle cx="24" cy="-16" r="8" fill="#fff"/><ellipse cy="26" rx="18" ry="24" fill="#fff"/></g>
+<g id="waves" fill="none" stroke-linecap="round"><path d="M-62 -40A90 90 0 0 1 62 -40"/><path d="M-100 -72A140 140 0 0 1 100 -72"/><path d="M-138 -104A190 190 0 0 1 138 -104"/></g>
+</defs>
+<line x1="600" y1="40" x2="600" y2="780" stroke="#d8d0bf" stroke-width="3"/>
+<text x="300" y="90" font-size="50" text-anchor="middle" fill="#333">сейчас</text>
+<text x="900" y="90" font-size="50" text-anchor="middle" fill="#333">предлагается</text>
+<g fill="#b98a2c"><use xlink:href="#face" transform="translate(190 560) scale(1.5)"/><use xlink:href="#face" transform="translate(790 560) scale(1.5)"/></g>
+<g fill="#2f6f9f"><use xlink:href="#face" transform="translate(410 610) scale(0.62)" opacity="0.35"/><use xlink:href="#face" transform="translate(530 610) scale(0.62)" opacity="0.35"/><use xlink:href="#face" transform="translate(1010 610) scale(0.62)"/><use xlink:href="#face" transform="translate(1130 610) scale(0.62)"/></g>
+<g stroke="#b98a2c"><use xlink:href="#waves" transform="translate(200 460) scale(1.35)" stroke-width="16"/><use xlink:href="#waves" transform="translate(790 460) scale(1.05)" stroke-width="11"/></g>
+<g stroke="#2f6f9f" stroke-width="13"><use xlink:href="#waves" transform="translate(1010 570) scale(0.42)"/><use xlink:href="#waves" transform="translate(1130 570) scale(0.42)"/></g>
+<text x="300" y="750" font-size="38" text-anchor="middle" fill="#555">тихих не слышно</text>
+<text x="900" y="750" font-size="38" text-anchor="middle" fill="#555">слышно каждого</text>
+</svg>
