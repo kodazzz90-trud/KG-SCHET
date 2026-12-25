@@ -71,11 +71,11 @@ var wounds = []wound{
 	{"прежние различия уходят", "чужая мера: от целого", "func (d *Difference) settle(", "zero().Quo(zero().Sub(g, x), g)", "zero().Sub(whole, x)"},
 	{"сторона нового у пространства", "знак", "func (d *Difference) settle(", "side = -at.Sign()", "side = at.Sign()"},
 	{"сторона нового у материи", "знак", "func (d *Difference) settle(", "side = -s.lean(at).Sign()", "side = s.lean(at).Sign()"},
-	{"сторона нового у зеркала", "чужая мера: от места сейчас", "func (d *Difference) settle(", "at = s.base //", "//"},
-	{"сторона нового у зеркала", "знак", "func (d *Difference) settle(", "at = s.base // без дрожи и без следа\n\t\tside = -s", "at = s.base\n\t\tside = s"},
+	{"сторона нового у зеркала", "чужая мера: от места сейчас", "func (d *Difference) settle(", "at = rooted(s, s.base) //", "//"},
+	{"сторона нового у зеркала", "знак", "func (d *Difference) settle(", "at = rooted(s, s.base) // со следом, без дрожи (8.167)\n\t\tside = -s", "at = rooted(s, s.base)\n\t\tside = s"},
 	{"камень пространства — от нового", "пропуск", "func (d *Difference) settle(", "s.stone = shift", "_ = shift"},
 	// Начало жизни.
-	{"первое различие зеркала — у места рождения", "чужая мера", "func (d *Difference) start(", "at = born", "_ = born"},
+	{"первое различие зеркала — у места рождения", "чужая мера", "func (d *Difference) start(", "at = rooted(s, born)", "_ = born"},
 	{"место рождения", "чужая мера: где стоит Г", "func (d *Difference) start(", "zero().Set(born), zero().Set(x), zero().Set(x)", "zero().Set(x), zero().Set(x), zero().Set(x)"},
 	{"первая сторона пространства", "знак", "func (d *Difference) start(", "side = -x.Sign()", "side = x.Sign()"},
 	{"камень пространства копится", "пропуск", "func (d *Difference) start(", "zero().Add(s.stone, zero().Sub", "zero().Add(zero(), zero().Sub"},
@@ -142,7 +142,7 @@ var wounds = []wound{
 	{"конец", "вдвое", "func ended(", "return zz.Cmp(raz) < 0", "return zz.Cmp(zero().Mul(num(2), raz)) < 0"},
 	{"роды: сторона по месту в миг родов", "пропуск", "func (n *Nava) bear(", "caught[i] = d.caught(l)", "caught[i] = l.side"},
 	{"роды: сторона у материи", "чужая мера: от места рождения", "func (d Difference) caught(", "l.y.Cmp(d.over())", "l.y.Cmp(d.sabit.base)"},
-	{"роды: сторона у зеркала", "чужая мера: от места сейчас", "func (d Difference) caught(", "l.y.Cmp(s.base)", "l.y.Cmp(d.over())"},
+	{"роды: сторона у зеркала", "чужая мера: от места сейчас", "func (d Difference) caught(", "l.y.Cmp(rooted(s, s.base))", "l.y.Cmp(d.over())"},
 	{"роды: место ребёнка", "без величин частей", "func (n *Nava) bear(", "y := zero().Quo(sum, size)", "y := zero().Set(parts[len(parts)/2].y)"},
 	{"роды: части ребёнка", "порядок обратный", "func (n *Nava) bear(", "parts[a].y.Cmp(parts[b].y) < 0", "parts[a].y.Cmp(parts[b].y) > 0"},
 	{"роды: величина ребёнка", "чужая мера", "func (n *Nava) deliver(", "zero().Quo(b.piece[j], b.rest)", "zero().Set(b.piece[j])"},
@@ -269,11 +269,10 @@ func run(bin string, env ...string) (string, int) {
 	return string(out), code
 }
 
-// rootWounds — зеркало рождает от того, что держит (`99`, блок 25): только `108`; ловит самопроверка, ключей не нужно.
+// rootWounds — зеркало рождает от того, что держит (8.167); ловит самопроверка, ключей не нужно.
 var rootWounds = []wound{
 	{"зеркало от следа", "след один, не вдвое", "func rooted(", "zero().Mul(num(2), s.trace)", "s.trace"},
 	{"зеркало от следа", "всегда основание", "func rooted(", "zero().Add(base, zero().Mul(num(2), s.trace))", "base"},
-	{"зеркало от следа", "без ключа тоже", "func rooted(", "!roots || s.trace == nil", "s.trace == nil"},
 	{"зеркало от следа", "новое — от основания", "func (d *Difference) settle(", "rooted(s, s.base)", "s.base"},
 	{"зеркало от следа", "первое — от основания", "func (d *Difference) start(", "rooted(s, born)", "born"},
 	{"зеркало от следа", "сторона при родах — от основания", "func (d Difference) caught(", "rooted(s, s.base)", "s.base"},
