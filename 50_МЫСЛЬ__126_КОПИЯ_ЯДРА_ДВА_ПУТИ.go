@@ -5,7 +5,8 @@
 // KG_WAY=А — зеркало, дошедшее до равенства, отпускает след и встаёт на место рождения; отпущенное принимает мать.
 // KG_WAY=Б — круговорот: у обоих родов стены-равенства нет, зеркало может родить материю, материя — зеркало.
 // KG_WORDS=0…5 — касаться словами, порога нет.
-// Пустой — главное ядро, до знака. KG_PATHS=файл — ход по родам, строка на акт. Правки искать по слову way. Устройство и условия — `99`, блок 41.
+// Пустой — главное ядро, до знака. KG_PATHS=файл — ход по родам, строка на акт.
+// KG_BIRTHS=файл — каждые роды и каждый конец, и каждый акт — на что отвечает Поле (блок 42, замер, правил не трогает). Правки искать по слову way. Устройство и условия — `99`, блок 41.
 //
 // ЯДРО КГ39. Главное — с 24.12.2026, вечер (блок 17, п. 3, автор: да): прежде — `69_ЯДРО_БЫСТРОЕ`. Два файла:
 //
@@ -2884,6 +2885,7 @@ var paths struct {
 }
 
 func (n *Nava) trail(act int) {
+	n.noteField(act)
 	name := os.Getenv("KG_PATHS")
 	if name == "" {
 		return
@@ -2912,6 +2914,77 @@ func (n *Nava) trail(act int) {
 	fmt.Fprintf(p.out, "акт %d: материй %d, зеркал %d, пространств %d, кончилось всего %d; зеркал за равенством %d; за акт родилось материй %d, зеркал %d, воплощений %d, смертей %d, отпустили %d, касаний %d\n",
 		act, matters, mirrors, spaces, len(n.ends), over, p.matter, p.mirror, p.life, p.death, p.released, p.touched)
 	p.released, p.matter, p.mirror, p.life, p.death, p.touched = 0, 0, 0, 0, 0, 0
+}
+
+// ledger42 — запись для блока 42: роды, концы и ответ Поля; в состояние не пишется.
+var ledger42 *os.File
+
+func log42(format string, a ...any) {
+	name := os.Getenv("KG_BIRTHS")
+	if name == "" {
+		return
+	}
+	if ledger42 == nil {
+		f, err := os.OpenFile(name, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		if err != nil {
+			panic(err)
+		}
+		ledger42 = f
+	}
+	fmt.Fprintf(ledger42, format, a...)
+}
+
+// inNava — величина вложенного (того, что у него осталось) в мере носителя: произведение величин до пространства.
+func (n *Nava) inNava(i int) float64 {
+	x := 1.0
+	for ; i >= 0; i = n.kidUp[i] {
+		y, _ := n.kidSize[i].Float64()
+		x *= y
+	}
+	return x
+}
+
+// роды: акт, этаж матери, её род, какие по счёту, акт прошлых родов, акт её рождения; дети — род, величина в мере матери до родов, в мере носителя.
+func (n *Nava) noteBirth(act, i, floor, was int, b *birth) {
+	if os.Getenv("KG_BIRTHS") == "" {
+		return
+	}
+	s := b.mother.sabit
+	log42("роды %d %d %s %d %d %d", act, floor, s.kind, s.births, was, s.born)
+	up := n.inNava(i)
+	for j, k := range b.kids {
+		size, _ := b.piece[j].Float64()
+		rest, _ := b.rest.Float64()
+		log42(" | %s %.4g %.4g", k.sabit.kind, size, size/rest*up)
+	}
+	log42("\n")
+}
+
+func (n *Nava) noteEnd(act, i int) {
+	if os.Getenv("KG_BIRTHS") == "" {
+		return
+	}
+	s, size := n.kids[i].sabit, 0.0
+	size, _ = n.kidSize[i].Float64()
+	log42("конец %d %d %s %d %d | %.4g %.4g\n", act, n.floor(i), s.kind, s.births, s.born, size, n.inNava(i))
+}
+
+// поле: акт, вложенных, матерей, доля носителя в его месте (без вложенных), отход внутри носителя.
+func (n *Nava) noteField(act int) {
+	if os.Getenv("KG_BIRTHS") == "" || len(n.kids) == 0 {
+		return
+	}
+	mothers := map[int]bool{}
+	for _, u := range n.kidUp {
+		mothers[u] = true
+	}
+	_, S := n.places()
+	in, _ := S[len(S)-1].Float64()
+	off := 0.0
+	if k := len(n.off); k > 0 && n.off[k-1] != nil {
+		off, _ = n.off[k-1].Float64()
+	}
+	log42("поле %d %d %d %.6g %.6g %d %d\n", act, len(n.kids), len(mothers), 1/(1+in), off, n.toDecay, n.toCoin)
 }
 
 // live — один акт с проверкой по КГ38 (если включена): hold, затем — сработал ли каждый механизм и целы ли законы.
@@ -3709,6 +3782,7 @@ func (n *Nava) deliver(i, act int) error {
 	}
 	s, scale := d.sabit, zero().Mul(scaleOf(*d), b.rest)
 	*s = *b.mother.sabit
+	was := s.reborn
 	s.births++
 	s.reborn = act
 	s.rest, _ = b.rest.Float64()
@@ -3743,6 +3817,7 @@ func (n *Nava) deliver(i, act int) error {
 		n.genAct[s.gen+1] = act
 	}
 	n.floorBorn[floor]++
+	n.noteBirth(act, i, floor, was, b)
 	if floor > 0 {
 		if o := zero().Abs(b.off); n.birthOff[b.took] == nil || o.Cmp(n.birthOff[b.took]) > 0 {
 			n.birthOff[b.took] = o
@@ -3803,6 +3878,7 @@ func (n *Nava) absorb(i, act int) error {
 		return errNext{fmt.Sprintf("акт %d: кончился %s, а мать его — пространство: как он войдёт в неё, не решено (8.137), остановка.", act, name), true}
 	}
 	m, mum := &n.kids[u], n.name(u)
+	n.noteEnd(act, i)
 	s, z, size := m.sabit, k.sabit, n.kidSize[i]
 	together := func() (place, lean *big.Float) { // место матери со всеми, кто в ней, в мере её матери; и П − З её и кончившегося вместе
 		return n.place1(u), zero().Mul(n.kidSize[u], n.kids[u].over()) // быстрее: только мать и все, кто в ней
