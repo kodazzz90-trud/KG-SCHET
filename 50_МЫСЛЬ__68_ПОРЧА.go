@@ -273,14 +273,19 @@ func run(bin string, env ...string) (string, int) {
 	return string(out), code
 }
 
-// natWounds — новое от лада (блок 20): только `90`, `91`, `108`, с KG_NAT.
+// natWounds — новое от лада (8.165).
 var natWounds = []wound{
 	{"новое от лада", "вдвое", "func newborn(", "zero().Mul(x, num(deep))", "zero().Mul(x, num(2*deep))"},
-	{"новое от лада", "самое мелкое", "func newborn(", "deep = max(deep, y)", "deep = min(deep, y)"},
-	{"новое от лада", "без матери", "func newborn(", "\ttake(d.sabit.agree)\n", ""},
-	{"новое от лада", "без своих детей", "func newborn(", "\ttake(d.sabit.lead)\n", ""},
-	{"новое от лада", "без дальних", "func newborn(", "take(h.x)", "_ = h"},
+	{"новое от лада", "самое мелкое", "func newborn(", "deep = max(deep, h.x)", "deep = min(deep, h.x)"},
+	{"новое от лада", "сумма", "func newborn(", "deep = max(deep, h.x)", "deep += h.x"},
+	{"новое от лада", "без матери", "func newborn(", "max(d.sabit.agree, d.sabit.lead)", "d.sabit.lead"},
+	{"новое от лада", "без своих детей", "func newborn(", "max(d.sabit.agree, d.sabit.lead)", "d.sabit.agree"},
+	{"новое от лада", "без дальних", "func newborn(", "deep = max(deep, h.x)", "_ = h"},
 	{"новое от лада", "не доходит до хода", "func (n *Nava) hold(", "newborn(n.kids[i])", "ownNew(n.kids[i])"},
+}
+
+// ladWounds — мера лада (блоки 21 и 23): только `91` и `108`; ловит самопроверка, ключей не нужно.
+var ladWounds = []wound{
 	{"обороты вернувшихся", "и не вернувшиеся в счёт", "func tune(", "on[j] = 0\n\t\t\t\t\t\tcontinue", "on[j] = 0"},
 	{"обороты вернувшихся", "без замкнувшегося", "func tune(", "sum, total, back := 0.0, k, 1.0", "sum, total, back := 0.0, 0.0, 0.0"},
 	{"обороты вернувшихся", "не делится", "func tune(", "top = back / total", "top = 1"},
@@ -369,6 +374,9 @@ func main() {
 	}
 	if strings.Contains(string(src), "\nfunc newborn(") {
 		wounds = append(wounds, natWounds...)
+	}
+	if strings.Contains(string(src), "\nvar laps = ") {
+		wounds = append(wounds, ladWounds...)
 	}
 	want := acts(clean)
 	fmt.Println("нетронутое ядро, первые роды:", want)

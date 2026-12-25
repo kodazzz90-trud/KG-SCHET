@@ -675,6 +675,30 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 			}
 			gapM, _ := mean(gaps)
 			fmt.Fprintf(out, "Раз %v, «%s», Y — %s: сцен %d из %d взятых, найдено %d; разница мест, где взяты ритмы, — %.2f Раза в среднем, у дальней пары %.2f\n", raz, how, *kin18, n, len(all), found, gapM, append(gaps, 0)[max(0, len(gaps)-1)])
+			if *near23 > 0 { // сцены одной материи — одна: не держится ли всё на немногих
+				for _, l := range []int{1, 10} {
+					for name, key := range map[string]func(scene) string{"X": func(s scene) string { return s.x }, "парам ветвей": func(s scene) string { return top(s.x) + "–" + top(s.y) }} {
+						by := map[string][]float64{}
+						for i, r := range rs {
+							if r.ok {
+								by[key(all[i])] = append(by[key(all[i])], r.known[l])
+							}
+						}
+						var ms []float64
+						up := 0
+						for _, x := range by {
+							m, _ := mean(x)
+							ms = append(ms, m)
+							if m > 0 {
+								up++
+							}
+						}
+						m, sd := mean(ms)
+						se := sd / math.Sqrt(float64(max(1, len(ms))))
+						fmt.Fprintf(out, "  %s — средние по %s: их %d, больше нуля у %d, %+.3g ± %.2g (%+.1f погрешности)\n", names[l], name, len(ms), up, m, se, m/se)
+					}
+				}
+			}
 			for l := range looks {
 				m, sd := mean(known[l])
 				se := sd / math.Sqrt(float64(max(1, len(known[l]))))
