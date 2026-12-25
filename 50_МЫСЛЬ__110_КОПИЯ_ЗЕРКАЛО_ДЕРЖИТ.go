@@ -517,3 +517,23 @@ func ladInKid24(out *bufio.Writer, c cfg) {
 		}
 	}
 }
+
+// ─── 24.3 ───
+
+func init() { modes["жить дольше"] = longer24 }
+
+// longer24 — вся Нава, этажей не глубже -floors [Г, только для счёта], до -till; с 8.165. Прежняя остановка 0,034 — акт 151 (`99`, 24.3).
+func longer24(out *bufio.Writer, c cfg) {
+	for _, raz := range razs18(c) {
+		for _, nat := range []string{"в + все, нат"} {
+			q := base18(c, raz)
+			q.lid, q.check = c.floors, true
+			k, b := cfg18(q, nat)
+			w := newWorld(k)
+			why := w.run()
+			fmt.Fprintf(out, "Раз %v, до этажа %d, %s: актов %d; %.160s; вложенных %d; отдано − дошло %.1g, части − место Г %.1g; прибавка от обычного %.3f\n",
+				raz, c.floors, nat, w.act, why, len(w.kids), w.gapPay, w.gapMean, b.more/b.usual)
+			out.Flush()
+		}
+	}
+}
