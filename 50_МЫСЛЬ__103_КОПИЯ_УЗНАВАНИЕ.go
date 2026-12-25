@@ -433,6 +433,9 @@ var hows18 = flag.String("hows", "в + все|в|нет", "`103`: как слы�
 
 var far18 = flag.Bool("far", false, "`103`: пары, у которых темпы дальше всех")
 
+// near23 — блок 23, п. 1: близость до касания мерится Разами, как и само касание.
+var near23 = flag.Float64("near", 0, "`103`: только пары, стоящие до касания не дальше стольких Разов")
+
 var kin18 = flag.String("kin", "чужие", "`103`: Y — «чужие», «внук»")
 
 func twoPlaces(out *bufio.Writer, c cfg) {
@@ -490,6 +493,11 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 			if *far18 {
 				slices.Reverse(all)
 			}
+			if *near23 > 0 {
+				all = slices.DeleteFunc(all, func(s scene) bool { return s.gap > *near23 })
+				found = len(all)
+				all = some18(all, *scenes18) // все близкие, без предпочтения самых близких
+			}
 			all = all[:min(len(all), *scenes18)] // темпы ближе всех; с ключом -far — дальше всех
 			at := map[int]bool{}
 			gaps := []float64{}
@@ -498,8 +506,8 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 				gaps = append(gaps, s.gap)
 			}
 			ws := forks(k, how, at)
-			const looks = 10
-			names := [looks]string{9: "сходство структур (блок 21)", 0: "число согласия там, где слышны оба", "число согласия, всё вместе", "прибавка за окно, в Разах", "Пр в конце окна, в Разах", "следующие роды, акты · Раз", "близость темпов, в Разах", "число двоих наедине", "то же среди всех, если бы весили поровну", "доля Y среди прочих голосов"}
+			const looks = 11
+			names := [looks]string{10: "то же, всё вместе, но слушать нынешним весом (квадрат)", 9: "сходство структур (блок 21)", 0: "число согласия там, где слышны оба", "число согласия, всё вместе", "прибавка за окно, в Разах", "Пр в конце окна, в Разах", "следующие роды, акты · Раз", "близость темпов, в Разах", "число двоих наедине", "то же среди всех, если бы весили поровну", "доля Y среди прочих голосов"}
 			run := func(sc scene, dx, dy float64) (r [looks]float64, ok bool) {
 				q, b := cfg18(k, how)
 				q.acts = sc.t2 - 1
@@ -553,6 +561,21 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 							}
 							r[8] += hisY / (all - hisX)
 						}
+						if *near23 > 0 { // блок 23: те же сцены, тот же хор — нынешним весом
+							rs, es, at := []*sab{}, []float64{}, 0
+							for _, v := range h.vs {
+								if v.s.path == sc.x {
+									at = len(rs)
+								}
+								a := v.size * (1 - v.s.had()) * v.s.fade
+								rs, es = append(rs, v.s), append(es, a*a*v.s.self0)
+							}
+							x := ownNumber(rs, es, true)[at]
+							if *lad21 == "" && abs(x-mine) > 1e-9 {
+								panic(fmt.Sprintf("нынешний вес: %v, а в ходе — %v", x, mine))
+							}
+							r[10] += x
+						}
 						r[0] += both
 						r[1] += mine
 						if how != "нет" {
@@ -604,6 +627,7 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 					return r, false
 				}
 				r[0], r[1], r[5], r[6], r[7], r[8] = r[0]/n, r[1]/n, r[5]/n, r[6]/n, r[7]/n, r[8]/n
+				r[10] /= n
 				r[4] = float64(born["ещё"]) * raz
 				return r, true
 			}
