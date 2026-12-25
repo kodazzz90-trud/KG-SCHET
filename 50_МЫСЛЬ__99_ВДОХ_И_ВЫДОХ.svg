@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="820" viewBox="0 0 1200 820" font-family="DejaVu Sans, sans-serif">
+<rect width="1200" height="820" fill="#fbf8f1"/>
+<defs><g id="two"><circle cx="-85" cy="0" r="80" fill="#f3dfb0" stroke="#b98a2c" stroke-width="6"/><circle cx="85" cy="0" r="80" fill="#f3dfb0" stroke="#b98a2c" stroke-width="6"/>
+<path d="M-85 0L-85 -58M85 0L85 -58" stroke="#b98a2c" stroke-width="8"/><circle cx="-85" cy="-58" r="12" fill="#b98a2c"/><circle cx="85" cy="-58" r="12" fill="#b98a2c"/></g>
+<path id="big" d="M-24 0V-75H-55L0 -140L55 -75H24V0z"/><path id="small" d="M-8 0V-42H-24L0 -74L24 -42H8V0z"/></defs>
+<line x1="600" y1="40" x2="600" y2="780" stroke="#d8d0bf" stroke-width="3"/>
+<text x="300" y="80" font-size="46" text-anchor="middle" fill="#333">сейчас</text>
+<text x="900" y="80" font-size="46" text-anchor="middle" fill="#333">предлагается</text>
+<use xlink:href="#two" x="300" y="410"/><use xlink:href="#two" x="900" y="410"/>
+<g fill="#c8562b"><use xlink:href="#small" x="215" y="310"/><use xlink:href="#small" x="385" y="310"/><use xlink:href="#big" x="815" y="310"/><use xlink:href="#big" x="985" y="310"/></g>
+<g fill="#2f6f9f"><use xlink:href="#big" transform="translate(215 510) scale(1 -1)"/><use xlink:href="#big" transform="translate(385 510) scale(1 -1)"/><use xlink:href="#big" transform="translate(815 510) scale(1 -1)"/><use xlink:href="#big" transform="translate(985 510) scale(1 -1)"/></g>
+<text x="300" y="140" font-size="34" text-anchor="middle" fill="#c8562b">новое: как всегда</text>
+<text x="900" y="140" font-size="34" text-anchor="middle" fill="#c8562b">новое: больше</text>
+<text x="300" y="710" font-size="34" text-anchor="middle" fill="#2f6f9f">Нава забирает: больше</text>
+<text x="900" y="710" font-size="34" text-anchor="middle" fill="#2f6f9f">Нава забирает: больше</text>
+<text x="600" y="425" font-size="38" text-anchor="middle" fill="#555" stroke="#fbf8f1" stroke-width="16" paint-order="stroke">в ладу</text>
+</svg>
