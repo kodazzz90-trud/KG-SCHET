@@ -112,6 +112,73 @@ func number21(rs []*sab, e []float64, quick bool) []float64 {
 		}
 		return 1 / (s * mid)
 	}
+	if quick && mean21 && !fold { // `119`: тот же перебор, но возврат бросается, как только видно, что ничьего числа он не поднимет
+		open := append([]int(nil), order...) // чьё число ещё может вырасти
+		for k := 1.0; k < 2000 && len(open) > 0; k++ {
+			most, still := over(k/hi), open[:0]
+			for _, j := range open {
+				if p[j] < most {
+					still = append(still, j)
+				}
+			}
+			open = still
+			for i := range rs {
+				rest, s := all-e[i], k/rs[i].tempo
+				top := over(s)
+				if rest <= 0 {
+					continue
+				}
+				lie := func(j int) (y, m float64) {
+					t := s * rs[j].tempo
+					m = math.Round(t + 1e-9)
+					if m == 0 || m == k && !(abs(t-k) < k*rs[j].same) {
+						return 0, 0
+					}
+					return rs[j].lies(t), m
+				}
+				need := math.Inf(1) // какое v нужно, чтобы хоть чьё-то число выросло
+				for _, j := range open {
+					if p[j] >= top {
+						continue
+					}
+					if j == i {
+						need = min(need, p[j])
+					} else if y, _ := lie(j); y > 0 {
+						need = min(need, p[j]/y)
+					}
+				}
+				if need >= top {
+					continue
+				}
+				x, left, turns, back := 0.0, rest, k, 1.0
+				skip := false
+				for _, j := range order {
+					if j == i {
+						continue
+					}
+					if (x+left)/rest*top <= need {
+						skip = true
+						break
+					}
+					left -= e[j]
+					y, m := lie(j)
+					if on[j] = y; y > 0 {
+						turns, back = turns+m, back+1
+					}
+					x += e[j] * y
+				}
+				if skip || x <= 0 {
+					continue
+				}
+				on[i] = 1
+				v := x / rest * back / turns
+				for j := range p {
+					p[j] = max(p[j], v*on[j])
+				}
+			}
+		}
+		return p
+	}
 	for i := range rs {
 		rest := all - e[i]
 		if rest <= 0 {
