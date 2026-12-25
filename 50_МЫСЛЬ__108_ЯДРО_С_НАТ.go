@@ -1,5 +1,6 @@
 // КОПИЯ, НЕ ЯДРО: готовая замена главного, ждёт слова автора о мере лада (карточка 6). Новое от лада уже в главном (8.165).
-// Добавлены два ключа, каждый сам по себе: KG_LAD (`99`, блок 21, места помечены «ЛАД») и KG_VES (блок 23, «ВЕС»); пустые — вывод ядра до знака. Собирается вместе с `69_СОСТОЯНИЕ`. Дальше — текст главного ядра.
+// Добавлены ключи, каждый сам по себе: KG_LAD (`99`, блок 21, места помечены «ЛАД») и KG_VES (блок 23, «ВЕС»); KG_SLED и KG_NOVOE
+// (блок 25, «ЗЕРКАЛО») — только проба, автору не заданы; пустые — вывод ядра до знака. Собирается вместе с `69_СОСТОЯНИЕ`. Дальше — текст главного ядра.
 //
 // ЯДРО КГ39. Главное — с 24.12.2026, вечер (блок 17, п. 3, автор: да): прежде — `69_ЯДРО_БЫСТРОЕ`. Два файла:
 //
@@ -99,7 +100,9 @@ const prec = 512
 // step — последний шаг журнала (`29`), чьё правило здесь вписано; keys — ключи правил: у ядра их нет. Оба пишутся в состояние (`69_СОСТОЯНИЕ`).
 const step = "8.165 с мерой лада"
 
-func keys() string { return os.Getenv("KG_LAD") + os.Getenv("KG_VES") }
+func keys() string {
+	return os.Getenv("KG_LAD") + os.Getenv("KG_VES") + os.Getenv("KG_SLED") + os.Getenv("KG_NOVOE")
+}
 
 func num(x float64) *big.Float { return new(big.Float).SetPrec(prec).SetFloat64(x) }
 func zero() *big.Float         { return new(big.Float).SetPrec(prec) }
@@ -728,7 +731,7 @@ func (d *Difference) start(x, born *big.Float) error {
 	}
 	at := x
 	if s.kind == "зеркало" {
-		at = born
+		at = rooted(s, born)
 	}
 	s.licks = []*Lick{newLick(zero().Set(d.face), at, side, s.kind)}
 	s.base, s.ground, s.stand = zero().Set(born), zero().Set(x), zero().Set(x)
@@ -854,7 +857,7 @@ func (d *Difference) settle(act int, who string) error {
 	case "материя":
 		side = -s.lean(at).Sign() // без её ухода: различия ушли вместе с ней
 	case "зеркало":
-		at = s.base // без дрожи и без следа
+		at = rooted(s, s.base) // без дрожи и без следа
 		side = -s.lean(at).Sign()
 	}
 	if side == 0 {
@@ -967,6 +970,35 @@ func home(d Difference) *big.Float {
 	return h
 }
 
+// holds, roots — ЗЕРКАЛО (`99`, блок 25; в главном ядре нет, автору не задано): KG_SLED=всё — место сдвигается на всю волну, а не на Раз от неё;
+// KG_NOVOE=след — новое зеркала, первое после родов и сторона при родах мерятся от основания вместе со следом. Пусто — как в ядре.
+var holds, roots = oneOf("KG_SLED", "всё"), oneOf("KG_NOVOE", "след")
+
+func oneOf(key, word string) bool {
+	t := os.Getenv(key)
+	if t != "" && t != word {
+		fmt.Printf("%s: %q нет; есть %s\n", key, t, word)
+		os.Exit(1)
+	}
+	return t != ""
+}
+
+// kept — что из пришедшей волны остаётся в месте зеркала.
+func kept(wave *big.Float) *big.Float {
+	if holds {
+		return zero().Set(wave)
+	}
+	return zero().Mul(raz, wave)
+}
+
+// rooted — откуда у зеркала новое, перевес: основание, а с ключом — вместе со следом (след хранится долей П, в перевесе он вдвое больше).
+func rooted(s *Sabit, base *big.Float) *big.Float {
+	if !roots || s.trace == nil {
+		return base
+	}
+	return zero().Add(base, zero().Mul(num(2), s.trace))
+}
+
 // imprint — волна П/З, пришедшая к зеркалу от других, сдвигает его место, и сдвиг остаётся (`29` 8.78, автор: «да. Так»;
 // ПАМЯТЬ: «удерживают внутри себя отпечаток внешнего воздействия», «повторное воздействие усиливает отпечаток»). Сторона
 // сдвига — сторона волны (8.71). След хранится отдельно от основания: «отпечаток не входит в основание» (ПАМЯТЬ).
@@ -978,7 +1010,7 @@ func (s *Sabit) imprint(wave *big.Float) bool {
 		s.trace, s.traceUp, s.traceDown = zero(), zero(), zero()
 	}
 	was := zero().Set(s.trace)
-	d := zero().Mul(raz, wave)
+	d := kept(wave)
 	s.trace.Add(s.trace, d)
 	if d.Sign() > 0 {
 		s.traceUp.Add(s.traceUp, d)
@@ -2893,7 +2925,7 @@ func (n *Nava) hold(act int) error {
 				was.Set(d.sabit.trace)
 			}
 			defer func() {
-				off := zero().Sub(zero().Sub(d.sabit.trace, was), zero().Mul(raz, got))
+				off := zero().Sub(zero().Sub(d.sabit.trace, was), kept(got))
 				marked = marked && off.Abs(off).Cmp(tiny) <= 0
 			}()
 		}
@@ -3625,7 +3657,7 @@ func (d Difference) caught(l *Lick) int {
 	case "материя":
 		return l.y.Cmp(d.over())
 	case "зеркало":
-		return l.y.Cmp(s.base)
+		return l.y.Cmp(rooted(s, s.base))
 	}
 	return l.y.Sign()
 }
@@ -4068,7 +4100,39 @@ func ruleCheck() error {
 	same("зеркало дрожит вниз", down, .35-r*.15)
 	z := sab("зеркало", -.4, -.4)
 	z.imprint(num(-.1))
-	same("след зеркала", z.trace, -r*.1)
+	oldHolds, oldRoots := holds, roots // ЗЕРКАЛО: след и место нового — рукой, при каждом ключе
+	for _, c := range []struct {
+		holds, roots bool
+		trace, at    float64
+	}{{false, false, -r * .1, -.4}, {true, false, -.1, -.4}, {false, true, -r * .1, -.4 - 2*r*.1}, {true, true, -.1, -.6}} {
+		holds, roots = c.holds, c.roots
+		z := sab("зеркало", -.4, -.45, lick(.2, -.5, -1))
+		z.imprint(num(-.1))
+		what := fmt.Sprintf("зеркало (всё %v, от следа %v): ", holds, roots)
+		same(what+"след", z.trace, c.trace)
+		same(what+"основание", z.base, -.4)
+		d := whole1(z)
+		is(what+"сторона при родах", d.caught(z.licks[0]) == num(-.5-c.at).Sign())
+		next := *z
+		fresh := Difference{sabit: &next}
+		if err := fresh.start(num(-.45), num(-.4)); err != nil {
+			return err
+		}
+		same(what+"первое после родов", next.licks[0].y, -1+(1+c.at)*(1-r))
+		d.face = zero().Add(d.face, num(.1))
+		if err := d.settle(0, "самопроверка"); err != nil {
+			return err
+		}
+		y := c.at // прежнее лежит на −0,5: ниже места — новое встаёт к равенству, выше — к З
+		if y > -.5 {
+			y *= 1 - r
+		} else {
+			y = -1 + (1+y)*(1-r)
+		}
+		same(what+"новое", z.licks[1].y, y)
+	}
+	holds, roots = oldHolds, oldRoots
+	is("след зеркала", z.trace.Cmp(kept(num(-.1))) == 0)
 
 	// Различия внутри: первый шаг, рождение, один акт каждого рода.
 	is("сторона рода", kindSide("материя") == 1 && kindSide("зеркало") == -1)

@@ -141,6 +141,7 @@ type cfg struct {
 	swap string // `59`, блок 8, п. 3: какое допущение заменено другим; пусто — ни одно
 
 	keeps     string                                // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
+	rooted    bool                                  // `110`, блок 25: новое зеркала и сторона при родах — от основания вместе со следом
 	keepsLife bool                                  // `65`: держит до своих родов; иначе — пока есть
 	onDeliver func(w *world, s *sab)                // `82`: s сейчас родит, различия ещё при ней
 	spill     string                                // `92`, блок 13, п. 3: что за порогом — "" всё детям, "ровно" лишнее остаётся матери, "после" лишнее от кончившегося придёт после родов
@@ -359,7 +360,7 @@ func (w *world) start(s *sab, x, born float64) {
 	}
 	at := x
 	if s.kind == mirror {
-		at = born
+		at = w.root(s, born)
 	}
 	s.licks = []lick{{s.face, toward(at, side, s.kind, 1-w.raz), side}}
 	s.base, s.ground, s.stand = born, x, x
@@ -372,6 +373,14 @@ func (w *world) start(s *sab, x, born float64) {
 }
 
 func (s *sab) home() float64 { return toShare(s.base) + s.trace }
+
+// root — откуда у зеркала новое, перевес: основание, а у `110` — вместе со следом.
+func (w *world) root(s *sab, base float64) float64 {
+	if w.rooted {
+		return base + 2*s.trace
+	}
+	return base
+}
 
 // carry — сдвиг целого зеркала несёт одна его Г (8.137).
 func (s *sab) carry(dx float64) { s.ground += dx / (1 - s.had()) }
@@ -872,7 +881,7 @@ func (w *world) settle(s *sab) {
 	case matter:
 		side = -sign(s.lean(at))
 	case mirror:
-		at = s.base
+		at = w.root(s, s.base)
 		side = -sign(s.lean(at))
 	}
 	if side == 0 {
@@ -1257,7 +1266,7 @@ func (w *world) deliver(s *sab) {
 		text = fmt.Sprintf("акт %d, %s, роды %d-е — мать (%s): место рождения %.5f, сейчас %.5f (до взятия), Пр из различий %.5f, взятое %.5f, различий %d; дети:",
 			w.act, who, s.births+1, kindName(s.kind), s.base, at, all, abs(s.moved), len(s.licks))
 	}
-	from := map[int]float64{space: 0, matter: at, mirror: s.base}[s.kind]
+	from := map[int]float64{space: 0, matter: at, mirror: w.root(s, s.base)}[s.kind]
 	if s.kind == mirror && w.catchBy != "" {
 		from = map[string]float64{"след": place, "сейчас": at}[w.catchBy]
 	}

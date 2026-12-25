@@ -273,7 +273,19 @@ func run(bin string, env ...string) (string, int) {
 	return string(out), code
 }
 
-// natWounds — новое от лада (8.165).
+// rootWounds — зеркало держит и рождает от того, что держит (`99`, блок 25): только `108`; ловит самопроверка, ключей не нужно.
+var rootWounds = []wound{
+	{"зеркало держит", "всегда Раз", "func kept(", "return zero().Set(wave)", "return zero().Mul(raz, wave)"},
+	{"зеркало держит", "всегда всё", "func kept(", "return zero().Mul(raz, wave)", "return zero().Set(wave)"},
+	{"зеркало от следа", "след один, не вдвое", "func rooted(", "zero().Mul(num(2), s.trace)", "s.trace"},
+	{"зеркало от следа", "всегда основание", "func rooted(", "zero().Add(base, zero().Mul(num(2), s.trace))", "base"},
+	{"зеркало от следа", "без ключа тоже", "func rooted(", "!roots || s.trace == nil", "s.trace == nil"},
+	{"зеркало от следа", "новое — от основания", "func (d *Difference) settle(", "rooted(s, s.base)", "s.base"},
+	{"зеркало от следа", "первое — от основания", "func (d *Difference) start(", "rooted(s, born)", "born"},
+	{"зеркало от следа", "сторона при родах — от основания", "func (d Difference) caught(", "rooted(s, s.base)", "s.base"},
+}
+
+// natWounds —новое от лада (8.165).
 var natWounds = []wound{
 	{"новое от лада", "вдвое", "func newborn(", "zero().Mul(x, num(deep))", "zero().Mul(x, num(2*deep))"},
 	{"новое от лада", "самое мелкое", "func newborn(", "deep = max(deep, h.x)", "deep = min(deep, h.x)"},
@@ -377,6 +389,9 @@ func main() {
 	}
 	if strings.Contains(string(src), "\nvar laps = ") {
 		wounds = append(wounds, ladWounds...)
+	}
+	if strings.Contains(string(src), "\nfunc rooted(") {
+		wounds = append(wounds, rootWounds...)
 	}
 	want := acts(clean)
 	fmt.Println("нетронутое ядро, первые роды:", want)

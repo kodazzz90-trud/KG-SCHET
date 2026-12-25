@@ -455,7 +455,7 @@ func closer19(out *bufio.Writer, c cfg) {
 		type pair struct {
 			m      string
 			a, b   *sab
-			na, nb int // сколько раз [Г, счёт] рожали к этим родам матери
+			na, nb int // сколько уже рожали к этим родам матери
 			num    float64
 			r0, g0 float64
 			r1, g1 float64
