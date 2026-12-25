@@ -144,10 +144,9 @@ func number21(rs []*sab, e []float64, quick bool) []float64 {
 					continue
 				}
 				y := rs[j].lies(t)
-				if y <= 0 && mean21 {
-					continue // не вернулся — в отношение не входит
+				if y > 0 { // обороты — у вернувшихся; кто лёг против, вычитается (блок 26; прежде при «р» он выпадал совсем)
+					turns, back = turns+m, back+1
 				}
-				turns, back = turns+m, back+1
 				if fold {
 					y *= fold21(rs[i], rs[j])
 				}

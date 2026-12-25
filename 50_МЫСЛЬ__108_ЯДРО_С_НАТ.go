@@ -2106,11 +2106,9 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 				turns := k / tempo[i] * tempo[j]
 				if c := math.Round(turns + 1e-9); j != i && c != 0 {
 					on[j] = rs[j].lies(turns)
-					if laps && on[j] <= 0 { // ЛАД: не вернулся — в отношение не входит
-						on[j] = 0
-						continue
+					if on[j] > 0 { // ЛАД: обороты — только у вернувшихся; кто лёг против, из суммы вычитается, как и в ядре (A07 ш. 2)
+						total, back = total+c, back+1
 					}
-					total, back = total+c, back+1
 					sum += e[j] * on[j]
 				}
 			}
@@ -3956,9 +3954,6 @@ func accordCheck() error {
 					if math.Round(turns) == 0 {
 						return 0
 					}
-					if laps { // ЛАД
-						return max(0, r.lies(turns))
-					}
 					return r.lies(turns)
 				}
 				sum, power := -e[i], tempo[i]/(k*mid)
@@ -4011,22 +4006,29 @@ func accordCheck() error {
 	return nil
 }
 
-// lapsCheck — ЛАД рукой, на том же круге h. 100:101 — оба прошли по одному целому: 0,96 и 1 − 4·(1 − 1/1,01). Темпы 1 : 2 : 2,5, весом поровну: когда первый
-// обернулся, второй прошёл 2, третий лёг мимо и в счёт не входит: половина голосов / полтора оборота — 1/3. Третий вместе со всеми — на 2, 4, 5: 3/11.
+// lapsCheck — ЛАД рукой, на том же круге h. 100:101 — оба прошли по одному целому: 0,96 и 1 − 4·(1 − 1/1,01). Темпы 1 : 2 : 2,5: когда первый
+// обернулся, второй прошёл 2, третий лёг ровно против. Обороты его не считаются, а голос вычитается: при равном весе возврата нет, лучшее — все вместе на
+// 2, 4, 5, то есть 3/11; при весе третьего 0,2 — (1 − 0,2) / 1,2 / полтора оборота = 4/9.
 func lapsCheck(h *ring) error {
 	defer func(x bool) { laps = x }(laps)
 	laps = true
 	const near = 1 - 4*(1-1/1.01)
-	for _, c := range []struct{ tempo, want []float64 }{
-		{[]float64{.01, .0101}, []float64{.96, 1 - 4*(1-1/1.01)}},
-		{[]float64{.01, .02}, []float64{1 / 1.5, 1 / 1.5}},
-		{[]float64{.01, .015}, []float64{.4, .4}},
-		{[]float64{.01, .0303}, []float64{near * near / 2, near / 2}}, // лучшее — на третьем обороте быстрого: 3 и 1, в среднем 2
-		{[]float64{.01, .02, .025}, []float64{1. / 3, 1. / 3, 3. / 11}},
+	for _, c := range []struct {
+		tempo, want []float64
+		third       float64 // вес третьего; у первых двух — единица
+	}{
+		{[]float64{.01, .0101}, []float64{.96, 1 - 4*(1-1/1.01)}, 0},
+		{[]float64{.01, .02}, []float64{1 / 1.5, 1 / 1.5}, 0},
+		{[]float64{.01, .015}, []float64{.4, .4}, 0},
+		{[]float64{.01, .0303}, []float64{near * near / 2, near / 2}, 0}, // лучшее — на третьем обороте быстрого: 3 и 1, в среднем 2
+		{[]float64{.01, .02, .025}, []float64{3. / 11, 3. / 11, 3. / 11}, 1},
+		{[]float64{.01, .02, .025}, []float64{4. / 9, 4. / 9, 3. / 11}, .2},
 	} {
 		rs, e := make([]*ring, len(c.tempo)), make([]float64, len(c.tempo))
 		for i := range rs {
-			rs[i], e[i] = h, 1
+			if rs[i], e[i] = h, 1; i == 2 {
+				e[i] = c.third
+			}
 		}
 		for i, x := range tune(rs, c.tempo, e) {
 			if math.Abs(x-c.want[i]) > 1e-6 {

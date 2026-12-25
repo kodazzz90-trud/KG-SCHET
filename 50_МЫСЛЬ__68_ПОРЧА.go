@@ -298,7 +298,8 @@ var natWounds = []wound{
 
 // ladWounds — мера лада (блоки 21 и 23): только `91` и `108`; ловит самопроверка, ключей не нужно.
 var ladWounds = []wound{
-	{"обороты вернувшихся", "и не вернувшиеся в счёт", "func tune(", "on[j] = 0\n\t\t\t\t\t\tcontinue", "on[j] = 0"},
+	{"обороты вернувшихся", "и не вернувшиеся в счёт", "func tune(", "if on[j] > 0 {", "if true {"},
+	{"обороты вернувшихся", "легший против выпадает", "func tune(", "sum += e[j] * on[j]", "sum += e[j] * max(0, on[j])"},
 	{"обороты вернувшихся", "без замкнувшегося", "func tune(", "sum, total, back := 0.0, k, 1.0", "sum, total, back := 0.0, 0.0, 0.0"},
 	{"обороты вернувшихся", "не делится", "func tune(", "top = back / total", "top = 1"},
 	{"вес — сам отход", "квадрат", "func weight(", "return math.Abs(a) * math.Sqrt(square)", "return a * a * square"},
