@@ -11,9 +11,29 @@ import (
 	"math"
 	"math/rand"
 	"slices"
+	"strings"
 )
 
 var rules32 = flag.String("rules", "", "`110`: только эти правила, имена через «|», с «|» в конце; пусто — все")
+
+func init() { modes["встаёт зеркала"] = stops32 }
+
+// stops32 — где встаёт копия с правилами зеркала (27.3): то же, что «встаёт» в `103`, но с ключами из `110`.
+func stops32(out *bufio.Writer, c cfg) {
+	for _, raz := range razs18(c) {
+		for _, h := range hows25 {
+			if *rules32 != "" && !strings.Contains(*rules32, h.name+"|") {
+				continue
+			}
+			k, _ := cfg18(base18(c, raz), "в + все")
+			k = h.on(k)
+			w := newWorld(k)
+			why := w.run()
+			fmt.Fprintf(out, "Раз %v, %s, этажей %d: акт %d, вложенных %d — %s\n", raz, h.name, k.lid, w.act, len(w.kids), why)
+			out.Flush()
+		}
+	}
+}
 
 // draw32 — рисунки одного ребёнка при шести порядках касаний, минус двойник без касаний; из какого начала.
 type draw32 struct {
