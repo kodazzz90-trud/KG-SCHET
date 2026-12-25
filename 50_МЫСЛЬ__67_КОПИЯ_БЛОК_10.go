@@ -26,11 +26,12 @@ func init() {
 
 // voice10 — один круг, который слышит мать: сам сабит и его величина в её мере.
 type voice10 struct {
-	s    *sab
-	size float64
-	back int // сколько поколений вниз: 0 — сама мать
-	num  float64
-	near float64 // величина его матери в мере слышащей; у ребёнка и у неё самой — целое (блок 17, п. 2)
+	s     *sab
+	size  float64
+	back  int // сколько поколений вниз: 0 — сама мать
+	num   float64
+	usual float64 // `103`, -near: число нынешним весом, только для сверки
+	near  float64 // величина его матери в мере слышащей; у ребёнка и у неё самой — целое (блок 17, п. 2)
 }
 
 type hears struct {
@@ -45,6 +46,7 @@ type kinBook struct {
 	usual, more float64
 	by          map[int]float64 // прибавка по тому, на сколько поколений выше тот, кто её дал
 	now         []*hears
+	look        string          // `103`: чьё число снять ещё и нынешним весом
 	sum, n      map[int]float64 // числа согласия по тому же счёту и сколько их
 
 	deaf func(w *world, s *sab) bool               // `106`: прибавка до s не доходит
@@ -100,6 +102,18 @@ func kin(c *cfg, how string) *kinBook {
 				rs[j] = v.s
 				a := v.size * (1 - v.s.had()) * v.s.fade
 				e[j] = weigh21(a * a * v.s.self0) // `109`
+			}
+			if b.look != "" { // `103`, -near
+				sq, at := make([]float64, len(e)), -1
+				for j, v := range h.vs {
+					a := v.size * (1 - v.s.had()) * v.s.fade
+					if sq[j] = a * a * v.s.self0; v.s.path == b.look {
+						at = j
+					}
+				}
+				if at >= 0 {
+					h.vs[at].usual = ownNumber(rs, sq, true)[at]
+				}
 			}
 			if lad("р") || lad("с") { // `109`: другая мера лада
 				h.best = 0

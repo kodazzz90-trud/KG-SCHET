@@ -511,6 +511,9 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 			run := func(sc scene, dx, dy float64) (r [looks]float64, ok bool) {
 				q, b := cfg18(k, how)
 				q.acts = sc.t2 - 1
+				if *near23 > 0 {
+					b.look = sc.x
+				}
 				w := ws[sc.t1-1].clone(q)
 				born := map[string]int{}
 				q.onDeliver = func(w *world, s *sab) {
@@ -562,19 +565,15 @@ func twoPlaces(out *bufio.Writer, c cfg) {
 							r[8] += hisY / (all - hisX)
 						}
 						if *near23 > 0 { // блок 23: те же сцены, тот же хор — нынешним весом
-							rs, es, at := []*sab{}, []float64{}, 0
 							for _, v := range h.vs {
-								if v.s.path == sc.x {
-									at = len(rs)
+								if v.s.path != sc.x {
+									continue
 								}
-								a := v.size * (1 - v.s.had()) * v.s.fade
-								rs, es = append(rs, v.s), append(es, a*a*v.s.self0)
+								if *lad21 == "" && abs(v.usual-mine) > 1e-9 {
+									panic(fmt.Sprintf("нынешний вес: %v, а в ходе — %v", v.usual, mine))
+								}
+								r[10] += v.usual
 							}
-							x := ownNumber(rs, es, true)[at]
-							if *lad21 == "" && abs(x-mine) > 1e-9 {
-								panic(fmt.Sprintf("нынешний вес: %v, а в ходе — %v", x, mine))
-							}
-							r[10] += x
 						}
 						r[0] += both
 						r[1] += mine
