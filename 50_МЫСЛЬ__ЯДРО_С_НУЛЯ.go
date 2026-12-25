@@ -2003,7 +2003,7 @@ func (s *Sabit) rings() *ring {
 		at.Add(at, l.size)
 		c, _ := zero().Quo(at, all).Float64()
 		r.cut, r.dev = append(r.cut, c), append(r.dev, y)
-		r.square += w * y * y
+		r.square += float64(w * y * y) // float64 у произведения — здесь и ниже: округлить его отдельно, иначе arm64 сольёт его со сложением, и на телефоне жила бы другая Нава
 	}
 	r.cut[k-1] = 1
 	s.ring = r
@@ -2018,7 +2018,7 @@ func (r *ring) lies(x float64) float64 {
 		end := r.cut[j%n] - x + float64(j/n) // где кончается часть, на которую легло; j ≥ n — уже следующий оборот
 		next := min(r.cut[i], end)
 		if next > t {
-			sum += (next - t) * r.dev[i] * r.dev[j%n]
+			sum += float64((next - t) * r.dev[i] * r.dev[j%n])
 			t = next
 		}
 		if end <= r.cut[i] {
@@ -2049,7 +2049,7 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 			low = min(low, b)
 		}
 		over := func(t float64) float64 { // сила возврата, замкнутого темпом t, не больше этого: у самого медленного из вернувшихся целых не меньше стольких
-			return 1 / max(1, k/t*slow-.5)
+			return 1 / max(1, float64(k/t*slow)-.5)
 		}
 		if over(fast) <= low {
 			break
@@ -2062,10 +2062,10 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 			sum, total, back := 0.0, k, 1.0 // total, back — целых оборотов у вернувшихся и сколько их (8.168)
 			for j := range rs {
 				on[j] = 0
-				turns := k / tempo[i] * tempo[j]
+				turns := float64(k / tempo[i] * tempo[j])
 				if c := math.Round(turns + 1e-9); j != i && c != 0 {
 					on[j] = rs[j].lies(turns)
-					sum += e[j] * on[j]
+					sum += float64(e[j] * on[j])
 					if on[j] > 0 { // обороты — только у вернувшихся; кто лёг против, из суммы вычитается (A07 ш. 2)
 						total, back = total+c, back+1
 					}
@@ -2180,9 +2180,9 @@ func (n *Nava) answerAccord(gone []int) error {
 			given++
 		}
 		n.tieUsual += usual
-		n.tieMore += usual * x
+		n.tieMore += float64(usual * x)
 		if up {
-			n.tieUp += usual * x
+			n.tieUp += float64(usual * x)
 		}
 	}
 	due := 0
@@ -3916,7 +3916,7 @@ func accordCheck() error {
 				}
 				sum, turned, came := -e[i], 0.0, 0.0 // turned, came — целых оборотов у вернувшихся и сколько их
 				for q := range rs {
-					sum += e[q] * back(q)
+					sum += float64(e[q] * back(q))
 					if back(q) > 0 {
 						turned, came = turned+math.Round(k/tempo[i]*tempo[q]), came+1
 					}
@@ -4104,7 +4104,7 @@ func ruleCheck() error {
 		same("новое различие: "+c.s.kind, c.s.licks[1].y, c.fresh)
 		is("сторона нового различия: "+c.s.kind, c.s.licks[1].side == c.side)
 		if c.s.kind == "пространство" {
-			same("камень пространства — от нового различия", c.s.stone, (.7*.4+.2*c.old+.1*c.fresh-c.at)/2)
+			same("камень пространства — от нового различия", c.s.stone, (.7*.4+float64(.2*c.old)+float64(.1*c.fresh)-c.at)/2)
 		}
 	}
 
@@ -4252,7 +4252,7 @@ func ruleCheck() error {
 	n.kids = nil
 	for i, g := range []float64{.4, .5, .2} {
 		k := ringed(1, .3, g)
-		k.licks[0].size, k.tempo = num(.2+.1*float64(i)), num(tempo[i])
+		k.licks[0].size, k.tempo = num(.2+float64(.1*float64(i))), num(tempo[i])
 		n.kids = append(n.kids, Difference{face: num(.2), p: num(.7), sabit: k})
 	}
 	n.kidSize, n.kidUp = []*big.Float{num(.3), num(.4), num(.25)}, []int{-1, 0, 0}
@@ -4304,7 +4304,7 @@ func ruleCheck() error {
 			for j, y := range tune(rs, t, w) {
 				off, _ := n.off[v.b].Float64()
 				in[[2]int{v.b, v.who[j]}] = y
-				faces[v.who[j]] -= r * off * y
+				faces[v.who[j]] -= float64(r * off * y)
 				is(what+": в примере согласие есть", y > .001)
 			}
 		}
