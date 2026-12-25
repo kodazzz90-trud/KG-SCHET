@@ -140,21 +140,24 @@ type cfg struct {
 	mirG bool   // `57`, блок 7, п. 3: шаг зеркала мерит сама его Г
 	swap string // `59`, блок 8, п. 3: какое допущение заменено другим; пусто — ни одно
 
-	keeps     string                                // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
-	rooted    bool                                  // `110`, блок 25: новое зеркала и сторона при родах — от основания вместе со следом
-	keepsLife bool                                  // `65`: держит до своих родов; иначе — пока есть
-	onDeliver func(w *world, s *sab)                // `82`: s сейчас родит, различия ещё при ней
-	spill     string                                // `92`, блок 13, п. 3: что за порогом — "" всё детям, "ровно" лишнее остаётся матери, "после" лишнее от кончившегося придёт после родов
-	fieldPZ   bool                                  // `92`, блок 13, п. 5: Поле внутри матери отвечает детям и по П/З
-	bare      bool                                  // `78`: материй в список не вносить
-	firm      firm12                                // `80`, блок 12, п. 1: держащий держит настолько, насколько он больше открывающего; к чему применено
-	returns   bool                                  // `77`: зеркало возвращает
-	nat       string                                // `107`, блок 20: "глубже" — новое по самому глубокому ладу, "сумма" — по сумме чисел; пусто — как в ядре
-	pinned    bool                                  // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
-	onLife    func(w *world, m *sab, alien float64) // `74`: роды m; доля чужого за кончившуюся жизнь
-	lead      *lead11                               // `73`, блок 11, п. 1: ход одного сабита записать или взять из записи [Г, только для замера]
-	room      string                                // `102`, блок 16, п. 3: принимает, пока есть куда — «а», «б»; с «п» — и до равенства; пусто — принимает всё
-	touch     map[int]float64                       // `65`: акт → волна П/З снаружи, пришедшая к пространству [Г, только для замера]
+	keeps      string                                // `65`, блок 9, п. 2: сколько держит зеркало — "" Раз от волны, "всё", "З−П" [Г, хранитель]
+	rooted     bool                                  // `110`, блок 25: новое зеркала и сторона при родах — от основания вместе со следом
+	meet       func(w *world)                        // `112`, блок 29: после ухода различий, до родов — кто с кем совпал
+	tied       func(w *world, s *sab) (*sab, []bool) // `112`: внутри кого родится третий и какие различия роженицы ему отходят; nil — связь не замкнулась
+	afterBirth func(w *world)                        // `112`: роды кончены, дети в списке
+	keepsLife  bool                                  // `65`: держит до своих родов; иначе — пока есть
+	onDeliver  func(w *world, s *sab)                // `82`: s сейчас родит, различия ещё при ней
+	spill      string                                // `92`, блок 13, п. 3: что за порогом — "" всё детям, "ровно" лишнее остаётся матери, "после" лишнее от кончившегося придёт после родов
+	fieldPZ    bool                                  // `92`, блок 13, п. 5: Поле внутри матери отвечает детям и по П/З
+	bare       bool                                  // `78`: материй в список не вносить
+	firm       firm12                                // `80`, блок 12, п. 1: держащий держит настолько, насколько он больше открывающего; к чему применено
+	returns    bool                                  // `77`: зеркало возвращает
+	nat        string                                // `107`, блок 20: "глубже" — новое по самому глубокому ладу, "сумма" — по сумме чисел; пусто — как в ядре
+	pinned     bool                                  // `65`, блок 9, п. 3: место зеркала закреплено, волна его не сдвигает
+	onLife     func(w *world, m *sab, alien float64) // `74`: роды m; доля чужого за кончившуюся жизнь
+	lead       *lead11                               // `73`, блок 11, п. 1: ход одного сабита записать или взять из записи [Г, только для замера]
+	room       string                                // `102`, блок 16, п. 3: принимает, пока есть куда — «а», «б»; с «п» — и до равенства; пусто — принимает всё
+	touch      map[int]float64                       // `65`: акт → волна П/З снаружи, пришедшая к пространству [Г, только для замера]
 
 	onEnd func(w *world, m *sab, before, after bool) // `53`: мать приняла кончившегося; была ли у порога до этого и после
 }
@@ -1299,11 +1302,26 @@ func (w *world) deliver(s *sab) {
 	}
 	var kids []*sab
 	lean := 0.0
-	for _, side := range []int{1, -1} {
+	var home *sab // `112`: сторона 0 — третий, внутри предка; его величина — в мере предка
+	var his []bool
+	if w.tied != nil && s != w.car {
+		home, his = w.tied(w, s)
+	}
+	for _, side := range []int{1, -1, 0} {
 		var parts []lick
 		size, sum := 0.0, 0.0
-		for _, l := range s.licks {
-			if l.side == side {
+		up, unit := s, 1/rest
+		if side == 0 {
+			if up = home; up == nil {
+				continue
+			}
+			unit = s.size
+			for a := s.up; a != home; a = a.up {
+				unit *= a.size
+			}
+		}
+		for i, l := range s.licks {
+			if third := home != nil && his[i]; third && side == 0 || !third && l.side == side {
 				parts = append(parts, l)
 				size += l.size
 				sum += l.size * l.y
@@ -1328,7 +1346,7 @@ func (w *world) deliver(s *sab) {
 		if s.kind == space && abs(y) < raz {
 			halt("ребёнок пространства ближе Раза к равенству")
 		}
-		k := &sab{born: w.act, from: w.act, floor: s.floor + 1, kind: kind, up: s, size: size / rest, out: true, parts: parts, batch: s.births + 1, nowOK: true,
+		k := &sab{born: w.act, from: w.act, floor: up.floor + 1, kind: kind, up: up, size: size * unit, out: true, parts: parts, batch: up.births + 1, nowOK: up == s,
 			path: fmt.Sprintf("%s/%d%+d", s.path, s.births+1, side)}
 		w.start(k, y, y)
 		if kind == matter { // места частей ведутся у всех; обход — с трёх частей
@@ -1413,6 +1431,9 @@ func (w *world) deliver(s *sab) {
 		w.kids = append(w.kids, k)
 	}
 	w.bornKids += len(kids)
+	if w.afterBirth != nil {
+		w.afterBirth(w)
+	}
 	if w.floorAct[s.floor+1] == 0 {
 		w.floorAct[s.floor+1] = w.act
 	}
@@ -1573,6 +1594,9 @@ func (w *world) hold() {
 				w.absorb(k)
 			}
 		}
+	}
+	if w.meet != nil {
+		w.meet(w)
 	}
 	nk := len(w.kids)
 	if w.car.past() {
