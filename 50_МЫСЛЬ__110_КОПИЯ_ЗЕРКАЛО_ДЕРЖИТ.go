@@ -96,6 +96,9 @@ func wrote25(out *bufio.Writer, c cfg) {
 			side int
 		}
 		for _, h := range hows25 {
+			if !strings.Contains(*rules32, h.name+"|") && *rules32 != "" {
+				continue
+			}
 			k, _ := cfg18(base, "в + все")
 			k = h.on(k)
 			// Начала — от первых родов пространства, через 0,5/Раз: одно начало даёт слишком мало матерей [моё].
@@ -275,6 +278,13 @@ func wrote25(out *bufio.Writer, c cfg) {
 				fmt.Fprintf(out, " части %s: угадано %.3f ± %.3f, матерей %d (%+.1f погрешности);", name, m, se, len(x), (m-1./6)/se)
 			}
 			fmt.Fprintln(out)
+			var same []draw32 // `113`: строгое чтение и вся Нава разом
+			for n, x := range items {
+				for _, it := range x {
+					same = append(same, draw32{it.mum, it.side, n, it.look})
+				}
+			}
+			read32(out, same)
 			out.Flush()
 		}
 	}
