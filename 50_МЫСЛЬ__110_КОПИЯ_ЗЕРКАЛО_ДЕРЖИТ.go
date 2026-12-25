@@ -35,6 +35,9 @@ var hows25 = []how25{{"держит З − П, новое от следа", "з"
 
 func (h how25) on(k cfg) cfg {
 	k.keeps, k.rooted = h.keeps, h.root
+	if *hears117 != "" { // `117`
+		k = knowing(k, *hears117, *voice117)
+	}
 	return k
 }
 

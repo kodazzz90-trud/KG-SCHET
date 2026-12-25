@@ -104,7 +104,7 @@ const prec = 512
 const step = "8.167 с мерой лада"
 
 func keys() string {
-	return os.Getenv("KG_LAD") + os.Getenv("KG_VES")
+	return os.Getenv("KG_LAD") + os.Getenv("KG_VES") + os.Getenv("KG_TRETIY")
 }
 
 func num(x float64) *big.Float { return new(big.Float).SetPrec(prec).SetFloat64(x) }

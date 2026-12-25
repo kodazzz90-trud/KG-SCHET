@@ -1,3 +1,7 @@
+// КОПИЯ, НЕ ЯДРО: проба блока 34 почты — лад зеркала с предками. `108` и ещё два ключа (места помечены «УЗНАЁТ»): KG_ZERKALO=один — след ложится на
+// ближайшего предка, KG_ZERKALO=все — на каждого, с весом; KG_GOLOS=глубина — голос зеркала через Г, темп к родам. Правило и меры —
+// `50_МЫСЛЬ__115_ЛАД_ЗЕРКАЛА_ПО_ТЕКСТУ.md` и `99`, 34. Пустые — вывод `108` до знака. Дальше — `108` как есть.
+//
 // КОПИЯ, НЕ ЯДРО: готовая замена главного, ждёт слова автора о мере лада (карточка 6). Новое от лада уже в главном (8.165).
 // Добавлены ключи, каждый сам по себе: KG_LAD (`99`, блок 21, места помечены «ЛАД») и KG_VES (блок 23, «ВЕС»);
 // пустые — вывод ядра до знака. Собирается вместе с `69_СОСТОЯНИЕ`. Дальше — текст главного ядра.
@@ -84,6 +88,7 @@ import (
 	"math/big"
 	"os"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strconv"
 	"time"
@@ -101,7 +106,7 @@ const prec = 512
 const step = "8.167 с мерой лада"
 
 func keys() string {
-	return os.Getenv("KG_LAD") + os.Getenv("KG_VES")
+	return os.Getenv("KG_LAD") + os.Getenv("KG_VES") + os.Getenv("KG_ZERKALO") + os.Getenv("KG_GOLOS")
 }
 
 func num(x float64) *big.Float { return new(big.Float).SetPrec(prec).SetFloat64(x) }
@@ -619,6 +624,130 @@ func weight(a, square float64) float64 {
 	return a * a * square
 }
 
+// УЗНАЁТ: кого слышит след и чем зеркало звучит.
+var (
+	mirrorHears = keyOf("KG_ZERKALO", "один", "все")
+	mirrorVoice = keyOf("KG_GOLOS", "глубина")
+)
+
+func keyOf(name string, may ...string) string {
+	t := os.Getenv(name)
+	if t != "" && !slices.Contains(may, t) {
+		fmt.Printf("%s: %q нет; есть %v\n", name, t, may)
+		os.Exit(1)
+	}
+	return t
+}
+
+// sings — голос зеркала, стоящего на замкнутости z: сама замкнутость или темп к родам — единица к сроку ln(2 − z), в актах · Раз. За равенством голоса нет.
+func sings(z float64) float64 {
+	if z <= 0 {
+		return 0
+	}
+	if mirrorVoice != "" {
+		return 1 / math.Log(2-z)
+	}
+	return z
+}
+
+// near2 — насколько близки два голоса: меньший к большему.
+func near2(a, b float64) float64 { return min(a, b) / max(a, b) }
+
+// recognise — какая доля следа каждого зеркала легла на его предков-зеркала, по тому, что есть к началу акта: какую часть расстояния до предка закрыло
+// касание. Нет следа, стало дальше или за равенством — ноль.
+func (n *Nava) recognise() {
+	if mirrorHears == "" {
+		return
+	}
+	shut := func(s *Sabit, trace bool) float64 {
+		b := s.base
+		if trace {
+			b = rooted0(s, b)
+		}
+		x, _ := b.Float64()
+		return -x
+	}
+	for _, d := range n.kids {
+		d.sabit.known, d.sabit.elder, d.sabit.onto = 0, 0, nil
+	}
+	for i, d := range n.kids {
+		s := d.sabit
+		if !mirror(d) || s.trace == nil || s.trace.Sign() == 0 {
+			continue
+		}
+		was, now := sings(shut(s, false)), sings(shut(s, true))
+		if now == 0 {
+			continue
+		}
+		var who []heard
+		var close []float64
+		for a := n.kidUp[i]; a >= 0; a = n.kidUp[a] {
+			if !mirror(n.kids[a]) {
+				continue
+			}
+			v := sings(shut(n.kids[a].sabit, true))
+			if v == 0 {
+				continue
+			}
+			q0, q1 := near2(was, v), near2(now, v)
+			x := 0.0
+			if q1 > q0 {
+				x = (q1 - q0) / (1 - q0)
+			}
+			who, close = append(who, heard{a, x}), append(close, q1)
+		}
+		if len(who) == 0 {
+			continue
+		}
+		if mirrorHears == "один" {
+			best := 0
+			for j := range close {
+				if close[j] > close[best] {
+					best = j
+				}
+			}
+			who = who[best : best+1]
+		} else {
+			all := 0.0
+			for _, q := range close {
+				all += q
+			}
+			for j := range who {
+				who[j].x *= close[j] / all
+			}
+		}
+		for _, h := range who {
+			s.known += h.x
+			o := n.kids[h.b].sabit
+			o.elder = max(o.elder, h.x)
+		}
+		s.onto = who
+	}
+}
+
+// answerKnown — Поле отвечает сильнее обоим: зеркалу — внутри предка, на который лёг след, предку — внутри него самого. Кончившимся в этом акте не даётся.
+func (n *Nava) answerKnown(gone []int) {
+	if mirrorHears == "" {
+		return
+	}
+	give := func(i, inside int, x float64) {
+		if x == 0 || slices.Contains(gone, i) {
+			return
+		}
+		a := zero().Mul(zero().Mul(raz, n.off[inside]), num(x))
+		d := &n.kids[i]
+		d.face = zero().Sub(d.face, a)
+		d.sabit.initLink()
+		d.sabit.tied.Sub(d.sabit.tied, a)
+	}
+	for i, d := range n.kids {
+		for _, h := range d.sabit.onto {
+			give(i, h.b, h.x)
+		}
+		give(i, i, d.sabit.elder)
+	}
+}
+
 // newborn — своё новое вместе с рождённым от лада (`29` 8.165, автор): Раз · Г · (1 + самое глубокое из чисел согласия сабита). A14: ответ Поля и новое — одно
 // событие, две стороны; Поле отвечает согласным сильнее — сильнее и новое. Против: `02` ш. 4б, A36 ш. 2, A13. [Г] самое глубокое число, а не сумма; мера — та же, что у Поля.
 func newborn(d Difference) *big.Float {
@@ -974,6 +1103,14 @@ func home(d Difference) *big.Float {
 // материи, 8.124; A34; `07`, условие (i)). След хранится долей П, в перевесе он вдвое больше. Основание не меняется, след ребёнку не отдаётся (ПАМЯТЬ).
 // Против: ПАМЯТЬ — «Это не наследование»; 8.124, п. 5. Открыто: `07` говорит об остатке следа, здесь — весь.
 func rooted(s *Sabit, base *big.Float) *big.Float {
+	if s.known == 0 || s.trace == nil {
+		return rooted0(s, base)
+	}
+	// УЗНАЁТ: новое — от остатка: след без узнанной доли
+	return zero().Add(base, zero().Mul(zero().Mul(num(2), s.trace), num(1-s.known)))
+}
+
+func rooted0(s *Sabit, base *big.Float) *big.Float {
 	if s.trace == nil {
 		return base
 	}
@@ -1407,6 +1544,9 @@ type Sabit struct {
 	tempo       *big.Float
 	ring        *ring
 	agree, lead float64
+	known       float64    // УЗНАЁТ: узнанная доля следа к началу акта
+	elder       float64    // УЗНАЁТ: самая глубокая из долей, узнанных в нём, как в предке
+	onto        []heard    // УЗНАЁТ: на кого лёг след и насколько
 	far         []heard    // его числа внутри тех, внутри кого его мать (8.163)
 	open        *big.Float // какую долю чужой волны принимает в этом акте (8.160)
 	// Обмен в паре: moved — взятое, которое пара несёт сейчас: сколько перешло с оси П/З на ось Г/Пр (8.87), со знаком: материя +,
@@ -2750,6 +2890,7 @@ func (n *Nava) live(act int) error {
 func (n *Nava) hold(act int) error {
 	n.skipped[mOrbit] = true // пока материи с тремя частями нет; иначе снимет orbit
 	n.accord()               // третья связь слышит круги, какие они есть к началу акта (8.150)
+	n.recognise()            // УЗНАЁТ
 	n.doors()                // насколько каждый открыт чужой волне к началу акта (8.160)
 	if err := n.placed(act); err != nil {
 		return err
@@ -3066,6 +3207,7 @@ func (n *Nava) hold(act int) error {
 	if err := n.answerAccord(gone); err != nil {
 		return err
 	}
+	n.answerKnown(gone) // УЗНАЁТ
 
 	beyondNow := false
 	defer func() {
@@ -4119,6 +4261,34 @@ func ruleCheck() error {
 	}
 	same("зеркало со следом: новое", held.licks[1].y, -.48*(1-r)) // прежнее ниже места — новое к равенству
 
+	// УЗНАЁТ: мать −0,5, дитя −0,4, внук −0,3; внука коснулись: было 0,3, стало 0,38. До дитя 0,1, закрыто 0,08; до матери — 0,6 и 0,76.
+	if mirrorHears != "" && mirrorVoice == "" {
+		w := newNava()
+		for i, b := range []float64{-.5, -.4, -.3} {
+			w.kids = append(w.kids, whole1(sab("зеркало", b, b, lick(.2, b-.1, -1))))
+			w.kidSize, w.kidUp = append(w.kidSize, num(.3)), append(w.kidUp, i-1)
+		}
+		k := w.kids[2].sabit
+		k.trace = num(-.04)
+		w.recognise()
+		if mirrorHears == "один" {
+			same("узнано: лёг на ближайшего", num(k.known), (.95-.75)/.25)
+			is("узнано: кто", len(k.onto) == 1 && k.onto[0].b == 1 && w.kids[0].sabit.elder == 0)
+		} else {
+			a, b := .8*.95/1.71, .4*.76/1.71
+			same("узнано: все с весом", num(k.known), a+b)
+			same("узнано: в матери", num(w.kids[0].sabit.elder), b)
+		}
+		same("новое — от остатка", rooted(k, k.base), -.3-.08*(1-k.known))
+		w.off = []*big.Float{num(.2), num(.3), num(.1), num(.4)}
+		f0, _ := w.kids[1].face.Float64()
+		w.answerKnown(nil)
+		same("узнано: Поле предку", w.kids[1].face, f0-r*.3*w.kids[1].sabit.elder)
+		k.trace = num(.04)
+		w.recognise()
+		is("стало дальше — не узнано", k.known == 0)
+	}
+
 	// Различия внутри: первый шаг, рождение, один акт каждого рода.
 	is("сторона рода", kindSide("материя") == 1 && kindSide("зеркало") == -1)
 	same("первый шаг различия к П", newLick(num(.1), num(.2), 1, "материя").y, 1-.8*(1-r))
@@ -4993,6 +5163,9 @@ func main() {
 			if s := k.sabit; i < 8 && mirror(k) && s.trace != nil {
 				fmt.Printf("        место, потомок %d (зеркало; доли П до взятия): основание %s, след %s (к равенству %s, к схлопыванию %s), место сейчас %s; стоит %s.\n",
 					i, toShare(s.base).Text('f', 5), s.trace.Text('g', 4), s.traceUp.Text('g', 4), s.traceDown.Text('g', 4), home(k).Text('f', 5), toShare(k.over()).Text('f', 5))
+				if mirrorHears != "" { // УЗНАЁТ
+					fmt.Printf("        узнанная доля следа, потомок %d: %.4g; узнанная в нём: %.4g.\n", i, s.known, s.elder)
+				}
 			}
 		}
 		tf, _ := top.Float64()
