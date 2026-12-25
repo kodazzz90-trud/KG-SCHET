@@ -201,7 +201,7 @@ func knows117(out *bufio.Writer, c cfg) {
 			// Первое слово: шесть и ни одного; мир — к началу второго.
 			var mid [7]*world
 			var kin [7]map[string]string // кого касаться вторым: рождённые после первого слова; ближайший тронутый предок
-			strong := map[string]bool{} // и первым словом — только тех, кому до равенства дальше порога; родившихся посреди слова — нет
+			strong := map[string]bool{}  // и первым словом — только тех, кому до равенства дальше порога; родившихся посреди слова — нет
 			for _, s := range from.kids {
 				strong[s.path] = s.kind == mirror && min(shut117(s, true), -s.over()) >= *far117
 			}

@@ -312,7 +312,7 @@ func init() { modes["след к внукам"] = printOn }
 
 func printOn(out *bufio.Writer, c cfg) {
 	for _, raz := range []float64{.034, .01} {
-		for _, way := range []string{"нет", "", "всё"} { // какой след: никакого; Раз от волны; вся волна
+		for _, way := range []string{"нет", "", "всё", "з", "з, от следа"} { // какой след: никакого; Раз от волны; вся волна; З − П (8.166); то же и рождает от следа (8.167)
 			k := c
 			k.raz, k.lid, k.floors, k.maxAlive, k.mild = raz, 3, 0, 0, true
 			set := func(acts int) cfg {
@@ -321,6 +321,10 @@ func printOn(out *bufio.Writer, c cfg) {
 				if way == "нет" {
 					q.pinned = true
 					return now9(q, keeping{})
+				}
+				if way == "з, от следа" {
+					q.rooted = true
+					return now9(q, keeping{"з", false})
 				}
 				return now9(q, keeping{way, false})
 			}
