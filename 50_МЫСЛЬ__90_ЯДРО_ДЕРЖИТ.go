@@ -4,7 +4,7 @@
 // KG_DERZHIT — к чему применить, буквы вместе: а — волны П/З, б — волны Г/Пр, в — волны, идущие внутрь (блок 14: только они), г — ответ Поля внутри матери,
 // п — общий ответ Поля, д — ритм меняет принятая волна, м — сопротивляется только материя (вместе с а, б, в).
 // Как в ядре сейчас — KG_DERZHIT=абвм (8.160); пусто — без сопротивления материи. Это живой двойник ядра для сверки (блок 17, п. 3): новое правило — сперва сюда
-// и в `91`. Откликаются все (8.163), почти одинаковые ритмы (8.164), новое от лада (8.165), зеркало держит З − П (8.166) и рождает от места со следом (8.167) — без ключа, как в ядре.
+// и в `91`. Откликаются все (8.163), почти одинаковые ритмы (8.164), новое от лада (8.165), зеркало держит З − П (8.166) и рождает от места со следом (8.167), мера лада (8.168) — без ключа, как в ядре.
 // Места правки помечены «ДЕРЖИТ». Дальше — текст ядра без изменений. Быстрая замена с тем же правилом — `50_МЫСЛЬ__91_БЫСТРОЕ_ДЕРЖИТ.go`.
 //
 // 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go — ядро с нуля, по шагам, вместе с автором.
@@ -2095,15 +2095,17 @@ func (r *ring) lies(x float64) float64 {
 	return sum / r.square
 }
 
+// weight — вес голоса: a — величина · вес Г · нынешний отход, square — средний квадрат отклонения на круге. Каждый весит столько, сколько звучит (8.168).
+func weight(a, square float64) float64 { return math.Abs(a) * math.Sqrt(square) }
+
 // tune — число каждого круга: лучшее по возвратам, в которых вернулся он сам. e — вес круга. Перебор обрывается там, где лучшего уже не выйдет.
 func tune(rs []*ring, tempo, e []float64) []float64 {
 	const most = 2000
 	best := make([]float64, len(rs))
-	mid, all, fast := 0.0, 0.0, 0.0
+	all, fast, slow := 0.0, 0.0, math.Inf(1)
 	for i := range rs {
-		mid += tempo[i] / float64(len(rs))
 		all += e[i]
-		fast = max(fast, tempo[i])
+		fast, slow = max(fast, tempo[i]), min(slow, tempo[i])
 	}
 	on := make([]float64, len(rs))
 	for k := 1.0; k < most; k++ {
@@ -2111,27 +2113,34 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 		for _, b := range best {
 			low = min(low, b)
 		}
-		if fast/(k*mid) <= low {
+		over := func(t float64) float64 { // сила возврата, замкнутого темпом t, не больше этого: у самого медленного из вернувшихся целых не меньше стольких
+			return 1 / max(1, k/t*slow-.5)
+		}
+		if over(fast) <= low {
 			break
 		}
 		for i := range rs {
-			top := tempo[i] / (k * mid) // сила возврата не больше этого
+			top := over(tempo[i])
 			if top <= low || all <= e[i] {
 				continue
 			}
-			sum := 0.0
+			sum, total, back := 0.0, k, 1.0 // total, back — целых оборотов у вернувшихся и сколько их (8.168)
 			for j := range rs {
 				on[j] = 0
 				turns := k / tempo[i] * tempo[j]
 				if c := math.Round(turns + 1e-9); j != i && c != 0 {
 					on[j] = rs[j].lies(turns)
 					sum += e[j] * on[j]
+					if on[j] > 0 { // обороты — только у вернувшихся; кто лёг против, из суммы вычитается (A07 ш. 2)
+						total, back = total+c, back+1
+					}
 				}
 			}
 			if sum <= 0 {
 				continue // остальные легли мимо — возврата нет; без этого минус на минус дал бы ложное согласие
 			}
 			on[i] = 1
+			top = back / total
 			v := sum / (all - e[i]) * top
 			for j := range best {
 				best[j] = max(best[j], v*on[j])
@@ -2176,7 +2185,7 @@ func (n *Nava) accord() {
 			r := s.rings()
 			t, _ := s.tempo.Float64()
 			a, _ := zero().Mul(zero().Mul(size, s.depth()), s.left()).Float64() // отход круга в состоянии матери: величина · вес Г · нынешний отход
-			rs, tempo, e = append(rs, r), append(tempo, t), append(e, a*a*r.square)
+			rs, tempo, e = append(rs, r), append(tempo, t), append(e, weight(a, r.square))
 		}
 		own := b < nk && len(ks) > 0 && n.kids[b].sabit.tempo != nil
 		if own {
@@ -3938,9 +3947,9 @@ func accordCheck() error {
 	}
 	rs, tempo, e := []*ring{r, r, r, r}, []float64{.01, .0207, .0149, .0333}, []float64{1, .5, .7, .2}
 	short := tune(rs, tempo, e)
-	mid, all := .0, .0
+	all := .0
 	for i := range rs {
-		mid, all = mid+tempo[i]/4, all+e[i]
+		all += e[i]
 	}
 	for j := range rs {
 		best := 0.0
@@ -3956,11 +3965,14 @@ func accordCheck() error {
 					}
 					return r.lies(turns)
 				}
-				sum := -e[i]
+				sum, turned, came := -e[i], 0.0, 0.0 // turned, came — целых оборотов у вернувшихся и сколько их
 				for q := range rs {
 					sum += e[q] * back(q)
+					if back(q) > 0 {
+						turned, came = turned+math.Round(k/tempo[i]*tempo[q]), came+1
+					}
 				}
-				best = max(best, max(0, sum)/(all-e[i])*tempo[i]/(k*mid)*back(j))
+				best = max(best, max(0, sum)/(all-e[i])*(came/turned)*back(j))
 			}
 		}
 		if math.Abs(best-short[j]) > 1e-12 {
@@ -3977,10 +3989,10 @@ func accordCheck() error {
 		}
 	}
 	// Ряд (8.164): чем ближе к 1:1, тем глубже, дальше — 1:2, 2:3, 3:4; единицы не достигает никто. Круг h, сдвинутый на долю x < 1/2 оборота, ложится на
-	// себя на 1 − 4x. 100:101 — первый замкнулся, второй прошёл 1,01: (1 − 0,04) / 1,005; замкнулся второй, первый прошёл 1/1,01. Простые — темп / (k · средний).
+	// себя на 1 − 4x. 100:101 — оба по одному целому: 1 − 0,04 и 1 − 4 · (1 − 1/1,01). Простые — единица к среднему числу оборотов (8.168).
 	last := 1.0
 	for _, x := range []struct{ turn, a, b float64 }{
-		{1.01, (1 - .04) / 1.005, (1 - 4*(1-1/1.01)) * 1.01 / 1.005}, {2, 1 / 1.5, 1 / 1.5}, {1.5, .4, .4}, {4. / 3, 2. / 7, 2. / 7},
+		{1.01, 1 - .04, 1 - 4*(1-1/1.01)}, {2, 1 / 1.5, 1 / 1.5}, {1.5, .4, .4}, {4. / 3, 2. / 7, 2. / 7},
 	} {
 		got := tune([]*ring{h, h}, []float64{.01, .01 * x.turn}, []float64{1, 1})
 		if math.Abs(got[0]-x.a) > 1e-6 || math.Abs(got[1]-x.b) > 1e-6 {
@@ -3990,6 +4002,28 @@ func accordCheck() error {
 			return fmt.Errorf("третья связь: темпы 1 и %.4f слышны не слабее, чем стоящие в ряду раньше (8.164)", x.turn)
 		}
 		last = min(got[0], got[1])
+	}
+	// Обороты вернувшихся и вес голоса (8.168) — примеры разобраны в главном ядре, там же.
+	const near = 1 - 4*(1-1/1.01)
+	for _, c := range []struct {
+		tempo, want []float64
+		third       float64 // вес третьего; у первых двух — единица
+	}{
+		{[]float64{.01, .0303}, []float64{near * near / 2, near / 2}, 0},
+		{[]float64{.01, .02, .025}, []float64{3. / 11, 3. / 11, 3. / 11}, 1},
+		{[]float64{.01, .02, .025}, []float64{4. / 9, 4. / 9, 3. / 11}, .2},
+	} {
+		rs, e := make([]*ring, len(c.tempo)), make([]float64, len(c.tempo))
+		for i := range rs {
+			if rs[i], e[i] = h, 1; i == 2 {
+				e[i] = c.third
+			}
+		}
+		for i, x := range tune(rs, c.tempo, e) {
+			if math.Abs(x-c.want[i]) > 1e-6 {
+				return fmt.Errorf("третья связь, обороты вернувшихся: темпы %v, круг %d — %.6f, а рукой — %.6f (8.168)", c.tempo, i, x, c.want[i])
+			}
+		}
 	}
 	return nil
 }
@@ -4243,8 +4277,9 @@ func ruleCheck() error {
 	n.kidSize, n.kidUp = []*big.Float{num(.3), num(.4), num(.25)}, []int{-1, 0, 0}
 	e := []float64{1 * .8 * (.6 / .7), .4 * .7 * (.5 / .7), .25 * .6 * (.2 / .3)} // величина в мере матери · вес Г · доля пути
 	for i := range e {
-		e[i] *= e[i] * .01
+		e[i] *= .1 // средний квадрат отклонения .01 — отход .1
 	}
+	same("вес голоса", num(weight(.3, .04)), .3*.2)
 	x := n.kids[0].sabit.rings()
 	want := tune([]*ring{x, x, x}, tempo, e)
 	n.accord()
@@ -4283,7 +4318,7 @@ func ruleCheck() error {
 			var rs []*ring
 			for j, i := range v.who {
 				a := v.size[j] * .8 * (.6 / .7) // величина в мере слышащей · вес Г · доля пути
-				t, w, rs = append(t, tempo[i]), append(w, a*a*.01), append(rs, x)
+				t, w, rs = append(t, tempo[i]), append(w, a*.1), append(rs, x)
 			}
 			for j, y := range tune(rs, t, w) {
 				off, _ := n.off[v.b].Float64()

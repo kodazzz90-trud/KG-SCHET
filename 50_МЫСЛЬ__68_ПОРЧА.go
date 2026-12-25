@@ -289,7 +289,7 @@ var natWounds = []wound{
 	{"новое от лада", "не доходит до хода", "func (n *Nava) hold(", "newborn(n.kids[i])", "ownNew(n.kids[i])"},
 }
 
-// ladWounds — мера лада (блоки 21 и 23): только `91` и `108`; ловит самопроверка, ключей не нужно.
+// ladWounds — мера лада (8.168); ловит самопроверка, ключей не нужно.
 var ladWounds = []wound{
 	{"обороты вернувшихся", "и не вернувшиеся в счёт", "func tune(", "if on[j] > 0 {", "if true {"},
 	{"обороты вернувшихся", "легший против выпадает", "func tune(", "sum += e[j] * on[j]", "sum += e[j] * max(0, on[j])"},
@@ -298,7 +298,6 @@ var ladWounds = []wound{
 	{"вес — сам отход", "квадрат", "func weight(", "return math.Abs(a) * math.Sqrt(square)", "return a * a * square"},
 	{"вес — сам отход", "без рисунка", "func weight(", "math.Abs(a) * math.Sqrt(square)", "math.Abs(a)"},
 	{"вес — сам отход", "средний квадрат вместо отхода", "func weight(", "math.Sqrt(square)", "square"},
-	{"вес — квадрат", "сам отход", "func weight(", "return a * a * square", "return math.Abs(a) * math.Sqrt(square)"},
 	{"обороты вернувшихся", "рано бросает", "func tune(", "max(1, k/t*slow-.5)", "k"},
 }
 
@@ -381,7 +380,7 @@ func main() {
 	if strings.Contains(string(src), "\nfunc newborn(") {
 		wounds = append(wounds, natWounds...)
 	}
-	if strings.Contains(string(src), "\nvar laps = ") {
+	if strings.Contains(string(src), "\nfunc weight(") {
 		wounds = append(wounds, ladWounds...)
 	}
 	if strings.Contains(string(src), "\nfunc rooted(") {
