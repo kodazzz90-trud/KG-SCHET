@@ -201,20 +201,24 @@ func knows117(out *bufio.Writer, c cfg) {
 			// Первое слово: шесть и ни одного; мир — к началу второго.
 			var mid [7]*world
 			var kin [7]map[string]string // кого касаться вторым: рождённые после первого слова; ближайший тронутый предок
+			strong := map[string]bool{} // и первым словом — только тех, кому до равенства дальше порога; родившихся посреди слова — нет
+			for _, s := range from.kids {
+				strong[s.path] = s.kind == mirror && min(shut117(s, true), -s.over()) >= *far117
+			}
 			for f := range mid {
 				word := ""
 				if f < 6 {
 					word = words117[f]
 				}
 				hit := map[string]int{}
-				first := say(word, at[n], gap, func(s *sab) bool { return s.floor <= deep }, hit)
+				first := say(word, at[n], gap, func(s *sab) bool { return s.floor <= deep && (*far117 == 0 || strong[s.path]) }, hit)
 				q := mk()
 				q.acts = at[n] + far
 				q.each = first
 				w := from.clone(q)
 				first(w)
-				w.run()
-				if w.act < q.acts {
+				if why := w.run(); w.act < q.acts {
+					lost[n] = "на первом слове: " + why
 					return
 				}
 				mid[f], kin[f] = w, map[string]string{}
