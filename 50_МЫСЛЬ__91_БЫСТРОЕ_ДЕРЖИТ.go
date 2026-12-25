@@ -99,7 +99,7 @@ const step = "8.164 с ключами"
 func keys() string {
 	t := []rune(os.Getenv("KG_DERZHIT"))
 	slices.Sort(t)
-	return string(slices.Compact(t)) + nat + os.Getenv("KG_LAD") // НАТ, ЛАД
+	return string(slices.Compact(t)) + nat + os.Getenv("KG_LAD") + os.Getenv("KG_VES") // НАТ, ЛАД, ВЕС
 }
 
 func num(x float64) *big.Float { return new(big.Float).SetPrec(prec).SetFloat64(x) }
@@ -608,6 +608,26 @@ func lapsOf(t string) bool {
 		os.Exit(1)
 	}
 	return t != ""
+}
+
+// plain — ВЕС (`99`, 23.2; в главном ядре нет, ждёт автора): KG_VES=отход — голос круга весит столько, насколько он отходит от своего места, а не квадрат
+// этого (A07, ш. 2: вклады складываются). Отход — среднеквадратичный по обороту [Г, моё]. Пусто — как в ядре.
+var plain = plainOf(os.Getenv("KG_VES"))
+
+func plainOf(t string) bool {
+	if t != "" && t != "отход" {
+		fmt.Printf("KG_VES: %q нет; есть отход\n", t)
+		os.Exit(1)
+	}
+	return t != ""
+}
+
+// weight — вес голоса: a — величина · вес Г · нынешний отход, square — средний квадрат отклонения на круге.
+func weight(a, square float64) float64 {
+	if plain { // ВЕС
+		return math.Abs(a) * math.Sqrt(square)
+	}
+	return a * a * square
 }
 
 // newborn — НАТ: своё новое вместе с рождённым от лада.
@@ -2238,7 +2258,7 @@ func (n *Nava) accord() {
 			r := s.rings()
 			t, _ := s.tempo.Float64()
 			a, _ := zero().Mul(zero().Mul(size, s.depth()), s.left()).Float64() // отход круга в состоянии матери: величина · вес Г · нынешний отход
-			rs, tempo, e = append(rs, r), append(tempo, t), append(e, a*a*r.square)
+			rs, tempo, e = append(rs, r), append(tempo, t), append(e, weight(a, r.square))
 		}
 		own := b < nk && len(ks) > 0 && n.kids[b].sabit.tempo != nil
 		if own {
@@ -4348,16 +4368,26 @@ func ruleCheck() error {
 	}
 	n.kidSize, n.kidUp = []*big.Float{num(.3), num(.4), num(.25)}, []int{-1, 0, 0}
 	e := []float64{1 * .8 * (.6 / .7), .4 * .7 * (.5 / .7), .25 * .6 * (.2 / .3)} // величина в мере матери · вес Г · доля пути
-	for i := range e {
-		e[i] *= e[i] * .01
-	}
 	x := n.kids[0].sabit.rings()
-	want := tune([]*ring{x, x, x}, tempo, e)
-	n.accord()
-	is("третья связь: в примере согласие есть", want[0] > .01 && want[1] > .01 && want[2] > .01)
-	same("третья связь матери со своими детьми", num(n.kids[0].sabit.lead), want[0])
-	same("третья связь ребёнка", num(n.kids[1].sabit.agree), want[1])
-	same("третья связь второго ребёнка", num(n.kids[2].sabit.agree), want[2])
+	squared := []float64{}
+	for i := range e {
+		squared = append(squared, e[i]*e[i]*.01)
+		e[i] *= .1 // ВЕС: средний квадрат отклонения .01 — сам отход .1
+	}
+	key := plain
+	for _, plain = range []bool{false, true} { // ВЕС: оба, какой бы ключ ни стоял
+		w := squared
+		if plain {
+			w = e
+		}
+		want := tune([]*ring{x, x, x}, tempo, w)
+		n.accord()
+		is("третья связь: в примере согласие есть", want[0] > .01 && want[1] > .01 && want[2] > .01)
+		same("третья связь матери со своими детьми", num(n.kids[0].sabit.lead), want[0])
+		same("третья связь ребёнка", num(n.kids[1].sabit.agree), want[1])
+		same("третья связь второго ребёнка", num(n.kids[2].sabit.agree), want[2])
+	}
+	plain = key
 
 	// Откликаются все (8.163): бабка (0), её дети (1, 2), у каждого по ребёнку (3 у 1, 4 у 2), правнук (5 у 3); 6 — пространство. Кто слышен внутри кого и
 	// какой величиной — рукой; числа — от tune, она проверена отдельно (accordCheck).
@@ -4389,7 +4419,11 @@ func ruleCheck() error {
 			var rs []*ring
 			for j, i := range v.who {
 				a := v.size[j] * .8 * (.6 / .7) // величина в мере слышащей · вес Г · доля пути
-				t, w, rs = append(t, tempo[i]), append(w, a*a*.01), append(rs, x)
+				loud := a * a * .01
+				if plain { // ВЕС
+					loud = a * .1
+				}
+				t, w, rs = append(t, tempo[i]), append(w, loud), append(rs, x)
 			}
 			for j, y := range tune(rs, t, w) {
 				off, _ := n.off[v.b].Float64()

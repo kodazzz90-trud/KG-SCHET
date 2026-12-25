@@ -284,6 +284,10 @@ var natWounds = []wound{
 	{"обороты вернувшихся", "и не вернувшиеся в счёт", "func tune(", "on[j] = 0\n\t\t\t\t\t\tcontinue", "on[j] = 0"},
 	{"обороты вернувшихся", "без замкнувшегося", "func tune(", "sum, total, back := 0.0, k, 1.0", "sum, total, back := 0.0, 0.0, 0.0"},
 	{"обороты вернувшихся", "не делится", "func tune(", "top = back / total", "top = 1"},
+	{"вес — сам отход", "квадрат", "func weight(", "return math.Abs(a) * math.Sqrt(square)", "return a * a * square"},
+	{"вес — сам отход", "без рисунка", "func weight(", "math.Abs(a) * math.Sqrt(square)", "math.Abs(a)"},
+	{"вес — сам отход", "средний квадрат вместо отхода", "func weight(", "math.Sqrt(square)", "square"},
+	{"вес — квадрат", "сам отход", "func weight(", "return a * a * square", "return math.Abs(a) * math.Sqrt(square)"},
 	{"обороты вернувшихся", "рано бросает", "func tune(", "max(1, k/t*slow-.5)", "k"},
 }
 
