@@ -446,6 +446,30 @@ func (n *Nava) within1(i int) (all, took, S *big.Float) {
 	return alls[0], tooks[0], Ss[0]
 }
 
+// place1 — место одного вложенного i вместе со всеми, кто в нём: то же, что places даёт для i, но остальная Нава не считается. Порядок сложения тот же:
+// от последнего к i.
+func (n *Nava) place1(i int) *big.Float {
+	nk := len(n.kids)
+	S := make([]*big.Float, nk-i) // места детей вместе; пусто — не внутри i
+	S[0] = zero()
+	for j := i + 1; j < nk; j++ {
+		if u := n.kidUp[j] - i; u >= 0 && S[u] != nil {
+			S[j-i] = zero()
+		}
+	}
+	for j := nk - 1; ; j-- {
+		if s := S[j-i]; s != nil {
+			place := zero().Add(whole, s)
+			place.Mul(place, n.kidSize[j])
+			if j == i {
+				return place
+			}
+			u := n.kidUp[j] - i
+			S[u].Add(S[u], place)
+		}
+	}
+}
+
 // clock — для замера: акт, вложенных, секунд от начала (KG_TIME=1, в поток ошибок).
 type clock struct {
 	on   bool

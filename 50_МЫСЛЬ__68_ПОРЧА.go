@@ -127,7 +127,7 @@ var wounds = []wound{
 	{"третья связь: вес круга", "без веса Г", "func (n *Nava) accord(", "zero().Mul(size, s.depth())", "zero().Set(size)"},
 	{"третья связь: рисунок", "места не от места рождения", "func (s *Sabit) rings(", "zero().Sub(l.y, s.base)", "zero().Set(l.y)"},
 	{"третья связь: рисунок", "чужая сторона обхода", "func (s *Sabit) rings(", "s.parts[0].side < 0", "s.parts[0].side > 0"},
-	{"третья связь: рисунок", "части без величин", "func (s *Sabit) rings(", "r.square += w * y * y", "_ = w\n\t\tr.square += y * y"},
+	{"третья связь: рисунок", "части без величин", "func (s *Sabit) rings(", "r.square += float64(w * y * y)", "_ = w\n\t\tr.square += y * y"},
 	{"третья связь: число", "без знака у двоих", "func tune(", "if sum <= 0 {", "if sum == 0 {"},
 	{"третья связь: число", "даль не ослабляет", "func tune(", "v := sum / (all - e[i]) * top", "v := sum / (all - e[i])"},
 	// Обход.
@@ -292,13 +292,22 @@ var natWounds = []wound{
 // ladWounds — мера лада (8.168); ловит самопроверка, ключей не нужно.
 var ladWounds = []wound{
 	{"обороты вернувшихся", "и не вернувшиеся в счёт", "func tune(", "if on[j] > 0 {", "if true {"},
-	{"обороты вернувшихся", "легший против выпадает", "func tune(", "sum += e[j] * on[j]", "sum += e[j] * max(0, on[j])"},
+	{"обороты вернувшихся", "легший против выпадает", "func tune(", "sum += float64(e[j] * on[j])", "sum += float64(e[j] * max(0, on[j]))"},
 	{"обороты вернувшихся", "без замкнувшегося", "func tune(", "sum, total, back := 0.0, k, 1.0", "sum, total, back := 0.0, 0.0, 0.0"},
 	{"обороты вернувшихся", "не делится", "func tune(", "top = back / total", "top = 1"},
 	{"вес — сам отход", "квадрат", "func weight(", "return math.Abs(a) * math.Sqrt(square)", "return a * a * square"},
 	{"вес — сам отход", "без рисунка", "func weight(", "math.Abs(a) * math.Sqrt(square)", "math.Abs(a)"},
 	{"вес — сам отход", "средний квадрат вместо отхода", "func weight(", "math.Sqrt(square)", "square"},
-	{"обороты вернувшихся", "рано бросает", "func tune(", "max(1, k/t*slow-.5)", "k"},
+	{"обороты вернувшихся", "рано бросает", "func tune(", "max(1, float64(k/t*slow)-.5)", "k"},
+}
+
+// quickWounds — скорость (блок 40): то, что не должно менять числа, испорчено так, что меняет.
+var quickWounds = []wound{
+	{"края круга", "без изломов", "func (r *ring) brim(", "off := float64(bent[i]/(4*brims)) + 1e-9", "off := 1e-9"},
+	{"края круга", "чужой кусок", "func cell(", "math.Floor(x))*brims)", "math.Floor(x))*brims/2)"},
+	{"края круга", "бросает зря", "func hopeful(", "got += float64(e[j] * on[j])", "got += float64(e[j] * on[j] / 2)"},
+	{"края круга", "число возврата занижено", "func hopeful(", "min(top, near) * (1 + spare)", "min(top, near) * .9"},
+	{"место одной матери", "чужая", "func (n *Nava) absorb(", "n.place1(u), zero()", "n.place1(i), zero()"},
 }
 
 // short — сколько актов идёт прогон при 0,1.
@@ -382,6 +391,9 @@ func main() {
 	}
 	if strings.Contains(string(src), "\nfunc weight(") {
 		wounds = append(wounds, ladWounds...)
+	}
+	if strings.Contains(string(src), "\nfunc hopeful(") {
+		wounds = append(wounds, quickWounds...)
 	}
 	if strings.Contains(string(src), "\nfunc rooted(") {
 		wounds = append(wounds, rootWounds...)

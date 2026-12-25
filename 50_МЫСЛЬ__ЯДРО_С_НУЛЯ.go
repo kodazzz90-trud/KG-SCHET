@@ -82,9 +82,12 @@ import (
 	"math"
 	"math/big"
 	"os"
+	"runtime"
 	"runtime/debug"
 	"sort"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -2034,6 +2037,10 @@ func (r *ring) lies(x float64) float64 {
 func weight(a, square float64) float64 { return math.Abs(a) * math.Sqrt(square) }
 
 // tune — число каждого круга: лучшее по возвратам, в которых вернулся он сам. e — вес круга. Перебор обрывается там, где лучшего уже не выйдет.
+//
+// Быстрее (`99`, блок 40), число то же до знака:
+//   - внутри одного k замыкающиеся круги друг от друга не зависят — считаются рядом, у каждого потока своё лучшее; лучшее из лучших от порядка не зависит;
+//   - сперва — оценка возврата сверху, по краям (brim). Точно считается только тот, что ещё может поднять чьё-то число.
 func tune(rs []*ring, tempo, e []float64) []float64 {
 	const most = 2000
 	best := make([]float64, len(rs))
@@ -2042,7 +2049,21 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 		all += e[i]
 		fast, slow = max(fast, tempo[i]), min(slow, tempo[i])
 	}
-	on := make([]float64, len(rs))
+	loud := make([]int, len(rs)) // от громких к тихим — чтобы раньше увидеть, что возврат никому не поможет
+	for i := range loud {
+		loud[i] = i
+	}
+	sort.SliceStable(loud, func(a, b int) bool { return e[loud[a]] > e[loud[b]] })
+	lots := 1
+	if len(rs) >= 32 {
+		lots = runtime.GOMAXPROCS(0)
+	}
+	mine, on := make([][]float64, lots), make([][]float64, lots)
+	for w := range lots {
+		mine[w], on[w] = make([]float64, len(rs)), make([]float64, len(rs))
+	}
+	edge := make([]*brim, len(rs))
+	apart(lots, len(rs), func(_, i int) { edge[i] = rs[i].brim() })
 	for k := 1.0; k < most; k++ {
 		low := best[0] // ниже него силе возврата уже не за чем: ничьё число не вырастет
 		for _, b := range best {
@@ -2054,10 +2075,10 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 		if over(fast) <= low {
 			break
 		}
-		for i := range rs {
-			top := over(tempo[i])
-			if top <= low || all <= e[i] {
-				continue
+		apart(lots, len(rs), func(w, i int) { // замкнулся круг i
+			top, on, own := over(tempo[i]), on[w], mine[w]
+			if top <= low || all <= e[i] || !hopeful(i, k, top, low, all, loud, edge, tempo, e, best, on) {
+				return
 			}
 			sum, total, back := 0.0, k, 1.0 // total, back — целых оборотов у вернувшихся и сколько их (8.168)
 			for j := range rs {
@@ -2072,22 +2093,158 @@ func tune(rs []*ring, tempo, e []float64) []float64 {
 				}
 			}
 			if sum <= 0 {
-				continue // остальные легли мимо — возврата нет; без этого минус на минус дал бы ложное согласие
+				return // остальные легли мимо — возврата нет; без этого минус на минус дал бы ложное согласие
 			}
 			on[i] = 1
 			top = back / total
 			v := sum / (all - e[i]) * top
+			for j := range own {
+				own[j] = max(own[j], v*on[j])
+			}
+		})
+		for _, m := range mine {
 			for j := range best {
-				best[j] = max(best[j], v*on[j])
+				best[j] = max(best[j], m[j])
 			}
 		}
 	}
 	return best
 }
 
+// hopeful — может ли возврат, где замкнулся круг i, поднять чьё-то число. «Нет» — только наверняка: каждый круг берётся по верхнему краю, запас — на
+// округление. on — место для счёта.
+func hopeful(i int, k, top, low, all float64, loud []int, edge []*brim, tempo, e, best, on []float64) bool {
+	const spare = 1e-9
+	got, rest, pace := spare*all, all-e[i], k/tempo[i]
+	total, back := k, 1.0 // кто вернулся наверняка
+	var room [64]float64
+	maybe := room[:0] // обороты тех, о ком по краям не видно
+	on[i] = 1
+	for _, j := range loud {
+		if j == i {
+			continue
+		}
+		on[j] = 0
+		turns := float64(pace * tempo[j])
+		if c := math.Round(turns + 1e-9); c != 0 {
+			at := cell(turns)
+			on[j] = edge[j].high[at]
+			got += float64(e[j] * on[j])
+			if edge[j].low[at] > 0 {
+				total, back = total+c, back+1
+			} else if on[j] > 0 {
+				maybe = append(maybe, c)
+			}
+		}
+		if rest -= e[j]; float64((got+rest)*top) <= float64(low*(all-e[i])) {
+			return false
+		}
+	}
+	near := back / total // единица к среднему числу оборотов; из неясных — только те, кто её поднимает: выше не бывает
+	for {
+		t, b := total, back
+		for _, c := range maybe {
+			if float64(c*near) < 1 {
+				t, b = t+c, b+1
+			}
+		}
+		if b/t <= near {
+			break
+		}
+		near = b / t
+	}
+	v := got / (all - e[i]) * min(top, near) * (1 + spare)
+	for j := range best {
+		if float64(v*on[j]) > best[j] {
+			return true
+		}
+	}
+	return false
+}
+
+// brim — края того, как круг ложится сам на себя (lies): оборот поделён на brims равных кусков, и на каждом — не ниже low и не выше high. Только для
+// скорости: в число круга края не входят и в состояние не пишутся.
+//
+// Почему наверняка: круг сложен из частей, поэтому между изломами lies меняется ровно, а излом бывает там, где граница одной части приходит на границу
+// другой. На куске шириной 1/brims lies отходит от краёв куска не дальше, чем сумма его изломов · четверть ширины.
+type brim struct{ low, high [brims]float64 }
+
+const brims = 256
+
+var (
+	brimsOf   sync.Map // *ring → *brim
+	brimsMany atomic.Int64
+)
+
+func (r *ring) brim() *brim {
+	if b, ok := brimsOf.Load(r); ok {
+		return b.(*brim)
+	}
+	n, b := len(r.cut), &brim{}
+	leap := make([]float64, n) // на сколько отход меняется за концом части i
+	for i := range r.dev {
+		leap[i] = r.dev[(i+1)%n] - r.dev[i]
+	}
+	var bent [brims]float64
+	for i := range n {
+		for j := range n {
+			x := r.cut[j] - r.cut[i]
+			from, to := cell(x-1e-12), cell(x+1e-12)
+			y := math.Abs(leap[i]*leap[j]) / r.square
+			if bent[from] += y; to != from {
+				bent[to] += y
+			}
+		}
+	}
+	at := [brims + 1]float64{}
+	for i := range at {
+		at[i] = r.lies(float64(i) / brims)
+	}
+	for i := range b.high {
+		off := float64(bent[i]/(4*brims)) + 1e-9
+		b.high[i], b.low[i] = max(at[i], at[i+1])+off, min(at[i], at[i+1])-off
+	}
+	brimsOf.Store(r, b)
+	brimsMany.Add(1)
+	return b
+}
+
+// cell — на каком куске оборота сдвиг x.
+func cell(x float64) int { return min(int((x-math.Floor(x))*brims), brims-1) }
+
+// apart — n дел на lots потоков; w — какой поток. Кому что досталось, на итог влиять не должно.
+func apart(lots, n int, f func(w, i int)) {
+	if lots == 1 {
+		for i := range n {
+			f(0, i)
+		}
+		return
+	}
+	var next atomic.Int64
+	var wg sync.WaitGroup
+	for w := range lots {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for {
+				i := int(next.Add(1)) - 1
+				if i >= n {
+					return
+				}
+				f(w, i)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
 // accord — числа согласия всех кругов у каждой матери, по тому, что есть к началу акта.
 func (n *Nava) accord() {
 	n.tuned = 0
+	if brimsMany.Load() > int64(4*len(n.kids)+1000) { // края кончившихся кругов не копятся
+		brimsOf.Clear()
+		brimsMany.Store(0)
+	}
 	nk := len(n.kids)
 	type voiced struct { // кто слышен и какова его величина в мере слышащей; direct — её ли это ребёнок
 		i      int
@@ -3499,10 +3656,14 @@ func (n *Nava) absorb(i, act int) error {
 	m, mum := &n.kids[u], n.name(u)
 	s, z, size := m.sabit, k.sabit, n.kidSize[i]
 	together := func() (place, lean *big.Float) { // место матери со всеми, кто в ней, в мере её матери; и П − З её и кончившегося вместе
-		p, _ := n.places()
-		return p[u], zero().Mul(n.kidSize[u], n.kids[u].over())
+		return n.place1(u), zero().Mul(n.kidSize[u], n.kids[u].over()) // быстрее: только мать и все, кто в ней
 	}
 	place0, lean0 := together()
+	if n.checking {
+		if all, _ := n.places(); all[u].Cmp(place0) != 0 {
+			return fmt.Errorf("акт %d, %s: место, посчитанное по ней одной, не то, что по всей Наве", act, mum)
+		}
+	}
 	lean0.Add(lean0, zero().Mul(zero().Mul(n.kidSize[u], size), k.over()))
 	pr0 := zero().Add(m.differed(), size) // весь он — и Пр, и Г (8.155)
 	at := m.over()
@@ -3892,6 +4053,53 @@ func accordCheck() error {
 		}
 		if math.Abs(r.lies(x)-sum/r.square) > 1e-3 {
 			return fmt.Errorf("третья связь: круг, сдвинутый на %.2f, лёг на себя на %.5f, а прямой счёт даёт %.5f", x, r.lies(x), sum/r.square)
+		}
+	}
+	// Края (brim): lies нигде не выходит за них. Не равные доли оборота, чтобы попасть и рядом с изломами.
+	// Второй круг — две узкие части на расстоянии .37: там он ложится на себя острым изломом внутри куска.
+	twice := &ring{cut: []float64{.1, .37, .47, 1}, dev: []float64{.8, -.2, .8, -.2}, square: .16}
+	for _, q := range []*ring{r, twice} {
+		for i := range 5000 {
+			x := float64(float64(i) * .6180339887)
+			if b, y := q.brim(), q.lies(x); y > b.high[cell(x)] || y < b.low[cell(x)] {
+				return fmt.Errorf("третья связь: круг, сдвинутый на %.5f, лёг на себя на %.6f, а края — от %.6f до %.6f", x, y, b.low[cell(x)], b.high[cell(x)])
+			}
+		}
+	}
+	// Большой хор: счёт рядом и с краями — то же число до знака, что прямой перебор подряд.
+	const many = 40
+	choir, pace, voice, plain := make([]*ring, many), make([]float64, many), make([]float64, many), make([]float64, many)
+	loud := 0.0
+	for i := range many {
+		choir[i] = []*ring{r, twice}[i%2]
+		pace[i] = float64(i*i%37+20) / 4000
+		voice[i] = float64(i*7%11+1) / 100
+		loud += voice[i]
+	}
+	for k := 1.0; k < 200; k++ {
+		for i := range many {
+			on, sum, total, back := make([]float64, many), 0.0, k, 1.0
+			for j := range many {
+				turns := float64(k / pace[i] * pace[j])
+				if c := math.Round(turns + 1e-9); j != i && c != 0 {
+					on[j] = choir[j].lies(turns)
+					sum += float64(voice[j] * on[j])
+					if on[j] > 0 {
+						total, back = total+c, back+1
+					}
+				}
+			}
+			on[i] = 1
+			for j := range many {
+				if sum > 0 {
+					plain[j] = max(plain[j], sum/(loud-voice[i])*(back/total)*on[j])
+				}
+			}
+		}
+	}
+	for j, x := range tune(choir, pace, voice) {
+		if x != plain[j] {
+			return fmt.Errorf("третья связь, большой хор: число круга %d — %v, а прямой перебор даёт %v", j, x, plain[j])
 		}
 	}
 	rs, tempo, e := []*ring{r, r, r, r}, []float64{.01, .0207, .0149, .0333}, []float64{1, .5, .7, .2}
