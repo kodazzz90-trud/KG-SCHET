@@ -4287,10 +4287,11 @@ func ruleCheck() error {
 	}
 	key := plain
 	for _, plain = range []bool{false, true} { // ВЕС: оба, какой бы ключ ни стоял
-		w := squared
+		w, one := squared, .3*.3*.04
 		if plain {
-			w = e
+			w, one = e, .3*.2
 		}
+		same("вес голоса", num(weight(.3, .04)), one) // у кругов ниже рисунок один на всех, поэтому рисунок — отдельно
 		want := tune([]*ring{x, x, x}, tempo, w)
 		n.accord()
 		is("третья связь: в примере согласие есть", want[0] > .01 && want[1] > .01 && want[2] > .01)
