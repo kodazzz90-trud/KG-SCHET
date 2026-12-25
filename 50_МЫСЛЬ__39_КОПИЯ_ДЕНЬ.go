@@ -295,8 +295,17 @@ func (s *sab) lean(from float64) float64 {
 // sum — место Г весом Г и места различий весом их величин (8.137).
 func (s *sab) sum() float64 { return (1-s.had())*s.ground + s.lean(0) }
 
+// round39 — копия Б блока 41, круговорот: стен-равенств нет. То же в копии ядра — `126`, KG_WAY=Б; там и слова о каждой правке.
+var round39 = flag.Bool("round", false, "`126`: стен-равенств нет, зеркало может родить материю, материя — зеркало")
+
+// stands39 — материя за равенством не вращается (A06).
+func stands39(s *sab) bool { return *round39 && s.kind == matter && s.over() <= 0 }
+
 func toward(y float64, side, kind int, keep float64) float64 {
 	edge := float64(side)
+	if *round39 {
+		return edge + (y-edge)*keep
+	}
 	if kind == matter && side < 0 || kind == mirror && side > 0 {
 		edge = 0
 	}
@@ -397,7 +406,7 @@ func (w *world) swingP(s *sab) float64 {
 	}
 	q := toShare(s.over())
 	if s.kind == mirror {
-		if q >= .5 {
+		if q >= .5 && !*round39 {
 			halt("%s: зеркало не ниже равенства", s.name())
 		}
 		if w.mirG { // `57`: шаг мерит сама Г, от своего места, а не целое; целое сдвигается на шаг весом Г
@@ -415,6 +424,9 @@ func (w *world) swingP(s *sab) float64 {
 			return step
 		}
 		nq := q - raz*(.5-q)
+		if *round39 && q > .5 {
+			nq = q - raz*(1-q)
+		}
 		if q < s.home() {
 			nq = q + raz*q
 		}
@@ -422,7 +434,7 @@ func (w *world) swingP(s *sab) float64 {
 		s.carry(2 * (nq - q))
 		return nq - q
 	}
-	if q <= .5 {
+	if q <= .5 && !*round39 {
 		halt("%s: материя не выше равенства", s.name())
 	}
 	base := toShare(s.base)
@@ -519,10 +531,14 @@ func (w *world) keep(s *sab) {
 		return
 	}
 	x, b := s.ground, s.base
-	if x <= 0 || x >= 1 {
+	low := 0.0 // край внизу: равенство, а без стены — полная З
+	if *round39 {
+		low = -1
+	}
+	if x <= low || x >= 1 {
 		halt("%s: место Г вне пути от равенства до края (%.5f)", s.name(), x)
 	}
-	f := (b - x) / b
+	f := (b - x) / (b - low)
 	if x >= b {
 		f = (x - b) / (1 - b)
 	}
@@ -532,7 +548,7 @@ func (w *world) keep(s *sab) {
 		if x >= b {
 			s.now[i] = y + f*(1-y)
 		} else {
-			s.now[i] = y * (1 - f)
+			s.now[i] = y + f*(low-y)
 		}
 	}
 }
@@ -852,6 +868,9 @@ func (w *world) markG(s *sab, x float64) {
 }
 
 func (w *world) held(s *sab) {
+	if *round39 {
+		return
+	}
 	if s.kind == mirror && s.over() >= 0 || s.kind == matter && s.over() <= 0 {
 		halt("%s: после кругов вышел из своей половины", s.name())
 	}
@@ -962,6 +981,9 @@ func (w *world) heard(s *sab, v float64) {
 		}
 		w.gapMean = max(w.gapMean, abs(sum/s.weight-s.ground))
 	}
+	if *round39 {
+		return
+	}
 	if v <= 0 && w.mild {
 		if w.mildN++; w.mildN == 1 {
 			w.mildTxt = fmt.Sprintf("%s, акт %d, вклад %.5f", s.name(), w.act, v)
@@ -1041,6 +1063,10 @@ func (w *world) rate(s *sab) float64 {
 func (w *world) orbit() {
 	for _, s := range w.kids {
 		if s.on == 0 || s.born == w.act {
+			continue
+		}
+		if stands39(s) {
+			s.excess()
 			continue
 		}
 		x := w.rate(s)
@@ -1150,6 +1176,9 @@ func (w *world) asWas(k *sab) (out []lick) {
 		edge = -1
 	}
 	f := (b - x) / b // к равенству
+	if *round39 {
+		f = (b - x) / (b + edge)
+	}
 	if (x-b)*edge >= 0 {
 		f = (x - b) / (edge - b)
 	}
@@ -1232,7 +1261,7 @@ func (w *world) absorb(k *sab) {
 			break
 		}
 	}
-	if sign(m.over()) != kindSide(m.kind) {
+	if sign(m.over()) != kindSide(m.kind) && !*round39 {
 		halt("%s: приняв %s, вышла из своей половины", m.name(), k.name())
 	}
 	if abs(totals()/p0-1) > 1e-9 || abs(m.had()*W/pr0-1) > 1e-9 || abs(m.over()*W-l0) > 1e-9 {
@@ -1342,7 +1371,7 @@ func (w *world) deliver(s *sab) {
 		if w.log != nil {
 			text += fmt.Sprintf(" [%s: перевес %.5f, Пр %.5f от матери, частей %d]", kindName(kind), y, size/all, len(parts))
 		}
-		if s.kind != space && (kind != s.kind || y == 0) {
+		if s.kind != space && (kind != s.kind && !*round39 || y == 0) {
 			halt("%s: ребёнок рода «%s» (место %.5f) — род сменился (8.120)", s.name(), kindName(kind), y)
 		}
 		if s.kind == space && abs(y) < raz {
@@ -1399,7 +1428,11 @@ func (w *world) deliver(s *sab) {
 	s.last, s.from, s.where = w.act-s.from, w.act, at
 	s.births++
 
+	stand := s.stand
 	w.start(s, s.ground, s.base)
+	if *round39 && s.kind == matter && s.stand <= 0 {
+		s.stand = stand
+	}
 	if len(stays) > 0 {
 		w.carryOn(s, stays, rest)
 	}

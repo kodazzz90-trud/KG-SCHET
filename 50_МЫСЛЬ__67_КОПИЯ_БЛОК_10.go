@@ -65,7 +65,7 @@ func kin(c *cfg, how string) *kinBook {
 			h := by[m]
 			if h == nil {
 				h = &hears{m: m}
-				if m.on > 0 && m.tempo > 0 {
+				if m.on > 0 && m.tempo > 0 && !stands39(m) {
 					h.vs, h.first = append(h.vs, voice10{s: m, size: 1, near: 1}), 1
 				}
 				by[m] = h
@@ -77,7 +77,7 @@ func kin(c *cfg, how string) *kinBook {
 			if *core18 {
 				k.same = math.Inf(1)
 			}
-			if k.on == 0 || k.tempo == 0 || k.gone {
+			if k.on == 0 || k.tempo == 0 || k.gone || stands39(k) {
 				continue
 			}
 			size, back, near := k.size, 1, 1.0
