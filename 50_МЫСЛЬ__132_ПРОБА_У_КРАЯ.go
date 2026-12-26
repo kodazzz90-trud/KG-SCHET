@@ -1,7 +1,8 @@
 // КОПИЯ, НЕ ЯДРО (блок 51, автор: да на пробу). Главное ядро и правило пробы «рожает и кончается» под ключом. В ядро ничего.
 //
 //	go build -o край 50_МЫСЛЬ__132_ПРОБА_У_КРАЯ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go
-//	KG_KRAI пусто — ядро до знака; KG_KRAI=конец — блок 52: у края не рожает, просто кончается; KG_ENDS=файл — каждый такой конец строкой;
+//	KG_KRAI пусто — ядро до знака; KG_KRAI=потом — блок 53: рождённый за порогом живёт до следующего акта и кончается там, как все;
+//	KG_KRAI=конец — блок 52: у края не рожает, просто кончается; KG_ENDS=файл — каждый такой конец строкой;
 //	KG_KRAI=роды — правило блока 51, цепочка без конца; KG_SEE=да — только замер, строки «Край» в конце, без правила.
 //
 // Своё — в конце файла (corner) и в местах со словами «проба (блок 51)», krai. Ниже — ядро как есть.
@@ -3351,7 +3352,11 @@ func (n *Nava) hold(act int) error {
 		// Конец вложенных (8.133, 8.137) — до родов: мать может родить, приняв вернувшееся (A29 сл. 3). Кончились вместе мать и ребёнок — первым
 		// входит ребёнок: дети в списке позже матери, счёт с конца [Г, моё].
 		for j := len(gone) - 1; j >= 0; j-- {
-			if err := n.absorb(gone[j], act); err != nil {
+			take := n.absorb
+			if krai.later && lates.of[n.kids[gone[j]].sabit] != nil {
+				take = n.quit // тот же absorb и учёт
+			}
+			if err := take(gone[j], act); err != nil {
 				return err
 			}
 		}
@@ -3642,6 +3647,9 @@ func (n *Nava) deliver(i, act int) error {
 	n.invs++
 	for j := range b.kids {
 		b.kids[j].sabit.gen = s.gen + 1
+		if krai.later && mirror(b.kids[j]) && past(b.kids[j]) {
+			noteLate(b.kids[j], act)
+		}
 		if cornered(b.kids[j]) {
 			krai.wait[b.kids[j].sabit] = true
 		}
@@ -4102,6 +4110,7 @@ func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 			return stop("ребёнок точно на равенстве — рода у него нет (A01)")
 		case space(d) && zero().Abs(y).Cmp(raz) < 0: // 8.60 при первой инверсии не действует (8.124)
 			return stop("ребёнок пространства ближе Раза к равенству (8.121, 8.124)")
+		case krai.later && past(b.kids[i]) && ended(b.kids[i]) && mirror(b.kids[i]): // блок 53: кончится в следующем акте, после кругов (8.34)
 		case past(b.kids[i]) && cornered(b.kids[i]): // проба (блок 51): решит corner в этом же акте
 		case past(b.kids[i]):
 			return stop("%s рождается уже за порогом (8.94)", kind)
@@ -5029,6 +5038,9 @@ func main() {
 		}
 		err := n.live(i + 1)
 		n.kraiSee(i + 1)
+		if e := n.lateSee(i + 1); e != nil && err == nil {
+			err = e
+		}
 		if err != nil {
 			if _, ok := err.(errNext); ok {
 				stop, lived = err, i+1
@@ -5743,6 +5755,7 @@ func passCheck() error {
 var krai = struct {
 	rule, see bool
 	quit      bool // блок 52: сразу конец
+	later     bool // блок 53: в следующем акте
 	wait      map[*Sabit]bool
 	depth     map[*Sabit]int // какое по счёту звено цепочки; первое — 1
 	chains    []*kraiChain
@@ -5752,7 +5765,7 @@ var krai = struct {
 	far       float64 // самое дальнее место новорождённого зеркала
 	farAct    int
 	farAt     []string
-}{rule: os.Getenv("KG_KRAI") == "роды" || os.Getenv("KG_KRAI") == "конец", quit: os.Getenv("KG_KRAI") == "конец", see: os.Getenv("KG_KRAI") != "" || os.Getenv("KG_SEE") != "", wait: map[*Sabit]bool{}, depth: map[*Sabit]int{},
+}{rule: os.Getenv("KG_KRAI") == "роды" || os.Getenv("KG_KRAI") == "конец", quit: os.Getenv("KG_KRAI") == "конец", later: os.Getenv("KG_KRAI") == "потом", see: os.Getenv("KG_KRAI") != "" || os.Getenv("KG_SEE") != "", wait: map[*Sabit]bool{}, depth: map[*Sabit]int{},
 	of: map[*Sabit]*kraiChain{}, since: map[*Sabit]int{}}
 
 type kraiChain struct {
@@ -5884,7 +5897,10 @@ func (n *Nava) kraiReport(lived int) {
 		old = max(old, lived-a)
 	}
 	fmt.Printf("Край: в полосе с рождения и до конца прогона — %d; самый старый там — %d актов.\n", len(krai.since), old)
-	if krai.quit {
+	if krai.quit || krai.later {
+		if krai.later {
+			n.lateReport(lived)
+		}
 		quitReport()
 		return
 	}
@@ -5980,6 +5996,9 @@ func (n *Nava) quit(i, act int) error {
 			quits.file, _ = os.Create(f)
 		}
 	}
+	if l := lates.of[s]; l != nil {
+		l.end, l.births = act, s.births
+	}
 	quits.n++
 	quits.byAct[act]++
 	quits.kinds[mum.kind]++
@@ -6008,7 +6027,7 @@ func (n *Nava) quit(i, act int) error {
 }
 
 func quitReport() {
-	fmt.Printf("Край: просто кончились у края — %d; из них матерей, только что родивших, — %d; со следом — %d; мать: %v.\n", quits.n, quits.mothers, quits.traced, quits.kinds)
+	fmt.Printf("Край: просто кончились у края — %d; из них родились не в этом акте — %d; со следом — %d; мать: %v.\n", quits.n, quits.mothers, quits.traced, quits.kinds)
 	if quits.n == 0 {
 		return
 	}
@@ -6026,5 +6045,92 @@ func quitReport() {
 	}
 	for _, l := range quits.show {
 		fmt.Println("Край, пример:", l)
+	}
+}
+
+// ───────────────────────────── Блок 53: кончается в следующем акте, как все ─────────────────────────────
+//
+// Правка одна: в bear это больше не остановка. Остальное делает ядро: в следующем акте, после кругов, ended отдаёт его в absorb — раньше родов.
+// Ниже — только учёт и сверка: кончился ли каждый ровно в следующем акте и не рожал ли; нет ли двух различий одного сабита на одном месте (A01).
+//
+// Оценка до счёта. Короткие прогоны — минуты. 0,1 до 60-го — пока хватит памяти или двух часов: живущих прибывает на треть с лишним за акт,
+// к 60-му их были бы миллионы; жду 51–53-й. Чем может не сойтись: за следующий акт свой шаг или волна выведут его из полосы до сверки на конец.
+
+type lateOne struct{ born, end, births int }
+
+var lates = struct {
+	of    map[*Sabit]*lateOne
+	all   []*lateOne
+	byAct map[int]int
+	wrong []string
+	twins int // сабитов × актов, где два различия на одном месте
+}{of: map[*Sabit]*lateOne{}, byAct: map[int]int{}}
+
+func noteLate(d Difference, act int) {
+	l := &lateOne{born: act}
+	lates.of[d.sabit] = l
+	lates.all = append(lates.all, l)
+	lates.byAct[act]++
+}
+
+func (n *Nava) lateSee(act int) error {
+	if !krai.later {
+		return nil
+	}
+	for i, d := range n.kids {
+		if l := lates.of[d.sabit]; l != nil && l.born < act && l.end == 0 {
+			l.end, l.births = -1, d.sabit.births
+			x, _ := d.over().Float64()
+			lates.wrong = append(lates.wrong, fmt.Sprintf("акт %d, %s: родился на %d-м и не кончился; место %.5f, рожал %d", act, n.name(i), l.born, x, d.sabit.births))
+		}
+	}
+	if !n.checking {
+		return nil
+	}
+	bad := make([]bool, len(n.kids))
+	together(len(n.kids), func(i int) {
+		ls := append([]*Lick{}, n.kids[i].sabit.licks...)
+		sort.Slice(ls, func(a, b int) bool { return ls[a].y.Cmp(ls[b].y) < 0 })
+		for j := 1; j < len(ls); j++ {
+			bad[i] = bad[i] || ls[j].y.Cmp(ls[j-1].y) == 0
+		}
+	})
+	for i, b := range bad {
+		if b {
+			lates.twins++
+			return fmt.Errorf("проверка по КГ38 — закон: акт %d, %s: два различия точно на одном месте (A01, блок 53)", act, n.name(i))
+		}
+	}
+	return nil
+}
+
+func (n *Nava) lateReport(lived int) {
+	next, waits, bore := 0, 0, 0
+	for _, l := range lates.all {
+		switch {
+		case l.end == l.born+1:
+			next++
+		case l.end == 0:
+			waits++
+		}
+		if l.births > 0 {
+			bore++
+		}
+	}
+	fmt.Printf("Край: родилось уже за порогом — %d; кончились ровно в следующем акте — %d; родились в последнем акте, ещё живы — %d; рожали — %d; не кончились в срок — %d.\n",
+		len(lates.all), next, waits, bore, len(lates.wrong))
+	for i, w := range lates.wrong {
+		if i == 10 {
+			break
+		}
+		fmt.Println("Край, не в срок:", w)
+	}
+	var acts []int
+	for a := range lates.byAct {
+		acts = append(acts, a)
+	}
+	sort.Ints(acts)
+	for _, a := range acts {
+		fmt.Printf("Край: родилось за порогом, акт %d — %d.\n", a, lates.byAct[a])
 	}
 }
