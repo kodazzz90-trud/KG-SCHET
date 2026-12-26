@@ -88,6 +88,7 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
 	"math"
 	"math/big"
@@ -2800,7 +2801,42 @@ func (n *Nava) watch(act int, was map[*Sabit]wasAt) error {
 }
 
 // way — какой путь пробуется: пусто, А или Б (блок 41).
-var way = os.Getenv("KG_WAY")
+var way = chosen()
+
+// chosen — путь из ключа; латинские A и B — те же буквы. Незнакомое — ошибка, а не молчаливое ядро. Начатую жизнь (KG_LIFE) другим путём не продолжать:
+// в папке лежит файл «путь» (блок 43).
+func chosen() string {
+	no := func(a ...any) {
+		fmt.Fprintln(os.Stderr, a...)
+		os.Exit(1)
+	}
+	names := map[string]string{"": "", "А": "А", "A": "А", "Б": "Б", "B": "Б"}
+	w, ok := names[os.Getenv("KG_WAY")]
+	if !ok {
+		no("KG_WAY — А, Б или пусто, а не", os.Getenv("KG_WAY"))
+	}
+	dir := os.Getenv("KG_LIFE")
+	if dir == "" || os.Getenv("KG_LOOK") != "" {
+		return w
+	}
+	mine := w
+	if w == "" {
+		mine = "ядро"
+	}
+	if was, err := os.ReadFile(dir + "/путь"); err == nil {
+		if s := string(bytes.TrimSpace(was)); s != mine {
+			no("эта жизнь начата другим путём:", s, "— а сейчас назван", mine+". Для другого пути — новая папка.")
+		}
+		return w
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		no(err)
+	}
+	if err := os.WriteFile(dir+"/путь", []byte(mine+"\n"), 0o644); err != nil {
+		no(err)
+	}
+	return w
+}
 
 // round — копия Б, круговорот. Стены-равенства снял: край частей (toward), зеркало не ниже равенства, материя не выше (swingP, heldMatter, absorb), место Г
 // материи (settle), род ребёнка (bear) — и шестую, вклад материи в сумму Поля (heard, 8.145).
