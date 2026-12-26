@@ -63,7 +63,6 @@ var wounds = []wound{
 	{"П − З до взятия", "пропуск взятого", "func (d Difference) over(", "return x.Add(x, zero().Abs(d.moved()))", "return x"},
 	{"место целого", "пропуск Г", "func (s *Sabit) sum(", "g.Mul(g, s.ground)", "zero()"},
 	// Различия.
-	{"край различия", "чужая сторона: край материи — полная З", "func toward(", `kind == "материя" && side < 0 || `, ""},
 	{"шаг нового различия", "пропуск", "func newLick(", "zero().Sub(whole, raz)", "zero().Set(whole)"},
 	{"шаг нового различия", "вдвое", "func newLick(", "zero().Sub(whole, raz)", "zero().Sub(whole, zero().Mul(num(2), raz))"},
 	{"сторона рода", "чужая сторона", "func kindSide(", `kind == "зеркало"`, `kind != "зеркало"`},
@@ -201,6 +200,22 @@ var firmWounds = []wound{
 	{"держит: только материя", "пропуск", "func (d Difference) opened(", "firmly.matter && (", "false && ("},
 	{"держит: только материя", "наоборот: материя открыта", "func (d Difference) opened(", "d.sabit.kind != \"материя\"", "d.sabit.kind == \"материя\""},
 	{"держит: только материя", "зеркало держит", "func (d Difference) opened(", "d.sabit.kind != \"материя\"", "d.sabit.kind == \"пространство\""},
+}
+
+// wallWound — порча края-равенства: у ядра до 8.172 и его двойников.
+var wallWound = wound{"край различия", "чужая сторона: край материи — полная З", "func toward(", `kind == "материя" && side < 0 || `, ""}
+
+// roundWounds — порчи круговорота (8.172).
+var roundWounds = []wound{
+	{"край различия", "прежняя стена: равенство", "func toward(", "edge := num(float64(side))", "edge := zero()"},
+	{"доля пути материи вниз", "прежняя: до равенства", "func (s *Sabit) left(", "zero().Quo(zero().Add(whole, s.ground), zero().Add(whole, s.base))", "zero().Quo(s.ground, s.base)"},
+	{"зеркало за равенством", "прежняя мера: от равенства", "func swingMirror(", "p.Cmp(half) > 0", "false"},
+	{"круг за равенством стоит", "идёт", "func (n *Nava) orbit(", "if stands(*d) {", "if false {"},
+	{"круг за равенством стоит", "ребёнок слышен", "func (n *Nava) accord(", "d.sabit.tempo == nil || stands(d)", "d.sabit.tempo == nil"},
+	{"круг за равенством стоит", "мать слышна", "func (n *Nava) accord(", " && !stands(n.kids[b])", ""},
+	{"родила за равенством: ритм прежний", "пропуск", "func (n *Nava) bear(", "own.stand = s.stand", "_ = s.stand"},
+	{"кончившийся: путь в чужую сторону", "до своего края", "func (s *Sabit) asWas(", "edge.Neg(edge)", "_ = edge"},
+	{"род ребёнка", "как у матери", "func (n *Nava) bear(", "if y.Sign() < 0 {\n			kind = \"зеркало\"", "if s.kind == \"зеркало\" || space(d) && y.Sign() < 0 {\n			kind = \"зеркало\""},
 }
 
 // heardWounds — порчи правил «откликаются все» (8.163) и «почти одинаковые ритмы» (8.164): для ядра, `90` и `91`.
@@ -385,6 +400,11 @@ func main() {
 	}
 	if strings.Contains(string(src), "\ntype heard struct") {
 		wounds = append(wounds, heardWounds...)
+	}
+	if strings.Contains(string(src), "\nfunc stands(") {
+		wounds = append(wounds, roundWounds...)
+	} else {
+		wounds = append(wounds, wallWound)
 	}
 	if strings.Contains(string(src), "\nfunc newborn(") {
 		wounds = append(wounds, natWounds...)
