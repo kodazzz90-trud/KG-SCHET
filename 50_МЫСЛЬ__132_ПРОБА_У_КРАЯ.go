@@ -1,7 +1,8 @@
 // КОПИЯ, НЕ ЯДРО (блок 51, автор: да на пробу). Главное ядро и правило пробы «рожает и кончается» под ключом. В ядро ничего.
 //
 //	go build -o край 50_МЫСЛЬ__132_ПРОБА_У_КРАЯ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go
-//	KG_KRAI пусто — ядро до знака; KG_KRAI=роды — правило; KG_SEE=да — только замер, строки «Край» в конце, без правила.
+//	KG_KRAI пусто — ядро до знака; KG_KRAI=конец — блок 52: у края не рожает, просто кончается; KG_ENDS=файл — каждый такой конец строкой;
+//	KG_KRAI=роды — правило блока 51, цепочка без конца; KG_SEE=да — только замер, строки «Край» в конце, без правила.
 //
 // Своё — в конце файла (corner) и в местах со словами «проба (блок 51)», krai. Ниже — ядро как есть.
 //
@@ -5741,6 +5742,7 @@ func passCheck() error {
 
 var krai = struct {
 	rule, see bool
+	quit      bool // блок 52: сразу конец
 	wait      map[*Sabit]bool
 	depth     map[*Sabit]int // какое по счёту звено цепочки; первое — 1
 	chains    []*kraiChain
@@ -5750,7 +5752,7 @@ var krai = struct {
 	far       float64 // самое дальнее место новорождённого зеркала
 	farAct    int
 	farAt     []string
-}{rule: os.Getenv("KG_KRAI") == "роды", see: os.Getenv("KG_KRAI") != "" || os.Getenv("KG_SEE") != "", wait: map[*Sabit]bool{}, depth: map[*Sabit]int{},
+}{rule: os.Getenv("KG_KRAI") == "роды" || os.Getenv("KG_KRAI") == "конец", quit: os.Getenv("KG_KRAI") == "конец", see: os.Getenv("KG_KRAI") != "" || os.Getenv("KG_SEE") != "", wait: map[*Sabit]bool{}, depth: map[*Sabit]int{},
 	of: map[*Sabit]*kraiChain{}, since: map[*Sabit]int{}}
 
 type kraiChain struct {
@@ -5774,6 +5776,12 @@ func (n *Nava) corner(act int) error {
 			continue
 		}
 		delete(krai.wait, s)
+		if krai.quit { // блок 52: родов нет, обычный конец (8.155)
+			if err := n.quit(i, act); err != nil {
+				return err
+			}
+			continue
+		}
 		c := krai.of[s]
 		if c == nil {
 			c = &kraiChain{act: act, open: true, text: n.name(i) + ", место рождения " + s.base.Text('f', 6)}
@@ -5876,6 +5884,10 @@ func (n *Nava) kraiReport(lived int) {
 		old = max(old, lived-a)
 	}
 	fmt.Printf("Край: в полосе с рождения и до конца прогона — %d; самый старый там — %d актов.\n", len(krai.since), old)
+	if krai.quit {
+		quitReport()
+		return
+	}
 	long := 0
 	for _, c := range krai.chains {
 		long = max(long, c.long)
@@ -5892,5 +5904,127 @@ func (n *Nava) kraiReport(lived int) {
 		}
 		fmt.Printf("Край: акт %d, %s: цепочка %d, %s; у последнего до края осталось %s оси; дети — зеркал %d, материй %d; различия детям, в среднем на звено, %.4f; остаток матери %.4f; рожать нечего — %d; вышли из полосы — %d.\n",
 			c.act, c.text, c.long, state, c.place, c.mirrors, c.mats, c.toKids/float64(c.long), c.toMum/float64(c.long), c.empty, c.stayed)
+	}
+}
+
+// ───────────────────────────── Блок 52: у края зеркало просто кончается ─────────────────────────────
+//
+// Автор: «Значит, смысла нет ему рожать. Пусть тогда просто заканчивается. Единственное, понять, куда уходит информация».
+// Кого и когда — как в блоке 51: после всех родов акта. Конец — обычный (absorb, 8.155). Ниже к нему только учёт.
+
+var quits struct {
+	n, mothers, traced, same int
+	byAct                    map[int]int
+	back, deep, worst        float64 // различия и Г, вернувшиеся матери, в её мере; наибольшая потеря, доля его самого
+	parts, first             int     // частей рождения и первых различий вошло
+	kinds                    map[string]int
+	show                     []string
+	file                     *os.File
+}
+
+// quit — конец у края и счёт: всё ли его вошло в мать.
+func (n *Nava) quit(i, act int) error {
+	k, u := n.kids[i], n.kidUp[i]
+	s, name, size := k.sabit, n.name(i), zero().Set(n.kidSize[i])
+	if u < 0 {
+		return n.absorb(i, act) // мать — пространство: ядро остановится само (8.137)
+	}
+	mum := n.kids[u].sabit
+	all := func(ls []*Lick) *big.Float {
+		t := zero()
+		for _, l := range ls {
+			t.Add(t, l.size)
+		}
+		return t
+	}
+	had, count, w := all(mum.licks), len(mum.licks), zero().Add(whole, size)
+	old := s.born != act
+	trace := zero()
+	if s.trace != nil {
+		trace.Set(s.trace)
+	}
+	parts, first := len(s.parts), len(s.licks)
+	place := k.over()
+	if err := n.absorb(i, act); err != nil {
+		return err
+	}
+	came := mum.licks[count:]
+	deep, back := zero().Mul(all(came[:parts]), w), zero().Mul(all(came[parts:]), w)
+	total := zero().Sub(zero().Mul(all(mum.licks), w), had)
+	lost := zero().Sub(size, total)
+	// Встало ли вошедшее точно туда, где у матери уже есть своё (A01).
+	same := ""
+	for j, l := range came {
+		for q, m := range mum.licks[:count] {
+			if l.y.Cmp(m.y) == 0 {
+				what := "часть рождения"
+				if j >= parts {
+					what = "первое различие"
+				}
+				same += fmt.Sprintf("; %s %d из %d стоит точно на месте различия матери %d из %d (мать родила в акте %d)", what, j, parts, q, count, mum.reborn)
+			}
+		}
+	}
+	if same != "" {
+		quits.same++
+	}
+	if len(came) != parts+first {
+		return fmt.Errorf("акт %d, %s: вошло различий %d, а было %d", act, name, len(came), parts+first)
+	}
+	if err := n.law(lost.Cmp(zero()) == 0 || lost.Abs(lost).Cmp(tiny) <= 0, "акт %d, %s: в мать вошло не всё, потеряно %s (A19)", act, name, lost.Text('g', 6)); err != nil {
+		return err
+	}
+	if quits.byAct == nil {
+		quits.byAct, quits.kinds = map[int]int{}, map[string]int{}
+		if f := os.Getenv("KG_ENDS"); f != "" {
+			quits.file, _ = os.Create(f)
+		}
+	}
+	quits.n++
+	quits.byAct[act]++
+	quits.kinds[mum.kind]++
+	if old {
+		quits.mothers++
+	}
+	if trace.Sign() != 0 {
+		quits.traced++
+	}
+	quits.parts += parts
+	quits.first += first
+	f := func(x *big.Float) float64 { v, _ := x.Float64(); return v }
+	share := f(lost.Quo(lost.Abs(lost), size))
+	quits.back += f(back)
+	quits.deep += f(deep)
+	quits.worst = max(quits.worst, share)
+	line := fmt.Sprintf("акт %d, %s: место %s, величина %s меры матери; матери вернулось различиями %s, из Г %s, потеряно %.1g; вошло частей рождения %d, первых различий %d; след %s%s",
+		act, name, place.Text('f', 5), size.Text('f', 6), back.Text('f', 6), deep.Text('f', 6), share, parts, first, trace.Text('g', 3), same)
+	if len(quits.show) < 5 {
+		quits.show = append(quits.show, line)
+	}
+	if quits.file != nil {
+		fmt.Fprintln(quits.file, line)
+	}
+	return nil
+}
+
+func quitReport() {
+	fmt.Printf("Край: просто кончились у края — %d; из них матерей, только что родивших, — %d; со следом — %d; мать: %v.\n", quits.n, quits.mothers, quits.traced, quits.kinds)
+	if quits.n == 0 {
+		return
+	}
+	t := quits.back + quits.deep
+	fmt.Printf("Край: вернулось матерям — различиями %.4f, из Г %.4f, доли от всего; частей рождения %d, первых различий %d; наибольшая потеря — %.1g.\n",
+		quits.back/t, quits.deep/t, quits.parts, quits.first, quits.worst)
+	fmt.Printf("Край: вошло точно на место, где у матери уже стоит своё различие, — у %d из %d.\n", quits.same, quits.n)
+	var acts []int
+	for a := range quits.byAct {
+		acts = append(acts, a)
+	}
+	sort.Ints(acts)
+	for _, a := range acts {
+		fmt.Printf("Край: акт %d — %d.\n", a, quits.byAct[a])
+	}
+	for _, l := range quits.show {
+		fmt.Println("Край, пример:", l)
 	}
 }
