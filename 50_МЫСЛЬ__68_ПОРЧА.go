@@ -81,7 +81,6 @@ var wounds = []wound{
 	// Волна и доля пути.
 	{"волна П/З у пространства", "чужая мера", "func (s *Sabit) wavePZ(", "dx.Quo(dx, all)", "_ = dx"},
 	{"волна П/З у материи", "части круга стоят", "func (s *Sabit) wavePZ(", "\n\t\ts.along()", ""},
-	{"доля пути", "чужая мера вниз", "func (s *Sabit) left(", "return zero().Quo(s.ground, s.base)", "return zero().Quo(zero().Sub(whole, s.ground), zero().Sub(whole, s.base))"},
 	{"доля пути", "вверх — пропуск", "func (s *Sabit) left(", "return zero().Quo(zero().Sub(whole, s.ground), zero().Sub(whole, s.base))", "return zero().Set(whole)"},
 	// Взятое в паре.
 	{"взятое", "вдвое", "func carried(", "zero().Mul(off, own)", "zero().Mul(num(2), zero().Mul(off, own))"},
@@ -202,11 +201,15 @@ var firmWounds = []wound{
 	{"держит: только материя", "зеркало держит", "func (d Difference) opened(", "d.sabit.kind != \"материя\"", "d.sabit.kind == \"пространство\""},
 }
 
-// wallWound — порча края-равенства: у ядра до 8.172 и его двойников.
-var wallWound = wound{"край различия", "чужая сторона: край материи — полная З", "func toward(", `kind == "материя" && side < 0 || `, ""}
+// wallWounds — порчи края-равенства: у ядра до 8.172 и его двойников.
+var wallWounds = []wound{
+	{"край различия", "чужая сторона: край материи — полная З", "func toward(", `kind == "материя" && side < 0 || `, ""},
+	{"доля пути", "чужая мера вниз", "func (s *Sabit) left(", "return zero().Quo(s.ground, s.base)", "return zero().Quo(zero().Sub(whole, s.ground), zero().Sub(whole, s.base))"},
+}
 
 // roundWounds — порчи круговорота (8.172).
 var roundWounds = []wound{
+	{"доля пути", "чужая мера вниз", "func (s *Sabit) left(", "zero().Quo(zero().Add(whole, s.ground), zero().Add(whole, s.base))", "zero().Quo(zero().Sub(whole, s.ground), zero().Sub(whole, s.base))"},
 	{"край различия", "прежняя стена: равенство", "func toward(", "edge := num(float64(side))", "edge := zero()"},
 	{"доля пути материи вниз", "прежняя: до равенства", "func (s *Sabit) left(", "zero().Quo(zero().Add(whole, s.ground), zero().Add(whole, s.base))", "zero().Quo(s.ground, s.base)"},
 	{"зеркало за равенством", "прежняя мера: от равенства", "func swingMirror(", "p.Cmp(half) > 0", "false"},
@@ -404,7 +407,7 @@ func main() {
 	if strings.Contains(string(src), "\nfunc stands(") {
 		wounds = append(wounds, roundWounds...)
 	} else {
-		wounds = append(wounds, wallWound)
+		wounds = append(wounds, wallWounds...)
 	}
 	if strings.Contains(string(src), "\nfunc newborn(") {
 		wounds = append(wounds, natWounds...)
