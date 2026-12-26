@@ -6,7 +6,8 @@
 //
 // Прежнее ядро, один файл, проще читать, — `50_МЫСЛЬ__101_ЯДРО_ПРЕЖНЕЕ.go`, заморожено на 8.160. Места, где код отличается от него, помечены «быстрее»;
 // вывод до 8.160 — одинаков до последнего знака. Двойники `90` и `91` остались на 8.168; с 8.172 сверка —
-// `50_МЫСЛЬ__126_КОПИЯ_ЯДРА_ДВА_ПУТИ.go` с KG_WAY=Б, а с пустым KG_WAY она — ядро до 8.172. Вместе с правилом сменить step: по нему состояние, записанное при других правилах, не продолжается.
+// `50_МЫСЛЬ__126_КОПИЯ_ЯДРА_ДВА_ПУТИ.go` с KG_WAY=Б, а с пустым KG_WAY она — ядро до 8.172. С 8.174 (переход рода) сверка — `50_МЫСЛЬ__130_КОПИЯ_ПЕРЕХОД.go`
+// с KG_PASS=да, а с пустым KG_PASS она — ядро 8.172. Вместе с правилом сменить step: по нему состояние, записанное при других правилах, не продолжается.
 //
 // 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go — ядро с нуля, по шагам, вместе с автором.
 //
@@ -102,7 +103,7 @@ import (
 const prec = 512
 
 // step — последний шаг журнала (`29`), чьё правило здесь вписано; keys — ключи правил: у ядра их нет. Оба пишутся в состояние (`69_СОСТОЯНИЕ`).
-const step = "8.172"
+const step = "8.174"
 
 func keys() string { return "" }
 
@@ -148,6 +149,7 @@ type Nava struct {
 	kids    []Difference
 	kidSize []*big.Float
 	kidUp   []int
+	passAt  []string // переходы рода, для отчёта (8.174)
 	bornAt  []string // для отчёта: каждая инверсия сабита — мать и дети (8.118–8.126)
 	invs    int      // инверсий всего (порядок A23)
 	// Для отчёта, по этажам (1 — дети пространства, 2 — внуки, …): акт первого рождения; наибольшая разница «дети вместе минус мать» в Разах
@@ -1351,6 +1353,7 @@ type Sabit struct {
 	// Носитель после своей инверсии (8.16–8.20): акт этой инверсии (0 — не было), доля, что у него осталась.
 	reborn int
 	births int // родов всего (8.130)
+	passed int // акт последнего перехода рода (8.174; 0 — не было)
 	gen    int // для отчёта: поколение по рождению — 1 у ребёнка пространства, у ребёнка — на одно больше, чем у матери
 	rest   float64
 	// Связь осей (8.25), для отчёта: сумма толчков пары (Пр больше) и ответов Поля (+ к Пр, − к Г), в мере сабита.
@@ -2421,6 +2424,7 @@ const (
 	mKidKind            // род потомка при рождении
 	mSpace              // пространство: своего хода нет, целое двигают только доли
 	mEnd                // конец вложенного — остановка
+	mPass               // переход рода: инверсия самого сабита в МЕЖА
 	mCount
 )
 
@@ -2514,6 +2518,9 @@ var registry = [mCount]mechanism{
 	mSpace: {"форма пространства — своего хода нет", "ни до родов, ни после у пространства нет своего шага по П/З: П − З его — основание и доли различий; " +
 		"остановка — только если не изменилось ничего", "A29, A30, A32, `11` шаг 4, A19, A01", "`29` 8.107, 8.110, 8.115, 8.116, 8.126, 8.128, 8.132 (возврат 8.70 снят)",
 		"что сдвиг целого первым различием — тоже камень по П/З", true},
+	mPass: {"переход рода", "инверсия, заставшая материю или зеркало ближе Раза к равенству или за ним, — не роды: переходит сам сабит, детей нет; различия становятся " +
+		"основанием, Пр — заново с Раза; род — по месту; место рождения — где застал переход; след зеркала отпущен, его принимает мать",
+		"A39, A17, A23, A28, A16, A13, МЕЖА, ПАМЯТЬ, `10` ш. 3", "`29` 8.173–8.174", "части круга — прежние, прошли ту же долю пути; вложенные остаются в нём; след принимает мать, как волну", false},
 }
 
 // ─────────────── Влияния потомков на родителя по КГ38 (`29` 8.31–8.32) ───────────────
@@ -2738,7 +2745,7 @@ func (n *Nava) watch(act int, was map[*Sabit]wasAt) error {
 		}
 		if paired(d) {
 			if o, ok := was[s]; ok {
-				if err := n.law(s.base.Cmp(o.base) == 0, "акт %d, %s: место рождения изменилось (A16, A25)", act, who); err != nil {
+				if err := n.law(s.base.Cmp(o.base) == 0 || s.passed == act, "акт %d, %s: место рождения изменилось (A16, A25)", act, who); err != nil {
 					return err
 				}
 			}
@@ -3312,6 +3319,18 @@ func (n *Nava) hold(act int) error {
 		// Дошёл до порога снова — рожает снова, прежние дети живут (8.73). Остановка после родов (8.126, И-5) снята.
 		for i := range nk {
 			if past(n.kids[i]) {
+				if atEdge(n.kids[i]) { // в МЕЖА — переход, а не роды (A39)
+					if err := n.law(atEdge(n.kids[i]), "акт %d, %s: переход вне МЕЖА (A39)", act, n.name(i)); err != nil {
+						return err
+					}
+					if err := n.transit(i, act); err != nil {
+						return err
+					}
+					continue
+				}
+				if err := n.law(!atEdge(n.kids[i]), "акт %d, %s: роды в МЕЖА (A39)", act, n.name(i)); err != nil {
+					return err
+				}
 				if err := n.deliver(i, act); err != nil {
 					return err
 				}
@@ -3350,7 +3369,7 @@ func (n *Nava) orbit(act int) error {
 	for i := range n.kids {
 		d := &n.kids[i]
 		s := d.sabit
-		if s.kind != "материя" || s.born == act || len(s.parts) < 3 {
+		if s.kind != "материя" || s.born == act || s.passed == act || len(s.parts) < 3 {
 			continue
 		}
 		runs++
@@ -3614,6 +3633,127 @@ func (s *Sabit) asWas(act int, name string) ([]*Lick, error) {
 		out = append(out, &Lick{size: size.Quo(size, all), y: y.Add(y.Mul(y, left), s.ground), side: l.side})
 	}
 	return out, nil
+}
+
+// atEdge — МЕЖА: П − З всего сабита на своей стороне ближе Раза к равенству или уже за ним (A39). Ширина — Раз (автор, 8.174); у пространства её нет.
+func atEdge(d Difference) bool {
+	switch x := d.over(); {
+	case matter(d):
+		return x.Cmp(raz) < 0
+	case mirror(d):
+		return x.Neg(x).Cmp(raz) < 0
+	}
+	return false
+}
+
+// transit — инверсия, заставшая сабит в МЕЖА: не роды, а переход его самого (A39, автор).
+//
+// Различия становятся основанием, Пр начинается заново с Раза — как у первого сабита Навы (event, `10` ш. 3): детей нет, и уйти различиям некуда. Величина
+// сабита в матери прежняя. Род — по месту, той же мерой, что и МЕЖА: П − З всего сабита (A28, A13).
+//
+// [Г, моё] Части, из которых он родился, прежние (A16, A23): каждая прошла ту же долю своего пути, что весь сабит (8.152), и отсюда мерится дальше. Взять
+// вместо них нынешние различия нельзя: у них обе стороны, а у круга сторона одна (8.118), и их среднее место — не место сабита (8.143).
+//
+// След зеркала в основание не входит (ПАМЯТЬ): он отпущен вместе со своей П − З, и место зеркала сдвигается ровно на него. [Г] Принимает мать, как волну.
+func (n *Nava) transit(i, act int) error {
+	d, who := &n.kids[i], n.name(i)
+	s, was := d.sabit, d.sabit.kind
+	x := d.over()
+	lean, place := n.leaning(), zero().Set(x)
+	gone := zero() // отпущенное, в доле П
+	if s.trace != nil && was == "зеркало" {
+		gone.Set(s.trace)
+	}
+	x.Sub(x, zero().Mul(num(2), gone))
+	if x.Sign() == 0 {
+		return errNext{fmt.Sprintf("акт %d, %s: переход, а место точно на равенстве — рода нет (A01), остановка.", act, who), true}
+	}
+	left := (&Sabit{base: s.base, ground: x}).left()
+	parts := make([]*Lick, len(s.parts))
+	for j, l := range s.parts {
+		off := zero().Sub(l.y, s.base)
+		parts[j] = &Lick{size: l.size, y: off.Add(off.Mul(off, left), x), side: l.side}
+	}
+	s.kind = "материя"
+	if x.Sign() < 0 {
+		s.kind = "зеркало"
+	}
+	f := func(x *big.Float) string { return x.Text('f', 5) }
+	n.passAt = append(n.passAt, fmt.Sprintf("акт %d, %s → %s: место рождения %s, отпущенный след %s, место до %s, после %s", act, who, s.kind,
+		f(s.base), f(zero().Mul(num(2), gone)), f(place), f(x)))
+	s.regime = kindOf(d.above, d.below)
+	s.parts, s.at, s.phase, s.rounds, s.on, s.hot, s.tempo, s.ring = parts, nil, nil, nil, 0, nil, nil, nil
+	s.trace, s.traceUp, s.traceDown = nil, nil, nil
+	s.own, s.got, s.lost, s.field, s.inner, s.tied, s.moved = zero(), zero(), zero(), zero(), zero(), zero(), zero()
+	s.seed, s.back = nil, nil
+	s.out, s.low = true, false // материя начинает с ухода (8.45)
+	s.passed = act
+	if err := d.start(x, x); err != nil {
+		return err
+	}
+	if s.kind == "материя" && len(parts) >= 3 { // круг — с перехода, как с рождения (8.145)
+		s.phase = zero()
+		for _, l := range parts {
+			s.at = append(s.at, zero().Set(l.y))
+		}
+		s.on, s.hot = s.excess()
+	}
+	n.invs++
+	if err := d.check(); err != nil {
+		return fmt.Errorf("%s, после перехода: %w", who, err)
+	}
+	if gone.Sign() != 0 {
+		m := &n.levels[len(n.levels)-1]
+		if u := n.kidUp[i]; u >= 0 {
+			m = &n.kids[u]
+		}
+		net := zero().Mul(gone, n.kidSize[i])
+		m.p = zero().Add(m.p, net)
+		m.sabit.wavePZ(net)
+		if mirror(*m) {
+			m.sabit.imprint(net)
+		}
+		exchange(m)
+	}
+	if err := n.law(matter(*d) == (s.base.Sign() > 0), "акт %d, %s: род после перехода — не той стороны, где место (A28, 8.174)", act, who); err != nil {
+		return err
+	}
+	// Законы перехода. Первое своё различие сдвигает целое после перехода, как после родов (8.137); место меряем по Г.
+	moved := zero().Sub(place, zero().Add(s.ground, zero().Mul(num(2), gone)))
+	if err := n.law(moved.Abs(moved).Cmp(tiny) <= 0, "акт %d, %s: переход сдвинул место на %s сверх отпущенного следа (A39)", act, who, moved.Text('g', 6)); err != nil {
+		return err
+	}
+	first := zero().Sub(s.sum(), s.ground)
+	lean.Add(lean, zero().Mul(first, n.sizeOf(i)))
+	lean.Sub(lean, n.leaning())
+	if err := n.law(lean.Abs(lean).Cmp(tiny) <= 0, "акт %d, %s: переход сдвинул П − З всей Навы на %s (A19)", act, who, lean.Text('g', 6)); err != nil {
+		return err
+	}
+	return n.mark(mPass, true, "")
+}
+
+// leaning — П − З всей Навы, для закона; без проверки — ноль.
+func (n *Nava) leaning() *big.Float {
+	sum := zero()
+	if !n.checking {
+		return sum
+	}
+	F, FK := n.sizes()
+	for k, d := range n.levels {
+		sum.Add(sum, zero().Mul(d.over(), F[k]))
+	}
+	for i, d := range n.kids {
+		sum.Add(sum, zero().Mul(d.over(), FK[i]))
+	}
+	return sum
+}
+
+func (n *Nava) sizeOf(i int) *big.Float {
+	if !n.checking {
+		return zero()
+	}
+	_, FK := n.sizes()
+	return FK[i]
 }
 
 // absorb — конец вложенного i: он входит в свою мать (`29` 8.34, 8.76, 8.133, 8.137, автор).
@@ -3953,6 +4093,9 @@ func selfCheck() error {
 		return err
 	}
 	if err := ruleCheck(); err != nil {
+		return err
+	}
+	if err := passCheck(); err != nil {
 		return err
 	}
 	// Обмен внутри пары (8.87): у материи Г и З не тронуты, у зеркала — Пр и П; сумма четырёх та же. Проверка кода.
@@ -4910,6 +5053,9 @@ func main() {
 	for _, s := range n.bornAt {
 		fmt.Printf("        Роды — %s.\n", s)
 	}
+	for _, s := range n.passAt {
+		fmt.Printf("        Переход — %s.\n", s)
+	}
 	// Различия внутри каждого сабита (8.107–8.126).
 	inside := func(name string, d Difference) {
 		s := d.sabit
@@ -5265,4 +5411,125 @@ func main() {
 	}
 
 	fmt.Println("Всё это вписано устройством, кроме того, что ядро показало само (родов и П/З я не задавал).")
+}
+
+// passCheck — самопроверка перехода: примеры посчитаны рукой.
+func passCheck() error {
+	r, _ := raz.Float64()
+	lick := func(size, y float64, side int) *Lick { return &Lick{size: num(size), y: num(y), side: side} }
+	var bad error
+	is := func(what string, ok bool) {
+		if bad == nil && !ok {
+			bad = fmt.Errorf("переход: «%s» нарушено", what)
+		}
+	}
+	at := func(what string, got *big.Float, want float64) {
+		x, _ := got.Float64()
+		if bad == nil && math.Abs(x-want) > 1e-12 {
+			bad = fmt.Errorf("переход: «%s»: вышло %.12f, а рукой — %.12f", what, x, want)
+		}
+	}
+	// Нава: пространство, в нём мать-зеркало величиной 0,5, в ней сабит величиной 0,4 с четырьмя частями.
+	build := func(kind string, base, ground, trace float64, licks ...*Lick) *Nava {
+		n := newNava()
+		n.checking = true
+		add := func(kind string, base, ground float64, licks ...*Lick) Difference {
+			s := &Sabit{kind: kind, base: num(base), ground: num(ground), stand: num(ground), own: num(.2), got: num(.1), seed: num(.3), back: num(.1), out: false, low: true, licks: licks}
+			s.initLink()
+			d := Difference{face: zero().Sub(whole, s.depth()), p: toShare(s.sum()), sabit: s}
+			exchange(&d)
+			return d
+		}
+		n.levels[0] = add("пространство", .05, .05, lick(.1, .2, 1))
+		mum := add("зеркало", -.6, -.6, lick(.2, -.5, 1))
+		kid := add(kind, base, ground, licks...)
+		kid.sabit.trace = nil
+		if kind == "зеркало" {
+			kid.sabit.trace, kid.sabit.traceUp, kid.sabit.traceDown = num(trace), num(trace), zero()
+		}
+		for _, l := range []struct{ size, off float64 }{{.125, -.25}, {.25, -.0625}, {.125, .125}, {.125, .25}} {
+			kid.sabit.parts = append(kid.sabit.parts, lick(l.size, base+l.off, 1))
+		}
+		kid.sabit.phase, kid.sabit.tempo, kid.sabit.rounds = num(.7), num(.01), []int{1}
+		n.kids, n.kidUp, n.kidSize = []Difference{mum, kid}, []int{-1, 0}, []*big.Float{num(.5), num(.4)}
+		return n
+	}
+	// Кто в МЕЖА: материя и зеркало ближе Раза к равенству или за ним.
+	for _, c := range []struct {
+		kind string
+		x    float64
+		in   bool
+	}{{"материя", r * .9, true}, {"материя", r * 1.1, false}, {"материя", -.3, true}, {"зеркало", -r * .9, true}, {"зеркало", -r * 1.1, false},
+		{"зеркало", .3, true}, {"пространство", 0, false}} {
+		is("кто в МЕЖА", atEdge(Difference{p: toShare(num(c.x)), sabit: &Sabit{kind: c.kind}}) == c.in)
+	}
+	// Материя .5·(−.2) + .3·(.3) + .2·(.1) = .01 — опять материя, место .01.
+	n := build("материя", .5, -.2, 0, lick(.3, .3, 1), lick(.2, .1, -1))
+	if err := n.transit(1, 7); err != nil {
+		return err
+	}
+	k := n.kids[1]
+	s := k.sabit
+	is("«или себя»: род тот же", s.kind == "материя" && len(n.kids) == 2 && n.kidUp[1] == 0 && n.kidSize[1].Cmp(num(.4)) == 0)
+	at("место рождения — где застал", s.base, .01)
+	at("место прежнее", s.ground, .01)
+	at("ритм — от места при переходе", s.rate(), r*.01)
+	at("Пр заново — Раз", k.differed(), r)
+	at("первое различие — от места, к П", s.licks[0].y, 1-.99*(1-r))
+	at("часть прошла долю пути сабита", s.parts[0].y, -.25*(1.01/1.5)+.01)
+	at("часть сейчас", s.at[3], .25*(1.01/1.5)+.01)
+	ok, _ := near(k.face, s.ledger())
+	is("записи Пр — заново", ok && s.back == nil && s.seed == nil)
+	is("круг — с перехода", s.phase.Sign() == 0 && s.on == 1 && s.tempo == nil && s.rounds == nil && s.ring == nil)
+	is("уход, а не возврат", s.out && !s.low)
+	is("когда перешёл", s.passed == 7 && len(n.passAt) == 1)
+	n.kids[1].sabit.passed = 7
+	if err := n.orbit(7); err != nil {
+		return err
+	}
+	is("в акт перехода круг не идёт", s.phase.Sign() == 0)
+	if err := n.orbit(8); err != nil {
+		return err
+	}
+	at("в следующем — идёт", s.phase, r*.01)
+	// Род — по месту, а не по различиям: различия вместе −.128, а место .001 — материя.
+	n = build("материя", .5, .13, 0, lick(.3, -.3, -1), lick(.2, .13, 1))
+	if err := n.transit(1, 7); err != nil {
+		return err
+	}
+	is("род — по месту: материя", n.kids[1].sabit.kind == "материя")
+	// Различия вместе .22, а место .5·(−.3) + .11 = −.04 — уход в зеркало; держит настолько, насколько замкнуто: .04 от волны.
+	n = build("материя", .5, -.3, 0, lick(.3, .3, 1), lick(.2, .1, -1))
+	if err := n.transit(1, 7); err != nil {
+		return err
+	}
+	s = n.kids[1].sabit
+	is("уход в зеркало", s.kind == "зеркало" && s.trace == nil)
+	at("уход в зеркало: место", s.base, -.04)
+	at("держит от нового места", s.kept(zero(), num(.5)), .04*.5)
+	// Место точно на равенстве — рода нет.
+	n = build("материя", .5, -.25, 0, lick(.25, .5, 1), lick(.25, 0, -1))
+	_, stopped := n.transit(1, 7).(errNext)
+	is("точно на равенстве — остановка", stopped)
+	// Зеркало: след .15 (в перевесе .3). .5·Г + .1 − .05 — место до него: Г −.1 — 0, после −.3, в себя; Г .6 — .35, после .05, воплощение.
+	for _, c := range []struct {
+		ground, place float64
+		kind          string
+	}{{-.1, -.3, "зеркало"}, {.6, .05, "материя"}} {
+		n = build("зеркало", -.5, c.ground, .15, lick(.25, .4, 1), lick(.25, -.2, -1))
+		mum, _ := n.kids[0].over().Float64()
+		if err := n.transit(1, 7); err != nil {
+			return err
+		}
+		s = n.kids[1].sabit
+		is("зеркало: род после следа", s.kind == c.kind && s.trace == nil)
+		at("место после следа", s.base, c.place)
+		at("принятое матерью", n.kids[0].over(), mum+2*.15*.4)
+		held := zero()
+		if t := n.kids[0].sabit.trace; t != nil {
+			held = t
+		}
+		at("мать-зеркало держит своё", held, .6*.15*.4)
+	}
+	return bad
 }
