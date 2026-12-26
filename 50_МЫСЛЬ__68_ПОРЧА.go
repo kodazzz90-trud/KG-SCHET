@@ -221,6 +221,32 @@ var roundWounds = []wound{
 	{"род ребёнка", "как у матери", "func (n *Nava) bear(", "if y.Sign() < 0 {\n			kind = \"зеркало\"", "if s.kind == \"зеркало\" || space(d) && y.Sign() < 0 {\n			kind = \"зеркало\""},
 }
 
+// passWounds — порчи перехода рода (A39, блок 45): для копии `130`; пускать с KG_PASS=уходит.
+var passWounds = []wound{
+	{"переход: МЕЖА", "вдвое шире", "func atEdge(", "x.Cmp(raz) < 0", "x.Cmp(zero().Mul(num(2), raz)) < 0"},
+	{"переход: МЕЖА", "только за равенством", "func atEdge(", "x.Cmp(raz) < 0", "x.Sign() < 0"},
+	{"переход: МЕЖА", "зеркало — чужая сторона", "func atEdge(", "x.Neg(x).Cmp(raz) < 0", "x.Cmp(raz) < 0"},
+	{"переход: род", "всегда прежний", "func (n *Nava) transit(", "s.kind = \"материя\"\n\tif y.Sign() < 0 {", "if false {"},
+	{"переход: род", "по месту сабита, а не по различиям", "func (n *Nava) transit(", "s.kind = \"материя\"\n\tif y.Sign() < 0 {", "s.kind = \"материя\"\n\tif x.Sign() < 0 {"},
+	{"переход: род", "различия без величин", "func (n *Nava) transit(", "all.Add(all, l.size)", "all.Sub(all, l.size)"},
+	{"переход: след", "вдвое меньше", "func (n *Nava) transit(", "x.Sub(x, zero().Mul(num(2), gone))", "x.Sub(x, gone)"},
+	{"переход: след", "не отпущен", "func (n *Nava) transit(", "s.trace, s.traceUp, s.traceDown = nil, nil, nil", "_ = act"},
+	{"переход: след", "мать не приняла", "func (n *Nava) transit(", "m.p = zero().Add(m.p, net)\n\t\tm.sabit.wavePZ(net)", "_ = net"},
+	{"переход: след", "принято в чужой мере", "func (n *Nava) transit(", "net := zero().Mul(gone, n.kidSize[i])", "net := zero().Set(gone)"},
+	{"переход: след", "мать-зеркало не держит", "func (n *Nava) transit(", "m.sabit.imprint(net)", "_ = net"},
+	{"переход: части", "стоят, где были", "func (n *Nava) transit(", "y: off.Add(off.Mul(off, left), x)", "y: off.Add(off.Mul(off, zero().Quo(left, left)), x)"},
+	{"переход: место рождения", "прежнее", "func (n *Nava) transit(", "d.start(x, x)", "d.start(x, s.base)"},
+	{"переход: место", "где стояла Г", "func (n *Nava) transit(", "d.start(x, x)", "d.start(s.ground, x)"},
+	{"переход: круг", "идёт с прежнего места", "func (n *Nava) transit(", "s.phase = zero()", "s.phase = num(.7)"},
+	{"переход: круг", "идёт уже в акт перехода", "func (n *Nava) orbit(", "s.passed == act", "false"},
+	{"переход: материя", "начинает с возврата", "func (n *Nava) transit(", "s.out, s.low = true, false", "s.out, s.low = false, true"},
+	{"переход: записи Пр", "прежние", "func (n *Nava) transit(", "s.seed, s.back = nil, nil", "_ = act"},
+	{"переход: ритм за равенством", "пропуск", "func stands(", "|| passing != \"\" && d.sabit.stand != nil && d.sabit.stand.Sign() <= 0", ""},
+	{"переход: зеркало за равенством", "держит", "func (s *Sabit) unclosed(", "return passing != \"\" && rooted(s, s.base).Sign() >= 0", "return false"},
+	{"переход: вместо родов", "не вызван", "func (n *Nava) hold(", "passing != \"\" && atEdge(n.kids[i])", "false"},
+	{"переход: вместо родов", "всегда", "func (n *Nava) hold(", "passing != \"\" && atEdge(n.kids[i])", "passing != \"\""},
+}
+
 // heardWounds — порчи правил «откликаются все» (8.163) и «почти одинаковые ритмы» (8.164): для ядра, `90` и `91`.
 var heardWounds = []wound{
 	{"слышат: кто", "только дети", "func (n *Nava) accord(", "size := n.kidSize[i]; b < nk; {", "size := n.kidSize[i]; b < nk && false; {"},
@@ -408,6 +434,9 @@ func main() {
 		wounds = append(wounds, roundWounds...)
 	} else {
 		wounds = append(wounds, wallWounds...)
+	}
+	if strings.Contains(string(src), "\nfunc (n *Nava) transit(") {
+		wounds = append(wounds, passWounds...)
 	}
 	if strings.Contains(string(src), "\nfunc newborn(") {
 		wounds = append(wounds, natWounds...)
