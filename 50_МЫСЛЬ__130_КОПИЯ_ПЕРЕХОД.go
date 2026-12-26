@@ -3186,9 +3186,11 @@ func (n *Nava) hold(act int) error {
 		d.sabit.got.Add(d.sabit.got, kgotF[i])
 		d.sabit.notePZ(d.p)
 		if ended(*d) {
+			meterGone(*d)
 			gone = append(gone, i) // форму не удержал — кончился (8.34); в мать войдёт в конце акта (absorb)
 			continue
 		}
+		noteFate(*d, "вышел из полосы: ")
 		if err := heldMatter(*d, act, n.name(i)); err != nil {
 			return err
 		}
@@ -5613,6 +5615,7 @@ func (n *Nava) noteKids(i int, kind string, b *birth) {
 	if passes.kids == nil {
 		passes.kids, passes.turned = map[string]int{}, map[string]int{}
 	}
+	noteBrim(b)
 	for _, k := range b.kids {
 		passes.kids[kind]++
 		if k.sabit.kind != kind {
@@ -5917,8 +5920,11 @@ type track struct {
 	waves            float64 // сколько волн пришло всего, без знака
 	field            float64
 	step, sum, nears [byAll]float64
-	out              int // отчего у края: −1 — не у края, byAll — таким родился
-	seen             bool
+	out              int     // отчего у края: −1 — не у края, byAll — таким родился
+	fin              int     // отчего — в миг, когда ядро решило о конце: дальше акт ещё сдвинет место
+	at               float64 // где стоял тогда
+	sums             [byAll]float64
+	decided          bool
 }
 
 var meters struct {
@@ -5955,6 +5961,7 @@ func (n *Nava) meterBegin() {
 		return
 	}
 	n.meterFlush()
+	n.noteFar()
 	was := meters.of
 	meters.of = make(map[*Sabit]*track, len(n.kids))
 	for i := range n.kids {
@@ -6029,14 +6036,27 @@ func meterEnd(d Difference) {
 		meters.ends, meters.against, meters.silent = map[string]int{}, map[string]int{}, map[string]int{}
 	}
 	why := "таким родился"
-	if t.out >= 0 && t.out < byAll {
-		why = byName[t.out]
+	switch {
+	case !t.decided || t.fin < 0:
+		why = "НЕ ПОНЯТНО"
+	case t.fin < byAll:
+		why = byName[t.fin]
 	}
 	why = d.sabit.kind + ": " + why
 	meters.ends[why]++
+	noteFade(d, why)
+	if matter(d) { // A30: материя — отдельно
+		text, r := "", realOf(raz)
+		for by, x := range t.sums {
+			if x != 0 {
+				text += fmt.Sprintf(" %s %+.4f;", byName[by], x/r)
+			}
+		}
+		edgeLog.matters = append(edgeLog.matters, fmt.Sprintf("%s; родилась на %d-м, место рождения %.4f, кончилась на %.4f; сдвинули, в Разах:%s", why, d.sabit.born, realOf(d.sabit.base), t.at, text))
+	}
 	if t.waves == 0 {
 		meters.silent[why]++
-	} else if w := t.sum[byWave]; matter(d) == (w < 0) {
+	} else if w := t.sums[byWave]; matter(d) == (w < 0) {
 		meters.against[why]++
 	}
 }
@@ -6100,6 +6120,7 @@ func meterReport() {
 	}
 	fmt.Println("        ближе всех —", meters.nearText)
 	fmt.Printf("        прошла бо́льшую часть пути (осталось %.3f) — %s\n", meters.part, meters.partText)
+	brimReport()
 	var names []string
 	for w := range meters.ends {
 		names = append(names, w)
@@ -6116,4 +6137,160 @@ func (p *passed) note(what, kind string, floor int) {
 	}
 	p.flow[fmt.Sprintf("%s, %s, этаж %2d", what, kind, floor)]++
 	p.flow[what+", "+kind]++
+}
+
+// ───────────────────────────── Замер (блок 48): у каких краёв кончаются и отчего у края рождаются ─────────────────────────────
+//
+// Правил нет. Полоса конца — ближе Раза к краю (ended): место до взятия дальше 1 − 2·Раз от равенства. Край рода: у материи — полная П, у зеркала — полная З.
+
+var edgeLog struct {
+	born    map[string]int // ребёнок по роду матери и своему
+	brim    map[string]int // из них родился в полосе; и отчего
+	fade    map[string]int // концы: край, место дома
+	far     map[string]int // живших в полосе у чужого края, сабитов × актов: ядро это концом не считает
+	top     map[string]float64
+	matters []string
+	fresh   map[*Sabit]string // родившиеся в полосе, до первой сверки ядра на конец
+	fate    map[string]int
+}
+
+func brimLine() float64 { r, _ := raz.Float64(); return 1 - 2*r }
+
+func realOf(x *big.Float) float64 { f, _ := x.Float64(); return f }
+
+// noteBrim — роды: где стоит мать, где вставали её новые различия и где оказался ребёнок.
+func noteBrim(b *birth) {
+	if edgeLog.born == nil {
+		edgeLog.born, edgeLog.brim, edgeLog.fade, edgeLog.far = map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
+		edgeLog.top = map[string]float64{}
+	}
+	line, m := brimLine(), b.mother.sabit
+	for _, k := range b.kids {
+		way := m.kind + " родила: " + k.sabit.kind
+		edgeLog.born[way]++
+		if !ended(k) {
+			continue
+		}
+		edgeLog.brim[way]++
+		if edgeLog.fresh == nil {
+			edgeLog.fresh, edgeLog.fate = map[*Sabit]string{}, map[string]int{}
+		}
+		edgeLog.fresh[k.sabit] = way
+		side := float64(kindSide(k.sabit.kind))
+		lean, far := side*realOf(k.sabit.base), true
+		for _, o := range b.kids {
+			far = far && side*realOf(o.sabit.base) <= lean
+		}
+		note := func(what string, ok bool) {
+			if ok {
+				edgeLog.brim[way+", "+what]++
+			}
+		}
+		note("дальний к краю из детей", far && len(b.kids) > 1)
+		note("единственный ребёнок", len(b.kids) == 1)
+		note("место рождения матери тоже в полосе", side*realOf(m.base) > line)
+		// У зеркала-матери новое встаёт от её места со следом, у материи — от того, где она стоит.
+		seat := m.ground
+		if m.kind == "зеркало" {
+			seat = rooted(m, m.base)
+		}
+		fresh := side * realOf(toward(seat, int(side), zero().Sub(whole, raz)))
+		note("в полосе уже по частям матери", side*realOf(k.sabit.base) > line)
+		note("довело первое своё различие", side*realOf(k.sabit.base) <= line)
+		note("Г матери сама в полосе", side*realOf(m.ground) > line)
+		note("новое у матери вставало уже в полосе", fresh > line)
+		note("новое вставало вне полосы — различия ушли к краю сами", fresh <= line)
+		note("мать принимала кончившихся", b.took)
+		note("родился и за порогом (8.94)", past(k))
+	}
+}
+
+// noteFade — конец: у какого края, где у него дом, сколько прожил.
+func noteFade(d Difference, why string) {
+	if edgeLog.fade == nil {
+		return
+	}
+	x, line := seat(d), brimLine()
+	edge := "у полной З"
+	if x > 0 {
+		edge = "у полной П"
+	}
+	edgeLog.fade[why+", "+edge]++
+	home := realOf(rooted(d.sabit, d.sabit.base))
+	if math.Abs(home) > line {
+		edgeLog.fade[why+", своё место — в полосе"]++
+	}
+	if math.Abs(realOf(d.sabit.base)) > line {
+		edgeLog.fade[why+", место рождения — в полосе"]++
+	}
+}
+
+// noteFar — кто живёт у чужого края: зеркало у полной П, материя у полной З.
+func (n *Nava) noteFar() {
+	if edgeLog.far == nil {
+		return
+	}
+	for _, d := range n.kids {
+		k := d.sabit.kind
+		x := -float64(kindSide(k)) * seat(d) // к чужому краю
+		if v, ok := edgeLog.top[k]; !ok || x > v {
+			edgeLog.top[k] = x
+		}
+		if x > brimLine() {
+			edgeLog.far[k]++
+		}
+	}
+}
+
+func brimReport() {
+	show := func(title string, m map[string]int) {
+		var names []string
+		for w := range m {
+			names = append(names, w)
+		}
+		sort.Strings(names)
+		for _, w := range names {
+			fmt.Printf("        %s %s: %d\n", title, w, m[w])
+		}
+	}
+	show("детей —", edgeLog.born)
+	show("в полосе —", edgeLog.brim)
+	show("рождённый в полосе, у первой сверки —", edgeLog.fate)
+	show("конец —", edgeLog.fade)
+	for _, t := range edgeLog.matters {
+		fmt.Println("        конец материи:", t)
+	}
+	for _, k := range []string{"материя", "зеркало"} {
+		fmt.Printf("        к чужому краю ближе всех, %s: место %.4f (полоса — дальше %.4f); в полосе сабитов × актов %d\n", k, edgeLog.top[k], brimLine(), edgeLog.far[k])
+	}
+}
+
+// meterGone — ядро решило о конце d: запомнить отчего.
+func meterGone(d Difference) {
+	noteFate(d, "кончился: ")
+	if t := meters.of[d.sabit]; t != nil {
+		t.fin, t.at, t.sums, t.decided = t.out, seat(d), t.sum, true
+	}
+}
+
+// noteFate — первая после рождения сверка ядра на конец: чем кончилось и что до неё сдвинуло сильнее всего.
+func noteFate(d Difference, what string) {
+	way, ok := edgeLog.fresh[d.sabit]
+	if !ok {
+		return
+	}
+	delete(edgeLog.fresh, d.sabit)
+	by, most := "ничто", 0.0
+	if t := meters.of[d.sabit]; t != nil {
+		for i, x := range t.sum {
+			if math.Abs(x) > math.Abs(most) {
+				by, most = byName[i], x
+			}
+		}
+	}
+	turn := "к краю"
+	if most*float64(kindSide(d.sabit.kind)) < 0 {
+		turn = "от края"
+	}
+	edgeLog.fate[way+"; "+what+"сильнее всего сдвинул "+by+", "+turn]++
 }
