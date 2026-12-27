@@ -7,7 +7,9 @@
 // Прежнее ядро, один файл, проще читать, — `50_МЫСЛЬ__101_ЯДРО_ПРЕЖНЕЕ.go`, заморожено на 8.160. Места, где код отличается от него, помечены «быстрее»;
 // вывод до 8.160 — одинаков до последнего знака. Двойники `90` и `91` остались на 8.168; с 8.172 сверка —
 // `50_МЫСЛЬ__126_КОПИЯ_ЯДРА_ДВА_ПУТИ.go` с KG_WAY=Б, а с пустым KG_WAY она — ядро до 8.172. С 8.175 (переход рода, МЕЖА) сверка — `50_МЫСЛЬ__130_КОПИЯ_ПЕРЕХОД.go`
-// с KG_PASS=да, а с пустым KG_PASS она — ядро 8.172. Вместе с правилом сменить step: по нему состояние, записанное при других правилах, не продолжается.
+// с KG_PASS=да, а с пустым KG_PASS она — ядро 8.172. С 8.177 (у края) сверка — `50_МЫСЛЬ__132_ПРОБА_У_КРАЯ.go` с KG_KRAI=потом, с пустым — ядро 8.175.
+// 8.177: ребёнок-зеркало, рождённый уже за порогом и ближе Раза к краю, — не остановка: в следующем акте кончается, как все; в отчёте — строки «Край».
+// Вместе с правилом сменить step: по нему состояние, записанное при других правилах, не продолжается.
 //
 // 50_МЫСЛЬ__ЯДРО_С_НУЛЯ.go — ядро с нуля, по шагам, вместе с автором.
 //
@@ -103,7 +105,7 @@ import (
 const prec = 512
 
 // step — последний шаг журнала (`29`), чьё правило здесь вписано; keys — ключи правил: у ядра их нет. Оба пишутся в состояние (`69_СОСТОЯНИЕ`).
-const step = "8.175"
+const step = "8.177"
 
 func keys() string { return "" }
 
@@ -1443,6 +1445,9 @@ func invert(d Difference) (Difference, error) {
 	d.face = zero().Sub(whole, d.face)
 	return d, nil
 }
+
+// beyond — зеркало уже за своим порогом и ближе Раза к краю. Родился таким — не рожает, живёт до следующего акта и кончается там (`29` 8.177, автор).
+func beyond(d Difference) bool { return mirror(d) && past(d) && ended(d) }
 
 // past — лик звена переходит через порог: Пр ≥ Г.
 func past(d Difference) bool { return d.face.Cmp(d.tension().center) >= 0 }
@@ -3343,7 +3348,11 @@ func (n *Nava) hold(act int) error {
 		// Конец вложенных (8.133, 8.137) — до родов: мать может родить, приняв вернувшееся (A29 сл. 3). Кончились вместе мать и ребёнок — первым
 		// входит ребёнок: дети в списке позже матери, счёт с конца [Г, моё].
 		for j := len(gone) - 1; j >= 0; j-- {
-			if err := n.absorb(gone[j], act); err != nil {
+			take := n.absorb
+			if lates.of[n.kids[gone[j]].sabit] != nil {
+				take = n.quit // тот же absorb и учёт (8.177)
+			}
+			if err := take(gone[j], act); err != nil {
 				return err
 			}
 		}
@@ -3629,6 +3638,9 @@ func (n *Nava) deliver(i, act int) error {
 	n.invs++
 	for j := range b.kids {
 		b.kids[j].sabit.gen = s.gen + 1
+		if beyond(b.kids[j]) {
+			noteLate(b.kids[j], act)
+		}
 		n.kids = append(n.kids, b.kids[j])
 		n.kidSize = append(n.kidSize, zero().Quo(b.piece[j], b.rest)) // величина в новой мере матери
 		n.kidUp = append(n.kidUp, i)
@@ -4086,6 +4098,7 @@ func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 			return stop("ребёнок точно на равенстве — рода у него нет (A01)")
 		case space(d) && zero().Abs(y).Cmp(raz) < 0: // 8.60 при первой инверсии не действует (8.124)
 			return stop("ребёнок пространства ближе Раза к равенству (8.121, 8.124)")
+		case beyond(b.kids[i]): // не остановка: кончится в следующем акте, после кругов (8.177, автор)
 		case past(b.kids[i]):
 			return stop("%s рождается уже за порогом (8.94)", kind)
 		}
@@ -4641,6 +4654,14 @@ func ruleCheck() error {
 	is("уход в зеркало: материя родила зеркало", len(birth.kids) == 2 && matter(birth.kids[0]) && mirror(birth.kids[1]) && birth.mother.sabit.kind == "материя")
 	same("родила за равенством — ритм прежний", birth.mother.sabit.stand, .2)
 
+	// У края (8.177): зеркало родилось уже за порогом и ближе Раза к краю — не остановка; материя у своего края — не этот случай.
+	birth, err = n.bear(whole1(sab("зеркало", -.2, -.3, lick(.1, -(1-r/2), -1))), 0, "самопроверка")
+	if err != nil {
+		return err
+	}
+	is("у края: рождён за порогом, кончится потом", len(birth.kids) == 1 && beyond(birth.kids[0]))
+	is("у края: зеркало до порога и материя — не этот случай", !beyond(whole1(sab("зеркало", -.4, -.4))) && !beyond(whole1(sab("материя", 1-r/2, 1-r/2))))
+
 	// Нава из четырёх: пространство; в нём материя (.3) и зеркало (.2); в материи — её ребёнок (.4).
 	n = newNava()
 	n.levels = []Difference{{face: num(.3), p: num(.55), sabit: sab("пространство", .1, .1)}}
@@ -5010,7 +5031,12 @@ func main() {
 		if time.Since(kept) > 10*time.Minute {
 			put(i)
 		}
-		if err := n.live(i + 1); err != nil {
+		err := n.live(i + 1)
+		n.kraiSee(i + 1)
+		if e := n.lateSee(i + 1); e != nil && err == nil {
+			err = e
+		}
+		if err != nil {
 			if _, ok := err.(errNext); ok {
 				stop, lived = err, i+1
 				break
@@ -5485,6 +5511,7 @@ func main() {
 		fmt.Printf("        %s — актов %d%s. Опора: %s; решение: %s.%s\n", r.name, n.fired[m], rest, r.kg, r.author, g)
 	}
 
+	n.kraiReport(lived)
 	// Влияния потомков на родителя (8.32): вписанные — в скольких актах дошли; невписанные — список, по нему идём дальше.
 	fmt.Println("Влияния потомков на родителя по КГ38 (8.31):")
 	for i, f := range influences {
@@ -5703,4 +5730,259 @@ func passCheck() error {
 		at("родился в МЕЖА: камень", fresh.sabit.stone, r*(.004+r*(1-.004)-.004)/2)
 	}
 	return bad
+}
+
+// ───────────────────────────── Край (8.177): рождённый за порогом кончается в следующем акте, как все ─────────────────────────────
+//
+// Автор: «Значит, смысла нет ему рожать. Пусть тогда просто заканчивается. Единственное, понять, куда уходит информация»; «Да» — вписать в ядро.
+// Правка одна, в bear: ребёнок-зеркало уже за порогом и ближе Раза к краю — не остановка. Остальное ядро делало и прежде: в следующем акте, после
+// кругов, ended отдаёт его в absorb (8.34, 8.155), раньше родов. Ниже — только учёт для отчёта и сверка: в срок ли кончился и не рожал ли; всё ли
+// вошло в мать (A19); нет ли двух различий одного сабита на одном месте (A01, при KG_CHECK). Хода Навы учёт не меняет и в состояние не пишется:
+// после KG_LOAD он начинается заново.
+
+var krai = struct {
+	births []int // инверсий к концу акта
+	since  map[*Sabit]int
+	far    float64 // самое дальнее место новорождённого зеркала
+	farAct int
+	farAt  []string
+}{since: map[*Sabit]int{}}
+
+// kraiSee — итог акта: признаки «вживую» и самое дальнее новорождённое зеркало. Ничего не меняет.
+func (n *Nava) kraiSee(act int) {
+	krai.births = append(krai.births, n.invs)
+	now := map[*Sabit]int{}
+	for _, d := range n.kids {
+		s := d.sabit
+		at, seen := krai.since[s]
+		if ended(d) && (s.born == act || seen) {
+			if !seen {
+				at = act
+			}
+			now[s] = at
+		}
+		if s.born == act && s.births == 0 && mirror(d) {
+			if x, _ := d.over().Float64(); -x > krai.far {
+				krai.far, krai.farAct = -x, act
+				krai.farAt = append(krai.farAt, fmt.Sprintf("%d — %.4f", act, -x))
+			}
+		}
+	}
+	krai.since = now
+}
+
+func (n *Nava) kraiReport(lived int) {
+	r, _ := raz.Float64()
+	fmt.Printf("Край: порог новорождённого зеркала — место %.4f от равенства; дальше всех рождались на %.4f, акт %d.\n", 1-r/(1-r), krai.far, krai.farAct)
+	if k := len(krai.farAt); k > 0 {
+		fmt.Println("Край: последние рекорды, акт — место:", krai.farAt[max(0, k-8):])
+	}
+	b := krai.births
+	if t := len(b); t > 2 {
+		fmt.Printf("Край: инверсий всего %d; в последней трети прогона, с акта %d, — %d.\n", b[t-1], lived-t/3+1, b[t-1]-b[t-1-t/3])
+		quiet, most := 0, 0
+		for i := max(1, t-t/3); i < t; i++ {
+			if quiet++; b[i] != b[i-1] {
+				quiet = 0
+			}
+			most = max(most, quiet)
+		}
+		fmt.Printf("Край: в последней трети подряд без инверсий — не больше %d актов.\n", most)
+	}
+	old := 0
+	for _, a := range krai.since {
+		old = max(old, lived-a)
+	}
+	fmt.Printf("Край: в полосе с рождения и до конца прогона — %d; самый старый там — %d актов.\n", len(krai.since), old)
+	n.lateReport()
+	quitReport()
+}
+
+var quits struct {
+	n, mothers, traced, same int
+	byAct                    map[int]int
+	back, deep, worst        float64 // различия и Г, вернувшиеся матери, в её мере; наибольшая потеря, доля его самого
+	parts, first             int     // частей рождения и первых различий вошло
+	kinds                    map[string]int
+	show                     []string
+}
+
+// quit — конец рождённого за порогом: обычный absorb (8.155) и счёт, всё ли его вошло в мать.
+func (n *Nava) quit(i, act int) error {
+	k, u := n.kids[i], n.kidUp[i]
+	s, name, size := k.sabit, n.name(i), zero().Set(n.kidSize[i])
+	if u < 0 {
+		return n.absorb(i, act) // мать — пространство: ядро остановится само (8.137)
+	}
+	mum := n.kids[u].sabit
+	all := func(ls []*Lick) *big.Float {
+		t := zero()
+		for _, l := range ls {
+			t.Add(t, l.size)
+		}
+		return t
+	}
+	had, count, w := all(mum.licks), len(mum.licks), zero().Add(whole, size)
+	old := s.born != act
+	trace := zero()
+	if s.trace != nil {
+		trace.Set(s.trace)
+	}
+	parts, first := len(s.parts), len(s.licks)
+	place := k.over()
+	if err := n.absorb(i, act); err != nil {
+		return err
+	}
+	came := mum.licks[count:]
+	deep, back := zero().Mul(all(came[:parts]), w), zero().Mul(all(came[parts:]), w)
+	total := zero().Sub(zero().Mul(all(mum.licks), w), had)
+	lost := zero().Sub(size, total)
+	// Встало ли вошедшее точно туда, где у матери уже есть своё (A01).
+	same := ""
+	for j, l := range came {
+		for q, m := range mum.licks[:count] {
+			if l.y.Cmp(m.y) == 0 {
+				what := "часть рождения"
+				if j >= parts {
+					what = "первое различие"
+				}
+				same += fmt.Sprintf("; %s %d из %d стоит точно на месте различия матери %d из %d (мать родила в акте %d)", what, j, parts, q, count, mum.reborn)
+			}
+		}
+	}
+	if same != "" {
+		quits.same++
+	}
+	if len(came) != parts+first {
+		return fmt.Errorf("акт %d, %s: вошло различий %d, а было %d", act, name, len(came), parts+first)
+	}
+	if err := n.law(lost.Cmp(zero()) == 0 || lost.Abs(lost).Cmp(tiny) <= 0, "акт %d, %s: в мать вошло не всё, потеряно %s (A19)", act, name, lost.Text('g', 6)); err != nil {
+		return err
+	}
+	if quits.byAct == nil {
+		quits.byAct, quits.kinds = map[int]int{}, map[string]int{}
+	}
+	if l := lates.of[s]; l != nil {
+		l.end, l.births = act, s.births
+	}
+	quits.n++
+	quits.byAct[act]++
+	quits.kinds[mum.kind]++
+	if old {
+		quits.mothers++
+	}
+	if trace.Sign() != 0 {
+		quits.traced++
+	}
+	quits.parts += parts
+	quits.first += first
+	f := func(x *big.Float) float64 { v, _ := x.Float64(); return v }
+	share := f(lost.Quo(lost.Abs(lost), size))
+	quits.back += f(back)
+	quits.deep += f(deep)
+	quits.worst = max(quits.worst, share)
+	line := fmt.Sprintf("акт %d, %s: место %s, величина %s меры матери; матери вернулось различиями %s, из Г %s, потеряно %.1g; вошло частей рождения %d, первых различий %d; след %s%s",
+		act, name, place.Text('f', 5), size.Text('f', 6), back.Text('f', 6), deep.Text('f', 6), share, parts, first, trace.Text('g', 3), same)
+	if len(quits.show) < 5 {
+		quits.show = append(quits.show, line)
+	}
+	return nil
+}
+
+func quitReport() {
+	fmt.Printf("Край: просто кончились у края — %d; из них родились не в этом акте — %d; со следом — %d; мать: %v.\n", quits.n, quits.mothers, quits.traced, quits.kinds)
+	if quits.n == 0 {
+		return
+	}
+	t := quits.back + quits.deep
+	fmt.Printf("Край: вернулось матерям — различиями %.4f, из Г %.4f, доли от всего; частей рождения %d, первых различий %d; наибольшая потеря — %.1g.\n",
+		quits.back/t, quits.deep/t, quits.parts, quits.first, quits.worst)
+	fmt.Printf("Край: вошло точно на место, где у матери уже стоит своё различие, — у %d из %d.\n", quits.same, quits.n)
+	var acts []int
+	for a := range quits.byAct {
+		acts = append(acts, a)
+	}
+	sort.Ints(acts)
+	for _, a := range acts {
+		fmt.Printf("Край: акт %d — %d.\n", a, quits.byAct[a])
+	}
+	for _, l := range quits.show {
+		fmt.Println("Край, пример:", l)
+	}
+}
+
+type lateOne struct{ born, end, births int }
+
+var lates = struct {
+	of    map[*Sabit]*lateOne
+	all   []*lateOne
+	byAct map[int]int
+	wrong []string
+	twins int // сабитов × актов, где два различия на одном месте
+}{of: map[*Sabit]*lateOne{}, byAct: map[int]int{}}
+
+func noteLate(d Difference, act int) {
+	l := &lateOne{born: act}
+	lates.of[d.sabit] = l
+	lates.all = append(lates.all, l)
+	lates.byAct[act]++
+}
+
+func (n *Nava) lateSee(act int) error {
+	for i, d := range n.kids {
+		if l := lates.of[d.sabit]; l != nil && l.born < act && l.end == 0 {
+			l.end, l.births = -1, d.sabit.births
+			x, _ := d.over().Float64()
+			lates.wrong = append(lates.wrong, fmt.Sprintf("акт %d, %s: родился на %d-м и не кончился; место %.5f, рожал %d", act, n.name(i), l.born, x, d.sabit.births))
+		}
+	}
+	if !n.checking {
+		return nil
+	}
+	bad := make([]bool, len(n.kids))
+	together(len(n.kids), func(i int) {
+		ls := append([]*Lick{}, n.kids[i].sabit.licks...)
+		sort.Slice(ls, func(a, b int) bool { return ls[a].y.Cmp(ls[b].y) < 0 })
+		for j := 1; j < len(ls); j++ {
+			bad[i] = bad[i] || ls[j].y.Cmp(ls[j-1].y) == 0
+		}
+	})
+	for i, b := range bad {
+		if b {
+			lates.twins++
+			return fmt.Errorf("проверка по КГ38 — закон: акт %d, %s: два различия точно на одном месте (A01, 8.177)", act, n.name(i))
+		}
+	}
+	return nil
+}
+
+func (n *Nava) lateReport() {
+	next, waits, bore := 0, 0, 0
+	for _, l := range lates.all {
+		switch {
+		case l.end == l.born+1:
+			next++
+		case l.end == 0:
+			waits++
+		}
+		if l.births > 0 {
+			bore++
+		}
+	}
+	fmt.Printf("Край: родилось уже за порогом — %d; кончились ровно в следующем акте — %d; родились в последнем акте, ещё живы — %d; рожали — %d; не кончились в срок — %d.\n",
+		len(lates.all), next, waits, bore, len(lates.wrong))
+	for i, w := range lates.wrong {
+		if i == 10 {
+			break
+		}
+		fmt.Println("Край, не в срок:", w)
+	}
+	var acts []int
+	for a := range lates.byAct {
+		acts = append(acts, a)
+	}
+	sort.Ints(acts)
+	for _, a := range acts {
+		fmt.Printf("Край: родилось за порогом, акт %d — %d.\n", a, lates.byAct[a])
+	}
 }
