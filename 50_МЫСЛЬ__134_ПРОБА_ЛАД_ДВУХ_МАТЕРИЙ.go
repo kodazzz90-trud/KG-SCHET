@@ -2,6 +2,7 @@
 //
 //	go build -o лад 50_МЫСЛЬ__134_ПРОБА_ЛАД_ДВУХ_МАТЕРИЙ.go 50_МЫСЛЬ__69_СОСТОЯНИЕ.go
 //	KG_LADM пусто — ядро до знака; KG_LADM=да — правило и строки «Лад2»; KG_LADM=замер — ход ядра до знака и те же строки.
+//	KG_LADM=поле (блок 59, 8.193) — вместо множителя на своё новое отвечает Поле: быстрой Раз · (1 − срок / общий срок) · число, из Пр в Г.
 //	KG_LADP=медленная, роды, прибавка — порчи правила: самопроверка должна встать. KG_LADF=файл — каждая пара строкой.
 //	KG_LADN=5 — строки «Лад2» ещё и каждые пять актов.
 //
@@ -3239,6 +3240,9 @@ func (n *Nava) hold(act int) error {
 	if err := n.answerAccord(gone); err != nil {
 		return err
 	}
+	if err := n.lad2Field(gone); err != nil { // lad2: ответ Поля разошедшимся в ладу (8.193)
+		return err
+	}
 
 	beyondNow := false
 	defer func() {
@@ -6043,12 +6047,13 @@ func (n *Nava) lateReport() {
 
 type lad2One struct {
 	x, term, mult float64 // число, срок, множитель (1 — не придержана)
+	ahead         float64 // насколько её срок короче общего, доля общего (8.193); 0 — не короче
 	on, voice     bool    // правило действует; она ещё слышна соседям
 	near          []*Sabit
 	act           int // когда сосчитана
 }
 
-func (o *lad2One) held() bool { return lad2.rule && o.on && o.mult != 1 }
+func (o *lad2One) held() bool { return lad2.rule && !lad2.field && o.on && o.mult != 1 }
 
 type lad2Pair struct {
 	mom, a, b   *Sabit
@@ -6065,6 +6070,7 @@ type lad2End struct {
 
 type lad2State struct {
 	on, rule bool
+	field    bool // вместо множителя — ответ Поля (8.193)
 	spoil    string
 	of       map[*Sabit]*lad2One
 	ends     map[*Sabit][]lad2End
@@ -6076,7 +6082,7 @@ type lad2State struct {
 }
 
 func newLad2(key, spoil string) *lad2State {
-	return &lad2State{on: key != "", rule: key == "да", spoil: spoil, of: map[*Sabit]*lad2One{}, ends: map[*Sabit][]lad2End{}, off: map[string]int{}}
+	return &lad2State{on: key != "", rule: key == "да" || key == "поле", field: key == "поле", spoil: spoil, of: map[*Sabit]*lad2One{}, ends: map[*Sabit][]lad2End{}, off: map[string]int{}}
 }
 
 var lad2 = newLad2(os.Getenv("KG_LADM"), os.Getenv("KG_LADP"))
@@ -6185,6 +6191,29 @@ func (n *Nava) lad2See(act int) error {
 	return nil
 }
 
+// lad2Field — ответ Поля тем, кто в ладу и расходится (8.193): ушедшей вперёд — Раз · (насколько её срок короче общего) · её число, из Пр в Г.
+func (n *Nava) lad2Field(gone []int) error {
+	if !lad2.field {
+		return nil
+	}
+	ended := map[int]bool{}
+	for _, i := range gone {
+		ended[i] = true
+	}
+	for i := range n.kids {
+		d := &n.kids[i]
+		o := lad2.of[d.sabit]
+		if o == nil || !o.on || o.ahead == 0 || ended[i] {
+			continue
+		}
+		a := zero().Mul(raz, num(float64(o.ahead*o.x)))
+		d.face = zero().Sub(d.face, a)
+		d.sabit.initLink()
+		d.sabit.tied.Sub(d.sabit.tied, a)
+	}
+	return nil
+}
+
 func (l *lad2State) join(n *Nava, mom *Sabit, ks []int, act int) {
 	l.calls++
 	var rs []*ring
@@ -6226,6 +6255,7 @@ func (l *lad2State) join(n *Nava, mom *Sabit, ks []int, act int) {
 			if l.spoil == "медленная" {
 				o.mult = next[j] / o.term
 			}
+			o.ahead = 1 - o.term/common
 			l.helds = append(l.helds, o.mult)
 		}
 		l.of[n.kids[i].sabit] = o
