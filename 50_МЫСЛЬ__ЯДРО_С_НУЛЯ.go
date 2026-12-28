@@ -10,6 +10,7 @@
 // с KG_PASS=да, а с пустым KG_PASS она — ядро 8.172. С 8.177 (у края) сверка — `50_МЫСЛЬ__132_ПРОБА_У_КРАЯ.go` с KG_KRAI=потом, с пустым — ядро 8.175.
 // С 8.193 (Поле Парадокса — один закон) сверка — `50_МЫСЛЬ__134_ПРОБА_ЛАД_ДВУХ_МАТЕРИЙ.go` с KG_LADM=поле, с пустым — ядро 8.177.
 // С 8.194 (Поле берёт долю от рождающегося) сверка — `50_МЫСЛЬ__135_КОПИЯ_ПОЛЕ_ДОЛЯ.go` с KG_DOLYA=да, с пустым — ядро 8.193.
+// 8.199: сменилась мера матери — роды или вход кончившегося, — и камень её, ещё не разошедшийся, — та же величина в новой мере (bear, absorb).
 // 8.198: зеркало у края живёт до порога, а у края за порогом кончается и не рожает (ended, shut).
 // 8.197: у материи нет конца у края: ближе Раза к краю она живёт и рожает (ended); вынесло за край — остановка (8.131).
 // 8.196: пространство видит своих детей: сторона его нового — против смещения целого, его самого и всех, кто в нём, по весу (tilts, settle).
@@ -117,7 +118,7 @@ import (
 const prec = 512
 
 // step — последний шаг журнала (`29`), чьё правило здесь вписано; keys — ключи правил: у ядра их нет. Оба пишутся в состояние (`69_СОСТОЯНИЕ`).
-const step = "8.198"
+const step = "8.199"
 
 func keys() string { return "" }
 
@@ -3657,13 +3658,10 @@ func (n *Nava) hold(act int) error {
 				return err
 			}
 		}
-		if err := n.shut(act); err != nil { // у края за порогом — кончается сейчас, а не рожает (8.198)
+		if err := n.rims(act); err != nil {
 			return err
 		}
 		nk = len(n.kids)
-		if err := n.edges(act); err != nil { // кто в МЕЖА к инверсиям этого акта
-			return err
-		}
 		if past(n.levels[last]) {
 			if err := n.event(last, act); err != nil {
 				return err
@@ -3737,6 +3735,24 @@ func (n *Nava) shut(act int) error {
 		krai.shut++
 		if err := n.enter(i, act); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// rims — к инверсиям акта: кто у края за порогом — кончается (shut), кто в МЕЖА — видно (edges). Зеркало, войдя в МЕЖА, отпускает след, и он может увести
+// мать-зеркало к краю за порог; поэтому — снова, пока таких не останется (`29` 8.199). Каждый новый круг убавляет хотя бы одного — конец есть.
+func (n *Nava) rims(act int) error {
+	for again := true; again; {
+		if err := n.shut(act); err != nil {
+			return err
+		}
+		if err := n.edges(act); err != nil {
+			return err
+		}
+		again = false
+		for _, d := range n.kids {
+			again = again || beyond(d)
 		}
 	}
 	return nil
@@ -4202,8 +4218,8 @@ func (n *Nava) sizeOf(i int) *big.Float {
 //   - Взятое им в паре вернулось в П само, как при родах (8.124); взятое матери приводится к новому Пр и новому месту (8.88).
 //   - Вложенные его живут дальше у его матери (8.16, 8.73), величина переведена в её меру.
 //
-// Мать — пространство: правило то же (`29` 8.195, автор: «Да, принимает»; A29 сл. 3, A19, A34, 8.31). Она — последнее звено, и величина её — scale. Камень её, ещё не
-// разошедшийся, — та же величина в новой мере (A19) [Г, хранитель]. Зеркало входит так же: слово автора — о материи, прочтение — хранителя. Против: A29 говорит
+// Мать — пространство: правило то же (`29` 8.195, автор: «Да, принимает»; A29 сл. 3, A19, A34, 8.31). Она — последнее звено, и величина её — scale. Камень
+// всякой матери, ещё не разошедшийся, — та же величина в новой мере (A19; 8.199, автор). Зеркало входит так же: слово автора — о материи, прочтение — хранителя. Против: A29 говорит
 // «схлопываются», а материя у края П распадается; П ≈ З, а вход его заметно сдвигает; что Г кончившегося для пространства есть Пр — вывод из A17.
 func (n *Nava) absorb(i, act int) error {
 	k, u := n.kids[i], n.kidUp[i]
@@ -4259,8 +4275,13 @@ func (n *Nava) absorb(i, act int) error {
 		*x = shrink(*x)
 	}
 	s.back.Add(s.back, came)
-	if space(*m) && s.stone != nil {
-		s.stone = shrink(s.stone)
+	if s.stone != nil { // пространство или сабит в МЕЖА (8.195, 8.199)
+		old := s.stone
+		s.stone = shrink(old)
+		ok, _ := near(zero().Mul(s.stone, w), old)
+		if err := n.law(ok, "акт %d: %s вошёл в мать (%s), и камень её был %s, а в прежней мере стал %s (A19, 8.199)", act, name, mum, late{old, 12}, late{zero().Mul(s.stone, w), 12}); err != nil {
+			return err
+		}
 	}
 	m.face = zero().Set(whole)
 	m.face.Sub(m.face, s.depth())
@@ -4474,9 +4495,20 @@ func (n *Nava) bear(d Difference, act int, who string) (*birth, error) {
 	m := d
 	m.sabit = &own
 	// Различия ушли детям, осталась Г — она стоит, где стояла (8.19, A16; 8.128 — пространство; 8.137, автор, — все три рода). Место рождения
-	// прежнее (8.124).
+	// прежнее (8.124). Мера матери теперь — её Г, и камень, ещё не разошедшийся, — та же величина в новой мере (`29` 8.199, автор); сдвиг от первого
+	// различия прибавляется к нему уже в ней. Камень есть только у пространства: мать в МЕЖА не рожает.
+	if s.stone != nil {
+		own.stone = zero().Quo(s.stone, b.rest)
+	}
 	if err := m.start(s.ground, s.base); err != nil {
 		return nil, err
+	}
+	if s.stone != nil {
+		old := zero().Sub(own.stone, zero().Sub(m.p, toShare(s.ground))) // без сдвига от первого различия
+		ok, _ := near(old.Mul(old, b.rest), s.stone)
+		if err := n.law(ok, "акт %d, %s: роды изменили неразошедшийся камень: был %s, а в прежней мере стал %s (A19, 8.199)", act, who, late{s.stone, 12}, late{old, 12}); err != nil {
+			return nil, err
+		}
 	}
 	if matter(d) && own.stand.Sign() <= 0 { // [Г] родила за равенством — ритм прежний: у места за равенством его нет (8.172)
 		own.stand = s.stand
@@ -4958,7 +4990,37 @@ func ruleCheck() error {
 		return err
 	}
 	is("у края: кончился ребёнок, за ним — мать, третье живёт", len(rim.kids) == 1 && rim.kidUp[0] == -1 && len(rim.levels[0].sabit.licks) == 5)
+	// Зеркало вошло в МЕЖА и отпустило след −.05 — мать-зеркало у края за порогом: кончается в том же акте (8.199).
+	rim = newNava()
+	rim.levels = []Difference{whole1(sab("пространство", .1, .1, lick(.2, .3, 1)))}
+	rim.kids = []Difference{edge(.6), whole1(sab("зеркало", -.02, -.02, lick(.1, -.03, -1)))}
+	rim.kids[0].p = num(.06)
+	rim.kids[0].sabit.ground = num((2*.06 - 1 + .6*.96) / .4)
+	rim.kids[1].sabit.trace = num(-.05)
+	rim.kidSize, rim.kidUp = []*big.Float{num(.3), num(.5)}, []int{-1, 0}
+	is("у края: до отпущенного следа — не у края", !beyond(rim.kids[0]) && atEdge(rim.kids[1]))
+	if err := rim.rims(1); err != nil {
+		return err
+	}
+	is("у края: отпущенный след увёл мать — кончается она", len(rim.kids) == 1 && rim.kidUp[0] == -1 && rim.kids[0].sabit.drift && len(rim.levels[0].sabit.licks) == 3)
 	krai.shut = 0
+	// Камень в новой мере (8.199): роды пространства — делить на его Г; вход к матери в МЕЖА — на 1 + величина кончившегося.
+	carrier := whole1(sab("пространство", .1, .1, lick(.3, .4, 1), lick(.25, -.5, -1)))
+	carrier.sabit.stone = num(.01)
+	calm, err := rim.bear(carrier, 0, "самопроверка")
+	if err != nil {
+		return err
+	}
+	same("камень в родах — та же величина в новой мере, и первое различие", calm.mother.sabit.stone, .01/.45+r*(-1+1.1*(1-r)-.1)/2)
+	rim = newNava()
+	rim.levels = []Difference{whole1(sab("пространство", .1, .1))}
+	rim.kids = []Difference{whole1(sab("зеркало", -.02, -.02, lick(.1, -.03, -1))), edge(.6)}
+	rim.kids[0].sabit.drift, rim.kids[0].sabit.stone = true, num(.004)
+	rim.kidSize, rim.kidUp = []*big.Float{num(.3), num(.5)}, []int{-1, 0}
+	if err := rim.absorb(1, 0); err != nil {
+		return err
+	}
+	same("камень матери в МЕЖА — в новой мере", rim.kids[0].sabit.stone, .004/1.5)
 	d = Difference{face: num(.2), p: num(.7), sabit: sab("материя", .2, .4)}
 	is("роды материи: сторона — от места в миг родов", d.caught(lick(.1, .3, 1)) == -1)
 	d = Difference{face: num(.2), p: num(.25), sabit: sab("зеркало", -.4, -.5)}
